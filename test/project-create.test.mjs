@@ -29,6 +29,7 @@ function githubFixture({
   denyCreate = false,
   failCreate = false,
   failAfterCreate = false,
+  failBoardView = false,
   missingAfterCreate = false,
   fields = {},
 } = {}) {
@@ -50,7 +51,7 @@ function githubFixture({
 
     if (args[0] === 'project' && args[1] === 'view') return commandResult(`{"number":${args[2] ?? 42},"id":"P${args[2] ?? 42}"}\n`);
     if (args[0] === 'api' && args[1] === 'graphql') {
-      const text = args.join(' ');
+      const text = `${args.join(' ')} ${options?.input ?? ''}`;
       if (text.includes('isViewer')) {
         return commandResult(JSON.stringify({ data: { organization: null, user: {
           id: 'U_OWNER', login: 'frickeldave-test', __typename: 'User', isViewer: !denyCreate,
@@ -62,6 +63,17 @@ function githubFixture({
         return commandResult(JSON.stringify({ data: { createProjectV2: { projectV2: {
           id: 'P42', number: 42, title: 'squad-heroes-snake', viewerCanUpdate: true,
         } } } }));
+      }
+      if (text.includes('updateProjectV2View')) {
+        if (failBoardView) return { status: 1, stdout: '', stderr: 'view update failed' };
+        return commandResult(JSON.stringify({ data: { updateProjectV2View: { projectV2View: {
+          id: 'V42-1', number: 1, name: 'Board', layout: 'BOARD_LAYOUT', groupByFields: { nodes: [] },
+        } } } }));
+      }
+      if (text.includes('views(first:100)')) {
+        return commandResult(JSON.stringify({ data: { node: { views: { nodes: [{
+          id: 'V42-1', number: 1, name: 'View 1', layout: 'TABLE_LAYOUT', groupByFields: { nodes: [] },
+        }] } } } }));
       }
       if (text.includes('projectV2(number:')) {
         const requested = Number(args.find((arg) => arg.startsWith('number='))?.slice(7) ?? 42);
@@ -163,7 +175,7 @@ test('zero Project dry-run plans explicit create and all follow-up operations wi
     assert.equal(plan.projectCreate.title, 'squad-heroes-snake');
     assert.equal(plan.projectCreate.ownerType, 'User');
     assert.deepEqual(plan.operations.filter((op) => op.mode === 'external').map((op) => op.externalAction), [
-      'create-project', 'configure-project-schema', 'link-repository', 'set-repository-variable',
+      'create-project', 'configure-project-schema', 'configure-board-view', 'link-repository', 'set-repository-variable',
     ]);
     assert.match(JSON.stringify(result.plan), /\{\{PROJECT_NUMBER\}\}/u);
     assert.equal(existsSync(path.join(root, '.squad/heroes.json')), false);
@@ -283,6 +295,9 @@ test('apply creates once, resolves number, configures and persists recovery stat
     assert.equal(gh.calls.filter(({ args }) => args.join(' ').includes('createProjectV2')).length, 1);
     const mutationIndex = gh.calls.findIndex(({ args }) => args.join(' ').includes('createProjectV2'));
     assert.ok(gh.calls.findIndex(({ args }) => args[1] === 'field-create') > mutationIndex);
+    const boardView = gh.calls.findIndex(({ options }) => String(options?.input).includes('updateProjectV2View'));
+    assert.ok(boardView > mutationIndex);
+    assert.ok(gh.calls[boardView].options.input.includes('BOARD_LAYOUT'));
     const rerunOptions = { ...structuredClone(base), createProject: false, createProjectApproved: false, projectTitle: null };
     const rerunPlan = buildInstallPlan(root, rerunOptions, gh); const rerun = applyPlan(root, rerunPlan, {}, gh);
     assert.equal(gh.calls.filter(({ args }) => args.join(' ').includes('createProjectV2')).length, 1);
@@ -346,6 +361,21 @@ test('denied create and partial schema failure fail closed with recovery guidanc
     assert.equal(existsSync(path.join(failedCreate, '.squad/heroes.json')), false);
     assert.equal(failedCreateGh.calls.filter(({ args }) => args[0] === 'variable').length, 0);
   } finally { cleanup(failedCreate); }
+  const failedView = fixture();
+  const failedViewGh = githubFixture({ failBoardView: true });
+  try {
+    const plan = buildInstallPlan(failedView, structuredClone(base), failedViewGh);
+    assert.throws(() => applyPlan(failedView, plan, {}, failedViewGh), (error) => {
+      assert.match(error.message, /Board view|default Board|partially/u);
+      assert.match(error.message, /No local Companion state was written/u);
+      assert.doesNotMatch(error.message, /view update failed|token=/u);
+      return true;
+    });
+    assert.equal(failedViewGh.calls.filter(({ options }) =>
+      String(options?.input).includes('updateProjectV2View')).length, 1);
+    assert.equal(existsSync(path.join(failedView, '.squad/heroes.json')), false);
+    assert.equal(failedViewGh.calls.filter(({ args }) => args.join(' ').includes('linkProjectV2ToRepository')).length, 0);
+  } finally { cleanup(failedView); }
   const lookup = fixture();
   const lookupGh = githubFixture({ missingAfterCreate: true });
   try {
@@ -376,8 +406,26 @@ test('Project commands never emit token values and explicit existing numbers kee
     const plan = buildInstallPlan(root, options, gh);
     assert.equal(plan.projectCreate, null);
     assert.equal(plan.operations.some((op) => op.externalAction === 'create-project'), false);
+    assert.equal(plan.operations.some((op) => op.externalAction === 'configure-board-view'), false);
+    applyPlan(root, plan, {}, gh);
+    assert.equal(gh.calls.some(({ options }) => String(options?.input).includes('updateProjectV2View')), false);
     const serialized = JSON.stringify(gh.calls);
     assert.doesNotMatch(serialized, /GH_TOKEN|ghp_|token=/u);
+  } finally { cleanup(root); }
+});
+
+test('same-title recovery does not change an existing Project view', () => {
+  const root = fixture();
+  const gh = githubFixture({
+    projects: [{ number: 42, title: base.projectTitle }],
+    fields: { 42: statusField(STATUS_OPTION_NAMES) },
+  });
+  try {
+    const plan = buildInstallPlan(root, structuredClone(base), gh);
+    applyPlan(root, plan, {}, gh);
+    assert.equal(gh.calls.some(({ args }) => args.join(' ').includes('createProjectV2')), false);
+    assert.equal(gh.calls.some(({ options }) =>
+      String(options?.input).includes('updateProjectV2View')), false);
   } finally { cleanup(root); }
 });
 
@@ -396,7 +444,7 @@ const detectionFields = {
   9: [{ id: 'F9', name: 'Priority', options: [{ id: 'P1', name: 'High' }] }],
 };
 const writes = (gh) => gh.calls.filter(({ args, options }) =>
-  /createProjectV2|updateProjectV2Field|linkProjectV2ToRepository/u.test(`${args.join(' ')} ${options?.input ?? ''}`) ||
+  /createProjectV2|updateProjectV2Field|updateProjectV2View|linkProjectV2ToRepository/u.test(`${args.join(' ')} ${options?.input ?? ''}`) ||
   (args[0] === 'project' && ['field-create', 'item-edit', 'item-add', 'create'].includes(args[1])));
 const wizardOptions = (extra = {}) => ({
   ...structuredClone(base),

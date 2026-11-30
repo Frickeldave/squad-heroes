@@ -123,7 +123,7 @@ Am Ende gibt der Installer einen farbigen TODO-Block mit den noch offenen manuel
 
 ## Project anlegen
 
-Der Wizard vergleicht zuerst die vorhandenen Projects mit den Heroes-Statusoptionen und bietet einen exakten oder anpassbaren Treffer an; nur ohne Treffer bietet er Companion-Anlage, manuelle Anlage oder Abbruch. Den Owner leitet er aus `--repository` ab. CI benötigt `--create-project` und `--project-title`; der externe Write erfolgt nur ohne `--dry-run` nach Planfreigabe.
+Der Wizard vergleicht zuerst die vorhandenen Projects mit den Heroes-Statusoptionen und bietet einen exakten oder anpassbaren Treffer an; nur ohne Treffer bietet er Companion-Anlage, manuelle Anlage oder Abbruch. Den Owner leitet er aus `--repository` ab. CI benötigt `--create-project` und `--project-title`; der externe Write erfolgt nur ohne `--dry-run` nach Planfreigabe. Ein neu angelegtes Project erhält automatisch eine Standard-Board-Ansicht mit Gruppierung nach `Status`; Ansichten bestehender Projects werden durch dieses Create-Verhalten nicht verändert.
 
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install \

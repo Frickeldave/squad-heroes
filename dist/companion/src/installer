@@ -5,6 +5,7 @@ import {
   assertProjectWriteAccess,
   assertReviewBaseline,
   configureBoardProject,
+  configureDefaultBoardView,
   createBoardProject,
   inspectBoardProjectSchema,
   boardProjectUrl,
@@ -531,6 +532,23 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           ...(projectSchema ? { currentSchema: projectSchema } : {}),
         },
       },
+      ...(projectCreation ? [{
+        id: 'project-board-view',
+        target: `github-project:${config.extensions['board-sync'].owner}/#${config.extensions['board-sync'].number}:board-view`,
+        rendered: '',
+        owner: 'github',
+        mode: 'external',
+        externalAction: 'configure-board-view',
+        actionDetails: {
+          state: projectState,
+          deferred: projectState === 'PLANNED_CREATE',
+          owner: config.extensions['board-sync'].owner,
+          number: projectCreation ? PROJECT_NUMBER_PLACEHOLDER : config.extensions['board-sync'].number,
+          field: STATUS_FIELD_NAME,
+          layout: 'BOARD_LAYOUT',
+          onlyForNewProject: true,
+        },
+      }] : []),
       {
         id: 'project-link',
         target: `github-project:${config.extensions['board-sync'].owner}/#${config.extensions['board-sync'].number}:repository`,
@@ -684,6 +702,15 @@ export function applyPlan(
         account: access.account,
       });
       assertNotInterrupted(terminal);
+      if (created.created !== false) {
+        phase = plan.config.language === 'de' ? 'Standard-Board-Ansicht' : 'default Board view';
+        configureDefaultBoardView(plan.config.repository, verified, {
+          ...injected,
+          language: plan.config.language,
+          account: access.account,
+        });
+        assertNotInterrupted(terminal);
+      }
       phase = plan.config.language === 'de' ? 'Repository-Verknüpfung' : 'repository linking';
       linkBoardProject(plan.config.repository, verified, {
         ...injected,
@@ -886,6 +913,11 @@ function projectActionText(operation, language) {
     return translate(language, 'plan_project_link', {
       repository: details.repository,
       project,
+    }).text;
+  }
+  if (operation.externalAction === 'configure-board-view') {
+    return translate(language, 'plan_project_board_view_new', {
+      field: details.field,
     }).text;
   }
   if (operation.externalAction === 'set-repository-variable') {

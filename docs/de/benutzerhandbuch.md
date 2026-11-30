@@ -126,7 +126,7 @@ Ein Review umfasst nur, was der PR gegenüber seinem Ziel hinzufügt. Startpunkt
 
 ## Manuelle Project-Einstellungen
 
-GitHub erlaubt diese Schritte nicht per API; der Installer listet sie als TODO-Block. Im Project unter Settings > Workflows:
+Für ein neu vom Companion angelegtes Project konfiguriert der Installer die Standardansicht automatisch als **Board mit Gruppierung nach `Status`**. Bestehende Projects und ihre Ansichten werden dadurch nicht verändert. Nach der Statusfeld-Konfiguration prüft der Installer die von GitHub zurückgegebene View und bricht bei einer unerwarteten Gruppierung ab; ein Teilzustand bleibt dann sichtbar und wird als Recovery-Fall gemeldet. Die folgenden Schritte erlaubt GitHub dagegen weiterhin nicht zuverlässig per API; der Installer listet sie als TODO-Block. Im Project unter Settings > Workflows:
 
 1. Sechs Built-in-Workflows **deaktivieren**: „Item closed“, „Item reopened“, „Pull request merged“, „Code review approved“, „Code changes requested“, „Auto-close issue“. Sie würden den führenden Status überschreiben.
 2. „Item added to project“ **aktiv lassen** und das Ziel auf `Set Status → Backlog` setzen; ohne Ziel schlägt der Workflow fehl.

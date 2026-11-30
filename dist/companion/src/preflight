@@ -716,11 +716,12 @@ export function createBoardProject(repository, ownerIdentity, options = {}) {
       fail('project_number', 'The matching recovery Project has no valid number.');
     }
     try {
-      return assertProjectWriteAccess(repository, { owner: verifiedOwner.owner, number }, {
+      const existing = assertProjectWriteAccess(repository, { owner: verifiedOwner.owner, number }, {
         ...options,
         authentication,
         projectCatalog: current,
       });
+      return { ...existing, created: false };
     } catch (error) {
       if (error instanceof HeroesError && error.details && typeof error.details === 'object') {
         error.details.existingProject = true;
@@ -752,7 +753,13 @@ export function createBoardProject(repository, ownerIdentity, options = {}) {
   if (created.title !== verifiedOwner.title) {
     fail('gh_project_create', 'GitHub returned a Project with an unexpected title. No local state was written; inspect and recover manually.');
   }
-  return { owner: verifiedOwner.owner, number: Number(created.number), id: created.id, title: created.title };
+  return {
+    owner: verifiedOwner.owner,
+    number: Number(created.number),
+    id: created.id,
+    title: created.title,
+    created: true,
+  };
 }
 
 const normalizeOptionName = (name) => String(name ?? '').trim().replace(/\s+/gu, ' ').toLowerCase();
@@ -911,6 +918,70 @@ export function configureBoardProject(repository, board, options = {}) {
     }
   }
   return { number, fieldId: field.id, fieldName, statuses };
+}
+
+export function configureDefaultBoardView(repository, project, options = {}) {
+  const projectId = String(project?.id ?? '');
+  if (!projectId) fail('project_view', 'GitHub Project default Board view requires the created Project node ID.');
+  const fieldSelection = `... on ProjectV2Field{id name}
+    ... on ProjectV2SingleSelectField{id name}
+    ... on ProjectV2IterationField{id name}
+    ... on ProjectV2MultiSelectField{id name}`;
+  const viewed = run('gh', [
+    'api', 'graphql', '-f',
+    `query=query($projectId:ID!){node(id:$projectId){... on ProjectV2{views(first:100){nodes{id number name layout groupByFields(first:10){nodes{${fieldSelection}}}}}}}}`,
+    '-F', `projectId=${projectId}`,
+  ], options);
+  if (viewed.status !== 0) {
+    assertGhInstalled(viewed, options);
+    fail('project_view', `Could not inspect the newly created GitHub Project's default view (${safeStatusSummary(viewed)}). The Project may be partially configured; no local state was written.`);
+  }
+  let defaultView;
+  try {
+    const views = JSON.parse(String(viewed.stdout)).data.node.views.nodes;
+    if (!Array.isArray(views)) throw new Error('invalid views');
+    defaultView = views.find((view) => Number(view?.number) === 1);
+  } catch {
+    fail('project_view', 'GitHub Project default view discovery returned an invalid response. No local state was written.');
+  }
+  if (!defaultView?.id) {
+    fail('project_view', 'The newly created GitHub Project has no identifiable default view (#1). No local state was written; inspect the Project before retrying.');
+  }
+  const query = `mutation($input:UpdateProjectV2ViewInput!){
+    updateProjectV2View(input:$input){
+      projectV2View{id number name layout groupByFields(first:10){nodes{${fieldSelection}}}}
+    }
+  }`;
+  const input = {
+    viewId: defaultView.id,
+    name: 'Board',
+    layout: 'BOARD_LAYOUT',
+  };
+  const updated = run('gh', ['api', 'graphql', '--input', '-'], {
+    ...options,
+    input: JSON.stringify({ query, variables: { input } }),
+  });
+  if (updated.status !== 0) {
+    assertGhInstalled(updated, options);
+    fail('project_view', `Could not configure the newly created GitHub Project's default Board view (${safeStatusSummary(updated)}). The Project exists and may be partially configured; no local state was written.`);
+  }
+  let boardView;
+  try {
+    boardView = JSON.parse(String(updated.stdout)).data.updateProjectV2View.projectV2View;
+    const grouped = boardView.groupByFields?.nodes;
+    const groupingIsStatus = Array.isArray(grouped) &&
+      (grouped.length === 0 ||
+        (grouped.length === 1 && grouped[0]?.name === STATUS_FIELD_NAME));
+    if (boardView.layout !== 'BOARD_LAYOUT' || !groupingIsStatus) throw new Error('unexpected view');
+  } catch {
+    fail('project_view', 'GitHub did not confirm a Board layout with implicit or explicit Status grouping. The Project may be partially configured; no local state was written.');
+  }
+  return {
+    id: boardView.id,
+    number: boardView.number,
+    name: boardView.name,
+    layout: boardView.layout,
+  };
 }
 
 export function inspectBoardProjectSchema(repository, board, options = {}) {

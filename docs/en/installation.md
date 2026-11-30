@@ -123,7 +123,7 @@ At the end the installer prints a colored TODO block with the remaining manual s
 
 ## Create a Project
 
-The wizard first compares existing Projects with the Heroes status options and offers an exact or adaptable match; only without a match does it offer Companion creation, manual creation, or cancellation. It derives the owner from `--repository`. CI requires `--create-project` and `--project-title`; the external write occurs only without `--dry-run` after plan approval.
+The wizard first compares existing Projects with the Heroes status options and offers an exact or adaptable match; only without a match does it offer Companion creation, manual creation, or cancellation. It derives the owner from `--repository`. CI requires `--create-project` and `--project-title`; the external write occurs only without `--dry-run` after plan approval. A newly created Project's default view is changed to a Board grouped by `Status`; existing Project views are never changed by this create behavior.
 
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install \
