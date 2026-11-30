@@ -19,17 +19,29 @@ export function requireSquad2() {
     /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/u
   );
   const version = ['missing', 'multiple'].includes(raw) ? raw : !match || match[4] ? 'invalid' : raw;
-  const supported = Boolean(match) && !match[4] && (
-    BigInt(match[1]) > 2n ||
-    (BigInt(match[1]) === 2n && (
-      BigInt(match[2]) > 0n ||
-      (BigInt(match[2]) === 0n && BigInt(match[3]) >= 0n)
-    ))
-  );
-  if (!supported) {
-    console.error(`ERROR: squad-heroes minimum Squad version 2.0.0 is required; detected "${version}". Installation aborted before mutation. Update the installed CLI with \`squad upgrade --self\`, then run \`squad upgrade\` in the target repository and verify the marker before retrying.`);
-    process.exit(2);
-  }
+  const atLeast2 = (m) => Boolean(m) && !m[4] && BigInt(m[1]) >= 2n;
+  const repoOk = atLeast2(match);
+  if (repoOk) return;
+  // Same wording as the installer (resources/messages.en.json); the CLI is probed only now.
+  const probe = spawnSync('squad', ['--version'], { encoding: 'utf8' });
+  const cliRaw = probe.error || probe.status !== 0
+    ? 'missing'
+    : String(probe.stdout ?? '').match(/\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?/u)?.[0] ?? 'unreadable';
+  const cliOk = atLeast2(cliRaw.match(/^(\d+)\.(\d+)\.(\d+)(?:-([^+]+))?/u));
+  const markerText = {
+    missing: 'missing (no version marker in .github/agents/squad.agent.md)',
+    invalid: 'invalid (the version marker is not a stable version)',
+    multiple: 'invalid (several version markers)',
+  }[version] ?? `${version} (too old)`;
+  const cliText = cliRaw === 'missing' ? 'not found'
+    : cliRaw === 'unreadable' ? 'version not readable'
+      : cliOk ? cliRaw : `${cliRaw} (too old)`;
+  const steps = [
+    ...(cliOk ? [] : ['Update the Squad CLI as your normal user, not with sudo: `squad upgrade --self`. If that fails with EACCES or EPERM because the global npm install belongs to root, repair it once with `sudo sh -c \'umask 022 && exec npm install -g --allow-scripts=@bradygaster/squad-cli,node-pty,koffi,protobufjs @bradygaster/squad-cli@latest\'` (never run Squad itself with sudo). Restart the terminal and check `squad --version`.']),
+    'Update the Squad files of this repository: run `squad upgrade` inside the target repository.',
+  ].map((step, index, all) => (all.length > 1 ? `${index + 1}. ${step}` : step)).join('\n');
+  console.error(`ERROR: squad-heroes needs Squad 2.0.0 or newer. Detected: Squad CLI: ${cliText}; repository marker: ${markerText}. Nothing was changed.\n${steps}\nThen run the installer again.`);
+  process.exit(2);
 }
 
 export function loadConfig() {

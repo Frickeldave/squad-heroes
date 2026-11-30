@@ -78,23 +78,41 @@ for (const version of ['2.0.0', '2.0.1', '3.0.0']) {
   });
 }
 
-test('materialized companion rejects 0.13.1 with exit 2 and update guidance', () => {
-  const root = fixture('0.13.1');
-  try {
-    const helper = path.resolve(product, '.squad/heroes/companion/scripts/flow-shared.mjs');
-    const result = spawnSync(process.execPath, [
-      '--input-type=module',
-      '--eval',
-      `import { requireSquad2 } from ${JSON.stringify(new URL(`file://${helper}`).href)}; requireSquad2();`,
-    ], { cwd: root, encoding: 'utf8' });
-    assert.equal(result.status, 2);
-    assert.match(result.stderr, /minimum Squad version 2\.0\.0 is required; detected "0\.13\.1"/u);
-    assert.match(result.stderr, /squad upgrade --self/u);
-    assert.doesNotMatch(result.stderr, /ghp_|github_pat_|Authorization\s*:\s*Bearer/iu);
-  } finally {
-    cleanup(root);
-  }
-});
+for (const [label, marker, cli, expected, forbidden] of [
+  ['CLI ok, repo marker old', '0.13.1', '2.0.3',
+    [/Squad CLI: 2\.0\.3; repository marker: 0\.13\.1 \(too old\)/u, /run `squad upgrade` inside the target repository/u],
+    [/--self/u, /sudo/u]],
+  ['CLI old, repo marker missing', 'missing', '1.9.0',
+    [/Squad CLI: 1\.9\.0 \(too old\); repository marker: missing/u, /1\. Update the Squad CLI[^]*2\. Update the Squad files/u],
+    []],
+  ['CLI missing, repo marker missing', 'missing', null,
+    [/Squad CLI: not found; repository marker: missing/u, /`squad upgrade --self`/u, /inside the target repository/u],
+    []],
+]) {
+  test(`materialized companion explains Squad version problem: ${label}`, () => {
+    const root = fixture(marker === 'missing' ? '2.0.0' : marker);
+    try {
+      if (marker === 'missing') write(root, '.github/agents/squad.agent.md', '# Squad\n');
+      const bin = path.join(root, 'fakebin');
+      if (cli) {
+        write(root, 'fakebin/squad', `#!/bin/sh\necho ${cli}\n`);
+        chmodSync(path.join(bin, 'squad'), 0o755);
+      }
+      const helper = path.resolve(product, '.squad/heroes/companion/scripts/flow-shared.mjs');
+      const result = spawnSync(process.execPath, [
+        '--input-type=module',
+        '--eval',
+        `import { requireSquad2 } from ${JSON.stringify(new URL(`file://${helper}`).href)}; requireSquad2();`,
+      ], { cwd: root, encoding: 'utf8', env: { ...process.env, PATH: cli ? bin : path.join(root, 'nonexistent') } });
+      assert.equal(result.status, 2);
+      for (const pattern of expected) assert.match(result.stderr, pattern);
+      for (const pattern of forbidden) assert.doesNotMatch(result.stderr, pattern);
+      assert.doesNotMatch(result.stderr, /ghp_|github_pat_|Authorization\s*:\s*Bearer/iu);
+    } finally {
+      cleanup(root);
+    }
+  });
+}
 
 function runSync({ items, event, dryRun = false, viewerCanUpdate = true, branches = ['dev'] }) {
   const root = installed();

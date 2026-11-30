@@ -204,7 +204,7 @@
       "source": ".squad/heroes/companion/scripts/flow-shared",
       "target": ".squad/heroes/companion/scripts/flow-shared",
       "owner": "companion",
-      "sha256": "85cac268f8507af13d35a9ed9498db7d1713cb7efcd83947e904b14f9aaf6491"
+      "sha256": "90315412a11c370b9a69617ab861b489a4ea07de060d4df2765d6617f898cde9"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-configure",
