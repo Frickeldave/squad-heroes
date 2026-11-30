@@ -246,7 +246,7 @@
       "source": ".squad/heroes/companion/scripts/flow-gates.mjs",
       "target": ".squad/heroes/companion/scripts/flow-gates.mjs",
       "owner": "companion",
-      "sha256": "87ada15ac9728768f5198699387daeec7c86ea5323d457d0ad7ae28f114f04c0"
+      "sha256": "2020c801dd5ea0b572b5aafd4ff10f1dd0cfd94ddc094c77149be2bd4528f1f4"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-shared.mjs",

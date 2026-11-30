@@ -41,6 +41,8 @@ test('gate status list equals the installer status constant', () => {
 test('work gate writes only Ready to Implement -> In Progress and resumes In Progress', () => {
   const ready = gates.validateWorkStartGate({ ...fakeGh(), config, issue: 5, login: 'me' });
   assert.equal(ready.write, 'In Progress');
+  const prepared = gates.validateWorkStartGate({ ...fakeGh(), config, issue: 5, login: 'me', resume: true });
+  assert.equal(prepared.write, 'In Progress');
   const resumed = gates.validateWorkStartGate({ ...fakeGh({ status: 'In Progress' }), config, issue: 5, login: 'me', resume: true });
   assert.equal(resumed.write, null);
 });

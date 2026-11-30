@@ -157,14 +157,15 @@ export function validateWorkStartGate({ gh = defaultGh, config, issue, resume = 
   if (facts.assigneeLogins.length !== 1 || facts.assigneeLogins[0] !== me) {
     throw new Error(`Issue #${issue} is not ready: the executor (${me}) must be the sole assignee; current assignees: [${facts.assigneeLogins.join(', ') || 'none'}].`);
   }
-  const required = resume ? STATUS.inProgress : STATUS.ready;
+  const allowed = resume ? [STATUS.ready, STATUS.inProgress] : [STATUS.ready];
+  const required = resume ? `${STATUS.ready}" or "${STATUS.inProgress}` : STATUS.ready;
   const found = readIssueStatus(gh, config, issue);
   if (found.kind === 'no-board') return { issue: facts, status: null, write: null, board: false };
   if (found.kind !== 'status') throw statusFailure(issue, found, required);
   if (found.status === STATUS.blocked) {
     throw new Error(`Issue #${issue} is "${STATUS.blocked}"; refusing setup. A human resolves the block and sets "${required}" before the flow is rerun.`);
   }
-  if (found.status !== required) {
+  if (!allowed.includes(found.status)) {
     throw new Error(`Issue #${issue} is not ready: board status is "${found.status}", but ${resume ? 'resuming' : 'starting'} requires "${required}". ${found.status === STATUS.needsResearch ? 'Use start-reqeng for requirements work. ' : ''}A human sets the status at the gate; labels cannot replace it.`);
   }
   return {
