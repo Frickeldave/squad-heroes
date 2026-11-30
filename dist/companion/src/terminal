@@ -134,46 +134,65 @@ export class TerminalSession {
 
 const SECTION_KEYS = new Set(['profile', 'auth', 'models', 'project', 'plan', 'conflict', 'apply']);
 export const WELCOME_ART_ROWS = [
-  '..........GGGWWWW.....',
-  '.......GGGGGWWWWW.....',
-  '......GGGGWWWWWWW.....',
-  '.....WWWWWWWWCCCCC....',
-  '....GW..CCCCCCCCCCC...',
-  '...GW...CCCW....CCCCC.',
-  '...GW..CCCWWW..C.CCCC.',
-  '..GWWW.CCWWWWCCC..CCC.',
-  '...GWW.CCWWWWCCC...CC.',
-  '....GWCC.WWWCCC...CCC.',
-  '....GWWCCWWWCCC...CCC.',
-  '...GWWWWWWWCCC....CCC.',
-  '.GGW..WWWW.CCC....CCC.',
-  '.GWWW.WWWW.CCC...CCCC.',
-  'GWWWWWWW..CCC....CCCC.',
-  '.GWWWWW..CCCC...CC....',
-  '....GWCCCCCCCCC..CC...',
-  '.....CCCCCCCCCCCC.....',
-  '......CCCCCCCCCC......',
-  '............CC........',
+  '.........wWWWWwwwWW...........',
+  '.......wWWWWWWWWWWw...........',
+  '......wWWWWWWWWWWW............',
+  '.....wWWWWWWWWWWWw.c..........',
+  '....gWWwg..g.gcCCCCCCCCcc.....',
+  '....Ww......cCCCcccccCCCCc....',
+  '...gW......cCCC.......CCCCC...',
+  '...WW.....cCCWW........CCCCC..',
+  '...WW....cCCwWw.....cc.cCCCCc.',
+  '...WWWg..CCCWWg...cCCC..cCCCC.',
+  '...WWWW.cCCWWWg..cCCC...cCCCCc',
+  '...wWWw.CCCWWWwWwCCCc....CCCCC',
+  '....gg..CCCCWWWWCCCCc....CCCCC',
+  '........CCCCCWWwCCCC.....cCCCC',
+  '.......gCCCCCWwcCCCC.....cCCCC',
+  '.......WWCCCWW.CCCCC.....cCCCC',
+  '......wWwwWWWW.CCCCc.....cCCCC',
+  '......g..wWWWw.CCCCc.....CCCCc',
+  '..w......WWWWg.CCCCc.....CCCCc',
+  'gWWg.....WWWW.cCCCC......CCCC.',
+  'WWWg....wWWWg.cCCCC.....cCCCc.',
+  'WWWw....WWWw..cCCCc.....CCCC..',
+  'gWWWg.gWWWw...CCCc......CCCc..',
+  '.gWWWWWWWcccccCCc......cCCc...',
+  '...ggggcCCCCCCCc......cCCc....',
+  '......cCCCCCCCCCCc...cCCc.....',
+  '......cCCCCCCCCCCCCCCCC.......',
+  '.......CCCc..cCCCCCCcc........',
 ];
-const ASCII_WELCOME_ART = [
-  '   _#####_   ',
-  ' .###  ###.  ',
-  ' ##  ### ##  ',
-  ' ##.###  .## ',
-  '  ###. .###  ',
-  ' .##  ###.   ',
-  '  #######.   ',
-  '    `##`     ',
+const COMPACT_WELCOME_ART_ROWS = [
+  '.......wWWWWwww.........',
+  '.....wWWWWWWWWw.........',
+  '....wWWWWWWWWw.c........',
+  '...gWWwg.g.cCCCCCCCc....',
+  '...Ww....cCCCcccCCCCC...',
+  '..WW....cCCWW....cCCCC..',
+  '..WW...cCCWWw..cc.cCCCC.',
+  '..WWWg.CCCWWg.cCC..CCCCC',
+  '..wWWw.CCWWWwCCCc...CCCC',
+  '...gg..CCCCWWCCCC...CCCC',
+  '......gCCCWWcCCCC...CCCC',
+  '.....WWCCWW.CCCCC...CCCC',
+  '....gWwWWWW.CCCCC...CCCC',
+  '.w...wWWWg.CCCCc...cCCCc',
+  'WWg...WWWg.CCCCc...CCCC.',
+  'WWWw.wWWWc.CCCC....CCCC.',
+  '.gWWWWWg..cCCc....cCCC..',
+  '...gWWcCCCCCCc...cCCc...',
+  '.....cCCCCCCCCCc.cCCC...',
+  '......cCCCCCCCCCCCCC....',
+  '.......CCCc..cCCCcc.....',
+  '........ccccccccc.......',
+  '........ccccccc.........',
+  '........................',
 ];
 const ANSI = {
   reset: '\x1B[0m',
-  white: '\x1B[38;5;255m',
-  gray: '\x1B[38;5;250m',
-  cyan: '\x1B[38;5;51m',
-  backgroundWhite: '\x1B[48;5;255m',
-  backgroundGray: '\x1B[48;5;250m',
-  backgroundCyan: '\x1B[48;5;51m',
 };
+const PIXEL_COLORS = { W: 255, w: 252, g: 245, C: 51, c: 45 };
 
 function wrapText(text, width) {
   const words = String(text).split(/\s+/u).filter(Boolean);
@@ -207,38 +226,57 @@ function colorSupported(env = process.env) {
   return env.TERM !== 'dumb' && !Object.hasOwn(env, 'NO_COLOR');
 }
 
-function colorFor(pixel) {
-  return pixel === 'C' ? ANSI.cyan : pixel === 'G' ? ANSI.gray : ANSI.white;
+function foregroundFor(pixel) {
+  return `\x1B[38;5;${PIXEL_COLORS[pixel]}m`;
 }
 
 function backgroundFor(pixel) {
-  return pixel === 'C' ? ANSI.backgroundCyan : pixel === 'G' ? ANSI.backgroundGray : ANSI.backgroundWhite;
+  return `\x1B[48;5;${PIXEL_COLORS[pixel]}m`;
 }
 
-export function renderWelcomeArt() {
-  const rows = [];
-  for (let index = 0; index < WELCOME_ART_ROWS.length; index += 2) {
-    const upper = WELCOME_ART_ROWS[index];
-    const lower = WELCOME_ART_ROWS[index + 1] ?? '......................';
+function pixelFamily(pixel) {
+  return pixel === 'C' || pixel === 'c' ? 'cyan' : pixel === '.' ? 'empty' : 'gray';
+}
+
+export function renderWelcomeArt(sourceRows = WELCOME_ART_ROWS, { monochrome = false } = {}) {
+  const rendered = [];
+  for (let index = 0; index < sourceRows.length; index += 2) {
+    const upper = sourceRows[index];
+    const lower = sourceRows[index + 1] ?? '.'.repeat(sourceRows[0].length);
     let row = '';
     for (let column = 0; column < upper.length; column += 1) {
       const top = upper[column];
       const bottom = lower[column];
+      if (monochrome) {
+        const topFamily = pixelFamily(top);
+        const bottomFamily = pixelFamily(bottom);
+        if (topFamily === 'empty' && bottomFamily === 'empty') row += ' ';
+        else if (topFamily === 'empty') row += '▄';
+        else if (bottomFamily === 'empty') row += '▀';
+        else if (topFamily === bottomFamily) row += topFamily === 'gray' ? '█' : '▓';
+        else row += '▀';
+        continue;
+      }
       if (top === '.' && bottom === '.') {
         row += ' ';
       } else if (top === '.') {
-        row += `${colorFor(bottom)}▄${ANSI.reset}`;
+        row += `${foregroundFor(bottom)}▄${ANSI.reset}`;
       } else if (bottom === '.') {
-        row += `${colorFor(top)}▀${ANSI.reset}`;
+        row += `${foregroundFor(top)}▀${ANSI.reset}`;
       } else if (top === bottom) {
-        row += `${backgroundFor(top)} ${ANSI.reset}`;
+        row += `${foregroundFor(top)}█${ANSI.reset}`;
       } else {
-        row += `${colorFor(top)}${backgroundFor(bottom)}▀${ANSI.reset}`;
+        row += `${foregroundFor(top)}${backgroundFor(bottom)}▀${ANSI.reset}`;
       }
     }
-    rows.push(row);
+    rendered.push(row);
   }
-  return rows;
+  return rendered;
+}
+
+function renderAsciiWelcomeArt() {
+  return renderWelcomeArt(COMPACT_WELCOME_ART_ROWS, { monochrome: true })
+    .map((row) => row.replace(/[█▓▀▄]/gu, '#'));
 }
 
 export function showInstallerWelcome(session, language, { unicode, color, env = process.env } = {}) {
@@ -250,12 +288,18 @@ export function showInstallerWelcome(session, language, { unicode, color, env = 
     : 80;
   const supportsUnicode = unicode ?? unicodeSupported(env);
   const supportsColor = color ?? colorSupported(env);
-  const wideEnough = width >= WELCOME_ART_ROWS[0].length + 24;
-  const useColorArt = supportsUnicode && supportsColor && wideEnough;
+  const useColorArt = supportsUnicode && supportsColor && width >= WELCOME_ART_ROWS[0].length + 24;
   const intro = translate(language, 'welcome_intro').text;
-  const art = width < 20 ? [] : useColorArt ? renderWelcomeArt() : ASCII_WELCOME_ART;
-  const artWidth = useColorArt ? WELCOME_ART_ROWS[0].length : ASCII_WELCOME_ART[0].length;
+  const art = width < COMPACT_WELCOME_ART_ROWS[0].length
+    ? []
+    : useColorArt
+      ? renderWelcomeArt()
+      : supportsUnicode
+        ? renderWelcomeArt(COMPACT_WELCOME_ART_ROWS, { monochrome: true })
+        : renderAsciiWelcomeArt();
+  const artWidth = useColorArt ? WELCOME_ART_ROWS[0].length : COMPACT_WELCOME_ART_ROWS[0].length;
   const availableForRight = width - artWidth - 3;
+  const wideEnough = availableForRight >= 20;
 
   if (!wideEnough) {
     session.output.write(`${[

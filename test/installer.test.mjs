@@ -438,31 +438,35 @@ test('a second SIGINT forces exit 130 after terminal cleanup', async () => {
     const result = make({ unicode: true, color: true });
     assert.equal(result.session.welcomeRendered, true);
     assert.equal((result.text.match(/Squad Heroes/u) ?? []).length, 1);
-    assert.match(result.text, /\x1B\[38;5;51m▄/u);
+    assert.match(result.text, /\x1B\[38;5;(?:245|252|255)m/u);
+    assert.match(result.text, /\x1B\[38;5;(?:45|51)m/u);
     const section = result.writes.at(-1);
-    assert.doesNotMatch(section, /▀|▄|████|\x1B\[38;5;51m/u);
+    assert.doesNotMatch(section, /[▀▄█▓]|\x1B\[/u);
     assert.match(section, /Modelle/u);
     assert.equal(make({ isTTY: false }).text, '');
     const narrow = make({ columns: 28, unicode: true, color: true }).text;
-    assert.match(narrow, /_#####_/u);
+    assert.match(narrow, /[▀▄█▓]/u);
     assert.doesNotMatch(narrow, /\x1B\[/u);
-    assert.ok(narrow.split('\n').every((line) => line.length <= 28));
+    assert.ok(narrow.split('\n').every((line) => [...line].length <= 28));
     const tiny = make({ columns: 16, unicode: true, color: true }).text;
-    assert.doesNotMatch(tiny, /_#####_|\x1B\[/u);
+    assert.doesNotMatch(tiny, /[▀▄█▓]|\x1B\[/u);
     assert.ok(tiny.split('\n').every((line) => line.length <= 16));
     const noColor = make({
       columns: 80,
       env: { TERM: 'xterm-256color', LANG: 'en_US.UTF-8', NO_COLOR: '' },
     }).text;
-    assert.match(noColor, /_#####_/u);
+    assert.match(noColor, /[▀▄█▓]/u);
     assert.doesNotMatch(noColor, /\x1B\[/u);
+    assert.equal(noColor.split('\n').filter((line) => /[▀▄█▓]/u.test(line)).length, 12);
     const dumb = make({
       columns: 80,
       env: { TERM: 'dumb', LANG: 'en_US.UTF-8' },
     }).text;
-    assert.match(dumb, /_#####_/u);
+    assert.match(dumb, /#{5,}/u);
+    assert.doesNotMatch(dumb, /[▀▄█▓]|\x1B\[/u);
     const localized = make({ language: 'de', unicode: false, color: false }).text;
-    assert.match(localized, /ausgewählten Projekttyp/u);
+    assert.match(localized, /ausgewählten/u);
+    assert.match(localized, /Projekttyp/u);
     const combined = `${result.text}${narrow}${tiny}${noColor}${dumb}${localized}`.toLowerCase();
     assert.doesNotMatch(combined, /cpu|memory|disk|hostname|platform|release|arch/u);
   });
@@ -472,15 +476,19 @@ test('a second SIGINT forces exit 130 after terminal cleanup', async () => {
   assert.deepEqual(exits, [130]);
 });
 
-test('pixel art uses the supplied emblem palette and hard block edges', () => {
-  assert.ok(WELCOME_ART_ROWS.some((row) => row.includes('WWWW') && row.includes('CC')));
+test('welcome art is a compact smooth emblem snapshot derived from the supplied source', () => {
+  assert.ok(WELCOME_ART_ROWS.some((row) => row.includes('WWWW') && row.includes('CCCC')));
   assert.ok(WELCOME_ART_ROWS.some((row) => row.startsWith('...') && row.endsWith('...')));
-  assert.ok(WELCOME_ART_ROWS.every((row) => row.length === 22));
+  assert.equal(WELCOME_ART_ROWS.length, 28);
+  assert.ok(WELCOME_ART_ROWS.every((row) => row.length === 30));
   const rendered = renderWelcomeArt().join('\n');
+  const plain = rendered.replace(/\x1B\[[0-9;]*m/gu, '');
+  assert.equal(plain.split('\n').length, 14);
+  assert.ok(plain.split('\n').every((row) => [...row].length === 30));
   assert.match(rendered, /\x1B\[38;5;255m/u);
-  assert.match(rendered, /\x1B\[38;5;250m/u);
+  assert.match(rendered, /\x1B\[38;5;245m/u);
   assert.match(rendered, /\x1B\[38;5;51m/u);
-  assert.match(rendered, /[▀▄]/u);
+  assert.match(rendered, /[▀▄█]/u);
 });
 
 test('Ctrl+C after the welcome suppresses later rendering and cleans up the terminal session', () => {
