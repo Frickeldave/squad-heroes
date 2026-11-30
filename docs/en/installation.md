@@ -44,9 +44,9 @@ node .squad/templates/squad-heroes/companion/scripts/install \
 The separate **Companion activation plan** is a concise summary, not a raw JSON dump. It groups files to add, existing files to merge, Project actions, unchanged files, and totals:
 
 ```text
-Plan: 82 add, 2 merge, 0 unchanged, 0 Project actions, 0 conflicts; Project state: off.
+Plan: <N> add, 2 merge, 0 unchanged, 0 Project actions, 0 conflicts; Project state: off.
 Examples: scripts/start-work.mjs, .github/workflows/heroes-ci.yml, .github/prompts/startwork.prompt.md.
-Dry run: 82 add, 2 merge, 0 unchanged, 0 Project actions, 0 conflicts; no changes.
+Dry run: <N> add, 2 merge, 0 unchanged, 0 Project actions, 0 conflicts; no changes.
 ```
 
 Normal output shows at most three representative paths and never the complete target list. `--plan-json plan.json` retains every technical entry; that detail mode must be selected explicitly.
