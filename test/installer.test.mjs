@@ -245,7 +245,7 @@ test('missing Project scope stops before any wizard prompt or menu', async () =>
     },
   }), (error) => error.details.category === 'project_scope');
   assert.equal(promptCalls, 0);
-  assert.equal(menuCalls, 1);
+  assert.equal(menuCalls, 0);
   assert.deepEqual(calls.map((call) => call.slice(1, 3).join(' ')), [
     'auth status',
     'api user',
@@ -287,7 +287,7 @@ test('explicit full flags with board off preflight and ask no further question',
   });
   assert.equal(completed.boardSync, false);
   assert.equal(events.some((event) => event === 'ask:Enable optional Project board sync (y/N)'), false);
-  assert.deepEqual(events.filter((event) => event.startsWith('choose:')), ['choose:Project type']);
+  assert.deepEqual(events.filter((event) => event.startsWith('choose:')), []);
   const projectProbe = events.findIndex((event) => event.startsWith('run:gh project list --owner owner'));
   assert.ok(projectProbe >= 0);
   assert.deepEqual(events.filter((event) => event.startsWith('ask:')), []);
@@ -303,7 +303,7 @@ test('interactive German model labels and discovery fallback are explicit', asyn
   };
   try {
     await completeInteractiveOptions({
-      profile: '001',
+      profile: null,
       repository: 'owner/repository',
       language: 'de',
       branches: ['main'],

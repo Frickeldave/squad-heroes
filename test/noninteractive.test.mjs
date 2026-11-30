@@ -1,0 +1,121 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { STATUS_OPTION_NAMES } from '../src/config.mjs';
+import { cleanup, fixture } from './helpers.mjs';
+import { resolveConflictDecisions } from '../scripts/install.mjs';
+
+const productRoot = path.resolve(import.meta.dirname, '..');
+const LOCAL_START_WORK = '// local edit\n';
+
+function workspace() {
+  const root = fixture();
+  mkdirSync(path.join(root, 'bin'), { recursive: true });
+  const gh = path.join(root, 'bin/gh');
+  writeFileSync(gh, `#!/bin/sh\nexec "${process.execPath}" "${path.join(productRoot, 'test/fake-gh.mjs')}" "$@"\n`);
+  chmodSync(gh, 0o755);
+  mkdirSync(path.join(root, 'scripts'), { recursive: true });
+  writeFileSync(path.join(root, 'scripts/start-work.mjs'), LOCAL_START_WORK);
+  const state = path.join(root, 'gh-state.json');
+  const log = path.join(root, 'gh.log');
+  writeFileSync(log, '');
+  const run = (...flags) => spawnSync(process.execPath, [
+    path.join(productRoot, 'scripts/install.mjs'),
+    '--target', root, '--repository', 'frickeldave-test/snake', '--project-type', '001', '--language', 'en',
+    '--deployment-branches', '1', '--deployment-branch-1', 'main',
+    '--model-reqeng', 'mai-code-2', '--model-work', 'claude-sonnet-5.5', '--model-review', 'gpt-6.1-terra',
+    ...flags,
+  ], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${path.join(root, 'bin')}:${process.env.PATH}`, FAKE_GH_STATE: state, FAKE_GH_LOG: log, NO_COLOR: '1' },
+  });
+  const statusWrites = () => readFileSync(log, 'utf8').split('\n').filter((line) => line.includes('updateProjectV2Field')).length;
+  return { root, run, state, statusWrites };
+}
+
+const board = ['--board-sync', '--project-number', '3'];
+
+test('non-TTY run without required switches names them and writes nothing', () => {
+  const { root } = workspace();
+  try {
+    const result = spawnSync(process.execPath, [path.join(productRoot, 'scripts/install.mjs'),
+      '--target', root, '--repository', 'frickeldave-test/snake', '--language', 'en'], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${path.join(root, 'bin')}:${process.env.PATH}`, FAKE_GH_STATE: path.join(root, 's.json'), FAKE_GH_LOG: path.join(root, 'gh.log') },
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /--project-type 001.*--model-reqeng.*--model-work.*--model-review.*--deployment-branches/u);
+    assert.equal(existsSync(path.join(root, '.squad/heroes.json')), false);
+  } finally { cleanup(root); }
+});
+
+test('non-TTY conflicts and Project adaptation each need their own switch', () => {
+  const { root, run, state, statusWrites } = workspace();
+  try {
+    const noConflictSwitch = run(...board, '--adapt-project');
+    assert.notEqual(noConflictSwitch.status, 0);
+    assert.match(noConflictSwitch.stderr, /--conflict-policy/u);
+    const noAdaptSwitch = run(...board, '--conflict-policy', 'merge');
+    assert.notEqual(noAdaptSwitch.status, 0);
+    assert.match(noAdaptSwitch.stderr, /--adapt-project/u);
+    const declined = run(...board, '--no-adapt-project', '--conflict-policy', 'merge');
+    assert.notEqual(declined.status, 0);
+    assert.equal(statusWrites(), 0);
+    assert.equal(existsSync(state), false);
+    assert.equal(existsSync(path.join(root, '.squad/heroes.json')), false);
+    assert.equal(readFileSync(path.join(root, 'scripts/start-work.mjs'), 'utf8'), LOCAL_START_WORK);
+  } finally { cleanup(root); }
+});
+
+test('--dry-run with all switches writes nothing, a full flag run installs, adapts and resolves conflicts', () => {
+  const { root, run, state, statusWrites } = workspace();
+  try {
+    const flags = [...board, '--adapt-project', '--conflict-policy', 'merge'];
+    const dry = run(...flags, '--dry-run');
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /TODO – what you will have to do after a real run/u);
+    assert.equal(statusWrites(), 0);
+    assert.equal(existsSync(path.join(root, '.squad/heroes.json')), false);
+    assert.equal(readFileSync(path.join(root, 'scripts/start-work.mjs'), 'utf8'), LOCAL_START_WORK);
+
+    const real = run(...flags, '--yes');
+    assert.equal(real.status, 0, real.stderr);
+    assert.match(real.stdout, /Installation complete/u);
+    assert.notEqual(readFileSync(path.join(root, 'scripts/start-work.mjs'), 'utf8'), LOCAL_START_WORK);
+    const config = JSON.parse(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'));
+    assert.equal(config.extensions['board-sync'].number, 3);
+    assert.equal(statusWrites(), 1);
+    assert.deepEqual(JSON.parse(readFileSync(state, 'utf8')).options, [...STATUS_OPTION_NAMES]);
+  } finally { cleanup(root); }
+});
+
+test('--conflict-policy keep preserves the local file and unknown policies are rejected', () => {
+  const { root, run } = workspace();
+  try {
+    const kept = run('--conflict-policy', 'keep');
+    assert.equal(kept.status, 0, kept.stderr);
+    assert.equal(readFileSync(path.join(root, 'scripts/start-work.mjs'), 'utf8'), LOCAL_START_WORK);
+    const bad = run('--conflict-policy', 'overwrite');
+    assert.notEqual(bad.status, 0);
+    assert.match(bad.stderr, /--conflict-policy must be one of: merge, heroes, keep, cancel/u);
+  } finally { cleanup(root); }
+});
+
+test('--conflict-policy answers the wizard question and keeps per-file decisions', async () => {
+  const plan = {
+    config: { recovery: { decisions: { 'a.md': 'keep' } } },
+    conflicts: [
+      { target: 'a.md', mode: 'section', options: ['merge', 'use', 'keep', 'abort'] },
+      { target: 'b.md', mode: 'whole-file', options: ['use', 'keep', 'abort'] },
+    ],
+  };
+  const sink = { write() {} };
+  const decisions = await resolveConflictDecisions(plan, () => { throw new Error('must not ask'); },
+    { language: 'en', output: sink, policy: 'merge' });
+  assert.deepEqual(decisions, { 'a.md': 'keep', 'b.md': 'use' });
+  const cancelled = await resolveConflictDecisions(plan, () => { throw new Error('must not ask'); },
+    { language: 'en', output: sink, policy: 'cancel' });
+  assert.equal(cancelled['b.md'], 'abort');
+});

@@ -51,6 +51,8 @@ function safeTechnicalError(language, error) {
   }).text;
 }
 
+export const CONFLICT_POLICIES = Object.freeze(['merge', 'heroes', 'keep', 'cancel']);
+
 export function parseInstallArguments(argv) {
   const options = {
     dryRun: false,
@@ -81,11 +83,11 @@ export function parseInstallArguments(argv) {
       if (!options.planJsonPath) fail('argument', '--plan-json requires a file path');
     }
     else if (arg === '--verify') options.verify = true;
-    else if (arg === '--enable-board-sync') {
+    else if (arg === '--enable-board-sync' || arg === '--board-sync') {
       options.boardSync = true;
       options.boardSyncExplicit = true;
     }
-    else if (arg === '--disable-board-sync') {
+    else if (arg === '--disable-board-sync' || arg === '--no-board-sync') {
       options.boardSync = false;
       options.boardSyncExplicit = true;
     }
@@ -96,7 +98,21 @@ export function parseInstallArguments(argv) {
       options.createProjectApproved = true;
     }
     else if (arg === '--project-title') options.projectTitle = argv[++index];
-    else if (arg === '--adapt-project') options.adaptProject = true;
+    else if (arg === '--adapt-project') {
+      options.adaptProject = true;
+      options.adaptProjectExplicit = true;
+    }
+    else if (arg === '--no-adapt-project') {
+      options.adaptProject = false;
+      options.adaptProjectExplicit = true;
+    }
+    else if (arg === '--yes' || arg === '-y' || arg === '--approve-apply') options.yes = true;
+    else if (arg === '--conflict-policy') {
+      options.conflictPolicy = argv[++index];
+      if (!CONFLICT_POLICIES.includes(options.conflictPolicy)) {
+        fail('argument', `--conflict-policy must be one of: ${CONFLICT_POLICIES.join(', ')}`);
+      }
+    }
     else if (arg === '--review-baseline') options.reviewBaseline = argv[++index];
     else if (arg === '--repository') options.repository = argv[++index];
     else if (arg === '--expected-github-account') options.expectedAccount = argv[++index];

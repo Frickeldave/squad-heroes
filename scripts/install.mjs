@@ -63,7 +63,7 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
   if (!choose) throw localizedFailure(wizardText(language, 'menu_required'));
   options.language = language;
   showInstallerSection(terminal, language, 'profile');
-  const selectedProfile = await choose(
+  const selectedProfile = options.profile ?? await choose(
     wizardText(language, 'project_type_prompt'),
     [PROFILE_NAME],
     PROFILE_NAME
@@ -135,7 +135,9 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
     showInstallerSection(terminal, language, 'project');
     const current = existing?.extensions?.['board-sync'];
     const configuredNumber = options.board.number ?? current?.number;
-    if (configuredNumber === undefined || configuredNumber === null || configuredNumber === '') {
+    const createByFlag = options.createProject && options.createProjectApproved;
+    if (createByFlag) options.projectTitle ??= options.repository.split('/')[1];
+    if (!createByFlag && (configuredNumber === undefined || configuredNumber === null || configuredNumber === '')) {
       const detected = detectBoardProjects(options.repository, options.board, {
         ...injected,
         language,
@@ -221,7 +223,7 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
           options.projectTitle ?? defaultTitle
         );
         assertNotInterrupted(terminal);
-        const ownerConfirmation = await ask(
+        const ownerConfirmation = options.yes ? 'y' : await ask(
           wizardText(language, 'github_project_owner_prompt')
             .replace('{owner}', repositoryAccess.owner)
             .replace('{account}', repositoryAccess.account)
@@ -252,7 +254,12 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
           language,
           account: repositoryAccess.account,
         });
-        if (schemaNeedsAdapt(schema)) {
+        if (schemaNeedsAdapt(schema) && options.adaptProjectExplicit) {
+          // --no-adapt-project answers the question with "no".
+          if (!options.dryRun) {
+            throw localizedFailure(translate(language, 'project_adapt_declined', { number: resolvedProject.number }).text);
+          }
+        } else if (schemaNeedsAdapt(schema)) {
           const answer = await ask(
             translate(language, 'project_adapt_confirm', {
               number: resolvedProject.number,
@@ -467,7 +474,9 @@ function decisionFor(conflict, choice) {
   return choice === 'merge' && !conflict.options.includes('merge') ? 'use' : choice;
 }
 
-export async function resolveConflictDecisions(plan, choose, { language = 'en', output = process.stdout } = {}) {
+const POLICY_CHOICE = Object.freeze({ merge: 'merge', heroes: 'use', keep: 'keep', cancel: 'abort' });
+
+export async function resolveConflictDecisions(plan, choose, { language = 'en', output = process.stdout, policy = null } = {}) {
   const decisions = { ...(plan.config.recovery?.decisions ?? {}) };
   const conflicts = plan.conflicts;
   if (conflicts.length === 0) return decisions;
@@ -482,6 +491,16 @@ export async function resolveConflictDecisions(plan, choose, { language = 'en', 
     output.write(`${translate(language, 'conflict_list_more', {
       count: conflicts.length - CONFLICT_LIST_LIMIT,
     }).text}\n`);
+  }
+  if (policy) {
+    const chosen = POLICY_CHOICE[policy];
+    for (const conflict of conflicts) decisions[conflict.target] ??= decisionFor(conflict, chosen);
+    output.write(`${translate(language, 'conflict_decided', {
+      count: conflicts.length,
+      decision: translate(language, `conflict_decision_${chosen}`).text,
+      effect: translate(language, `conflict_effect_${chosen}`).text,
+    }).text}\n`);
+    return decisions;
   }
   output.write(`${translate(language, 'conflict_options_overview').text}\n`);
   const labels = new Map(GLOBAL_CHOICES.map((value) =>
@@ -534,6 +553,11 @@ async function wizard(options) {
   return completeInteractiveOptions(options, existing, ask, choose, { terminalSession: terminal });
 }
 
+// Messages of these errors name the switch to fix, so they stay visible.
+const FLAG_ERROR_CODES = new Set([
+  'argument', 'branch_count', 'decisions', 'profile_missing', 'branches_missing', 'project_create_flags', 'project_ambiguous',
+]);
+
 export async function main() {
   const terminal = createTerminalSession();
   try {
@@ -574,13 +598,18 @@ export async function main() {
           .replace('{owner}', options.githubPreflight.owner)}\n`);
       }
       assertSquadCompatibility(resolve(options.target ?? process.cwd()), { language });
-      const missingModelFlags = !existing && ['reqeng', 'work', 'review']
-        .some((flow) => !options.explicitModels[flow]);
-      if (missingModelFlags) {
-        throw localizedFailure(wizardText(language, 'picker_tty_required'));
+      const missing = [];
+      if (!existing && options.profile !== PROFILE_ID) missing.push('--project-type 001');
+      if (!existing) {
+        for (const flow of ['reqeng', 'work', 'review']) {
+          if (!options.explicitModels[flow]) missing.push(`--model-${flow}`);
+        }
       }
-      if (!existing && options.profile !== PROFILE_ID) {
-        throw localizedFailure(wizardText(language, 'project_type_required'));
+      if (!options.branches && !existing?.deploymentBranches) {
+        missing.push('--deployment-branches N', '--deployment-branch-1 ...');
+      }
+      if (missing.length > 0) {
+        throw localizedFailure(translate(language, 'noninteractive_missing_flags', { flags: missing.join(', ') }).text);
       }
     }
     const repoRoot = resolve(options.target ?? process.cwd());
@@ -606,14 +635,19 @@ export async function main() {
     }
     if (options.jsonPlan) return;
     let resolvedConflicts = false;
-    if (plan.conflicts.length > 0 && supportsArrowKeyPicker()) {
+    if (plan.conflicts.length > 0 && !options.conflictPolicy && !supportsArrowKeyPicker()) {
+      throw localizedFailure(translate(plan.config.language, 'conflict_policy_required', {
+        count: plan.conflicts.length,
+        targets: plan.conflicts.map(({ target }) => `  - ${target}`).join('\n'),
+      }).text);
+    }
+    if (plan.conflicts.length > 0) {
       showInstallerSection(terminal, plan.config.language, 'conflict');
       const decisions = await resolveConflictDecisions(plan, (label, choices, current) =>
         selectWithArrowKeys(label, choices, current, {
           language: plan.config.language,
           terminalSession: terminal,
-        })
-      );
+        }), { language: plan.config.language, policy: options.conflictPolicy });
       assertNotInterrupted(terminal);
       options.decisions = decisions;
       plan = buildInstallPlan(repoRoot, options, {
@@ -628,7 +662,7 @@ export async function main() {
         count: plan.conflicts.length,
       }).text);
     }
-    if (resolvedConflicts && !options.dryRun) {
+    if (resolvedConflicts && !options.dryRun && !options.yes && supportsArrowKeyPicker()) {
       terminal.setLanguage(plan.config.language);
       const approval = (await question(
         terminal,
@@ -640,14 +674,16 @@ export async function main() {
     }
     if (plan.projectCreate && options.renderedProjectApprovalRequired && !options.dryRun) {
       terminal.setLanguage(plan.config.language);
-      const approval = (await question(
-        terminal,
-        wizardText(plan.config.language, 'github_project_apply_approval')
-          .replace('{owner}', plan.projectCreate.owner)
-          .replace('{title}', plan.projectCreate.title)
-      )).toLowerCase();
-      if (!['y', 'yes', 'j', 'ja'].includes(approval)) {
-        throw localizedFailure(wizardText(plan.config.language, 'github_project_cancelled'));
+      if (!options.yes) {
+        const approval = (await question(
+          terminal,
+          wizardText(plan.config.language, 'github_project_apply_approval')
+            .replace('{owner}', plan.projectCreate.owner)
+            .replace('{title}', plan.projectCreate.title)
+        )).toLowerCase();
+        if (!['y', 'yes', 'j', 'ja'].includes(approval)) {
+          throw localizedFailure(wizardText(plan.config.language, 'github_project_cancelled'));
+        }
       }
       plan.projectCreate.approved = true;
     }
@@ -701,6 +737,7 @@ export async function main() {
       language &&
       !(error instanceof HeroesError && error.details?.localized === true) &&
       !error?.localized &&
+      !(error instanceof HeroesError && FLAG_ERROR_CODES.has(error.code)) &&
       !/^Unsupported installer language|^Ambiguous installer language|^Installer language/u.test(message)
     ) {
       message = translate(language, 'install_failed', {

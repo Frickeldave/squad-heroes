@@ -72,7 +72,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-Konflikte stoppen vor Writes. Das TTY zeigt zuerst eine kurze Erklärung und die betroffenen Dateien (Pfad und Art des Konflikts, begrenzt auf zwölf Einträge), dann genau eine Frage für alle Konfliktdateien: `Zusammenführen (empfohlen)` (vorausgewählt; nur Heroes-Abschnitte ergänzen oder aktualisieren, Dateien, die Heroes komplett gehören, etwa Prompts und Skripte, lassen sich nicht zusammenführen und werden durch die Heroes-Fassung ersetzt; lokale Änderungen daran gehen verloren, ein Backup gibt es nicht), `Heroes-Fassung verwenden` (ersetzt Heroes-Abschnitte bzw. Heroes-eigene Ganzdateien, ohne Backup), `Meine Fassung behalten` oder `Abbrechen`. `history.md` wird immer nur ergänzt. `Details / Diff anzeigen` ist optional und begrenzt. Nicht interaktiv gilt weiter `--decisions` pro Ziel.
+Konflikte stoppen vor Writes. Das TTY zeigt zuerst eine kurze Erklärung und die betroffenen Dateien (Pfad und Art des Konflikts, begrenzt auf zwölf Einträge), dann genau eine Frage für alle Konfliktdateien: `Zusammenführen (empfohlen)` (vorausgewählt; nur Heroes-Abschnitte ergänzen oder aktualisieren, Dateien, die Heroes komplett gehören, etwa Prompts und Skripte, lassen sich nicht zusammenführen und werden durch die Heroes-Fassung ersetzt; lokale Änderungen daran gehen verloren, ein Backup gibt es nicht), `Heroes-Fassung verwenden` (ersetzt Heroes-Abschnitte bzw. Heroes-eigene Ganzdateien, ohne Backup), `Meine Fassung behalten` oder `Abbrechen`. `history.md` wird immer nur ergänzt. `Details / Diff anzeigen` ist optional und begrenzt. Nicht interaktiv wendet `--conflict-policy` dieselbe Wahl auf alle Konflikte an, und `--decisions` pro Ziel gilt weiter.
 
 CI übergibt die internen Entscheidungswerte mit `--decisions`:
 
@@ -84,6 +84,27 @@ CI übergibt die internen Entscheidungswerte mit `--decisions`:
 ```
 
 Der Plugin-Bestand unter `.squad/heroes/001/` wird beim Aktivieren als lokale Profilquelle nach `.squad/001/` geschrieben. Agenten-Charters werden von dort nach `.squad/agents/` materialisiert; Humanizer wird unter `.github/skills/humanizer/` installiert. Gemeinsame ReqEng-/Work-/Review-Launcher, Prompts und Workflows bleiben einmalig im shared Bundle.
+
+## Vollautomatische Läufe (CI, ohne TTY)
+
+Jede Wizard-Frage hat einen Schalter. Im Wizard überspringt ein Schalter seine Frage; ohne TTY stoppt ein fehlender Pflichtschalter den Lauf mit einer Fehlermeldung, die ihn nennt, bevor etwas geschrieben wird.
+
+| Frage | Schalter |
+| --- | --- |
+| Sprache | `--language de` oder `en` |
+| Projekttyp | `--project-type 001` (`--profile`) |
+| Repository | `--repository owner/name` |
+| Deployment-Branches | `--deployment-branches N`, `--deployment-branch-1 ..` |
+| Modell je Workflow | `--model-reqeng`, `--model-work`, `--model-review` |
+| Board-Sync j/N | `--board-sync` / `--no-board-sync` (Aliase `--enable-board-sync`, `--disable-board-sync`) |
+| Bestehendes Project verwenden | `--project-number N` |
+| Project anlegen | `--create-project --project-title TITEL` |
+| Status-Optionen des Projects anpassen | `--adapt-project` / `--no-adapt-project` |
+| Konflikte (eine Entscheidung für alle Dateien) | `--conflict-policy merge`, `heroes`, `keep` oder `cancel` |
+| Dateiweise Konfliktentscheidungen | `--decisions DATEI` (geht für die genannten Dateien vor) |
+| Abschließende Freigaben | `--yes` (`-y`, `--approve-apply`) |
+
+Ohne TTY bleibt Board-Sync aus, solange `--board-sync` fehlt, und Konflikte brauchen `--conflict-policy` oder `--decisions`. `--dry-run` schreibt nie, auch nicht mit allen Schaltern. `--yes` überspringt nur die abschließenden Bestätigungen des Wizards; ein Project wird nur mit `--create-project` angelegt und ein bestehendes nur mit `--adapt-project` geändert.
 
 ## Project anlegen
 

@@ -72,7 +72,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-Conflicts stop before writes. The TTY first prints a short explanation and the affected files (path and kind of conflict, limited to twelve entries), then asks exactly one question for all conflicting files: `Merge (recommended)` (preselected; only Heroes sections are added or updated, files that Heroes owns completely, such as prompts and scripts, cannot be merged and are replaced with the Heroes version; local edits to them are lost and no backup is written), `Use Heroes version` (replaces Heroes sections or Heroes-owned whole files, no backup), `Keep my version`, or `Cancel`. `history.md` is only ever appended to. `Show details / diff` is optional and bounded. Non-interactively, `--decisions` per target still applies.
+Conflicts stop before writes. The TTY first prints a short explanation and the affected files (path and kind of conflict, limited to twelve entries), then asks exactly one question for all conflicting files: `Merge (recommended)` (preselected; only Heroes sections are added or updated, files that Heroes owns completely, such as prompts and scripts, cannot be merged and are replaced with the Heroes version; local edits to them are lost and no backup is written), `Use Heroes version` (replaces Heroes sections or Heroes-owned whole files, no backup), `Keep my version`, or `Cancel`. `history.md` is only ever appended to. `Show details / diff` is optional and bounded. Non-interactively, `--conflict-policy` applies the same choice to all conflicts, and `--decisions` per target still applies.
 
 CI passes the internal decision values through `--decisions`:
 
@@ -84,6 +84,27 @@ CI passes the internal decision values through `--decisions`:
 ```
 
 Activation copies the bundled `.squad/heroes/001/` source into the consumer's `.squad/001/`. Agent charters are materialized from that namespace under `.squad/agents/`, and Humanizer is installed under `.github/skills/humanizer/`. Shared ReqEng, Work, and Review launchers, prompts, and workflows remain singletons in the shared bundle.
+
+## Fully automatic runs (CI, no TTY)
+
+Every wizard question has a switch. In the wizard a switch skips its question; without a TTY a required switch that is missing stops the run with an error naming it, before anything is written.
+
+| Question | Switch |
+| --- | --- |
+| Language | `--language de` or `en` |
+| Project type | `--project-type 001` (`--profile`) |
+| Repository | `--repository owner/name` |
+| Deployment branches | `--deployment-branches N`, `--deployment-branch-1 ..` |
+| Model per workflow | `--model-reqeng`, `--model-work`, `--model-review` |
+| Board sync y/N | `--board-sync` / `--no-board-sync` (aliases `--enable-board-sync`, `--disable-board-sync`) |
+| Use an existing Project | `--project-number N` |
+| Create a Project | `--create-project --project-title TITLE` |
+| Adapt the Project's Status options | `--adapt-project` / `--no-adapt-project` |
+| Conflicts (one decision for all files) | `--conflict-policy merge`, `heroes`, `keep` or `cancel` |
+| Per-file conflict decisions | `--decisions FILE` (wins over `--conflict-policy` for the listed files) |
+| Final apply approvals | `--yes` (`-y`, `--approve-apply`) |
+
+Without a TTY, board sync stays off unless `--board-sync` is given, and conflicts need `--conflict-policy` or `--decisions`. `--dry-run` never writes, also with all switches set. `--yes` only skips the wizard's final confirmations; a Project is created only with `--create-project` and an existing Project is changed only with `--adapt-project`.
 
 ## Create a Project
 
