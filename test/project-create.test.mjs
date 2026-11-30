@@ -504,6 +504,24 @@ test('wizard asks (en/de) before adapting a Project with a stored or explicit nu
   assert.equal(writes(gh).length, 0);
 });
 
+test('wizard asks about adapting in dry-run too; declining there only keeps the preview', async () => {
+  const fields = { 8: statusField(['Backlog', 'Ready']) };
+  const base = githubFixture({ projects: detectionProjects.slice(1, 2), fields });
+  const gh = { ...base, spawn: (command, args, opts) => (args[1] === 'item-list'
+    ? commandResult('{"items":[],"totalCount":0}') : base.spawn(command, args, opts)) };
+  const asked = [];
+  const yes = await completeInteractiveOptions(wizardOptions({ dryRun: true, board: { number: 8 } }), null,
+    async (label, fallback) => { asked.push(label); return /^Project #8/u.test(label) ? 'y' : fallback; },
+    async (_label, choices) => choices[0], gh);
+  assert.equal(asked.filter((label) => /^Project #8/u.test(label)).length, 1);
+  assert.equal(yes.adaptProject, true);
+  const no = await completeInteractiveOptions(wizardOptions({ dryRun: true, board: { number: 8 } }), null,
+    async (label, fallback) => (/^Project #8/u.test(label) ? 'n' : fallback),
+    async (_label, choices) => choices[0], gh);
+  assert.notEqual(no.adaptProject, true);
+  assert.equal(writes(base).length, 0);
+});
+
 test('no matching Project offers creation that is planned but never executed in dry-run', async () => {
   const root = fixture();
   const gh = githubFixture({ projects: detectionProjects.slice(2), fields: detectionFields });

@@ -931,6 +931,33 @@ export function boardProjectUrl(repository, number, options = {}) {
   }
 }
 
+/**
+ * Read-only: names of the Project's workflows that are currently enabled.
+ * Returns null when they cannot be read (scope, network, gh), so callers keep
+ * the manual hint instead of assuming a state.
+ */
+export function enabledProjectWorkflows(repository, number, options = {}) {
+  const viewed = run('gh', [
+    'project', 'view', String(number), '--owner', repositoryOwner(repository), '--format', 'json',
+  ], options);
+  if (viewed.status !== 0) return null;
+  try {
+    const { id } = JSON.parse(String(viewed.stdout));
+    if (typeof id !== 'string' || !id) return null;
+    const queried = run('gh', [
+      'api', 'graphql', '-f',
+      'query=query($id:ID!){node(id:$id){... on ProjectV2{workflows(first:50){nodes{name enabled}}}}}',
+      '-F', `id=${id}`,
+    ], options);
+    if (queried.status !== 0) return null;
+    const nodes = JSON.parse(String(queried.stdout))?.data?.node?.workflows?.nodes;
+    if (!Array.isArray(nodes)) return null;
+    return nodes.filter((node) => node?.enabled === true).map((node) => String(node.name));
+  } catch {
+    return null;
+  }
+}
+
 export function linkBoardProject(repository, project, options = {}) {
   const repositoryNode = run('gh', [
     'api', 'graphql', '-f',

@@ -139,3 +139,35 @@ test('TODO heading is cyan only on a TTY without NO_COLOR, and absent without bo
   assert.doesNotMatch(render({ isTTY: true }, { NO_COLOR: '1' }), /\x1B/u);
   assert.equal(manualTodo({ ...plan, config: { repository: 'o/r' } }, 'en', { spawn: viewUrl }), '');
 });
+
+const workflowGh = (nodes) => (_command, args) => {
+  if (args[0] === 'project') return commandResult('{"id":"P3","url":"https://github.com/users/o/projects/3"}');
+  return nodes === null
+    ? { status: 1, stdout: '', stderr: 'scope' }
+    : commandResult(JSON.stringify({ data: { node: { workflows: { nodes } } } }));
+};
+const every = ['Item added to project', 'Item closed', 'Item reopened', 'Pull request merged',
+  'Code review approved', 'Code changes requested', 'Auto-close issue'];
+
+test('TODO lists only built-in workflows that are still enabled', () => {
+  const plan = todoPlan({});
+  const some = manualTodo(plan, 'en', { spawn: workflowGh(every.map((name) => ({
+    name, enabled: ['Item added to project', 'Item reopened'].includes(name),
+  }))) });
+  assert.match(some, /^   - Item reopened$/mu);
+  assert.doesNotMatch(some, /^   - (Item closed|Pull request merged|Auto-close issue)$/mu);
+
+  const done = manualTodo(plan, 'en', { spawn: workflowGh(every.map((name) => ({ name, enabled: name === 'Item added to project' }))) });
+  assert.doesNotMatch(done, /built-in workflows|Keep "Item added/u);
+  assert.match(done, /^2\. In the board view hide the columns Done and Cancelled/mu);
+
+  const unreadable = manualTodo(plan, 'en', { spawn: workflowGh(null) });
+  assert.match(unreadable, /^   - Item closed$/mu);
+});
+
+test('reorder text keeps the space in "Needs Research"', () => {
+  const text = describeSchemaChanges({
+    fieldExists: true, missingOptions: [], reorderOptions: ['Backlog', 'Needs Research', 'Done'],
+  }, 'en');
+  assert.match(text, /Backlog, Needs Research, Done/u);
+});

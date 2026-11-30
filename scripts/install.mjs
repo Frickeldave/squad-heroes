@@ -246,7 +246,7 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
       });
       // A stored or explicit --project-number skips detection, so the adapt
       // approval has to be asked here before the plan would reject the project.
-      if (!options.adaptProject && !options.dryRun) {
+      if (!options.adaptProject) {
         const schema = inspectBoardProjectSchema(options.repository, { ...options.board, number: resolvedProject.number }, {
           ...injected,
           language,
@@ -261,10 +261,11 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
             'N'
           );
           assertNotInterrupted(terminal);
-          if (!['y', 'yes', 'j', 'ja'].includes(String(answer).trim().toLowerCase())) {
+          if (['y', 'yes', 'j', 'ja'].includes(String(answer).trim().toLowerCase())) {
+            options.adaptProject = true;
+          } else if (!options.dryRun) {
             throw localizedFailure(translate(language, 'project_adapt_declined', { number: resolvedProject.number }).text);
           }
-          options.adaptProject = true;
         }
       }
     }

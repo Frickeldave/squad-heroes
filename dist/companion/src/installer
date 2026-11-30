@@ -8,6 +8,7 @@ import {
   createBoardProject,
   inspectBoardProjectSchema,
   boardProjectUrl,
+  enabledProjectWorkflows,
   schemaNeedsAdapt,
   linkBoardProject,
   preflightGithubAccess,
@@ -723,6 +724,8 @@ function operationReason(operation, language) {
     : 'plan_review_file').text;
 }
 
+const normalizeName = (name) => String(name).trim().replace(/\s+/gu, ' ').toLowerCase();
+
 const BUILTIN_PROJECT_WORKFLOWS = Object.freeze([
   'Item closed', 'Item reopened', 'Pull request merged',
   'Code review approved', 'Code changes requested', 'Auto-close issue',
@@ -745,14 +748,18 @@ export function manualTodo(plan, language, { preview = false, lookupUrl = !previ
   const url = known && lookupUrl ? boardProjectUrl(plan.config.repository, number, options) : null;
   const schema = plan.operations.find(({ id }) => id === 'project-schema')?.actionDetails?.currentSchema;
   const items = [];
-  items.push([known
-    ? translate(language, url ? 'todo_open_project' : 'todo_open_project_plain', { url, owner, number }).text
-    : translate(language, 'todo_open_project_new', { owner }).text]);
-  items.push([
-    translate(language, 'todo_disable_workflows').text,
-    ...BUILTIN_PROJECT_WORKFLOWS.map((name) => `   - ${name}`),
-    translate(language, 'todo_keep_added').text,
-  ]);
+  const enabled = known ? enabledProjectWorkflows(plan.config.repository, number, options) : null;
+  const pending = enabled
+    ? BUILTIN_PROJECT_WORKFLOWS.filter((name) => enabled.some((entry) => normalizeName(entry) === normalizeName(name)))
+    : [...BUILTIN_PROJECT_WORKFLOWS];
+  if (pending.length) {
+    items.push([
+      translate(language, 'todo_disable_workflows').text,
+      ...pending.map((name) => `   - ${name}`),
+      translate(language, 'todo_keep_added').text,
+    ]);
+  }
+  // Hidden board columns are not exposed by the GitHub API, so this stays manual.
   items.push([translate(language, 'todo_hide_columns').text]);
   const duplicates = (schema?.duplicateOptions ?? []).flatMap((group) => {
     const kept = group.filter((name) => !STATUS_OPTION_NAMES.includes(name));
@@ -766,6 +773,9 @@ export function manualTodo(plan, language, { preview = false, lookupUrl = !previ
   for (const { name, count } of schema?.inUseOptions ?? []) {
     items.push([translate(language, count === null ? 'todo_in_use_unknown' : 'todo_in_use', { name, count }).text]);
   }
+  items.unshift([known
+    ? translate(language, url ? 'todo_open_project' : 'todo_open_project_plain', { url, owner, number }).text
+    : translate(language, 'todo_open_project_new', { owner }).text]);
   const heading = translate(language, preview ? 'todo_heading_preview' : 'todo_heading').text;
   const lines = [
     color ? colorizeCyan(heading, options) : heading,
