@@ -16,12 +16,13 @@ export const BOARD_SYNC_SCHEMA_VERSION = 1;
 export const STATUS_FIELD_NAME = 'Status';
 export const STATUS_OPTIONS = Object.freeze({
   backlog: 'Backlog',
-  needsResearch: 'Needs research',
+  needsResearch: 'Needs Research',
   readyToImplement: 'Ready to Implement',
   inProgress: 'In Progress',
   inReview: 'In Review',
   blocked: 'Blocked',
   done: 'Done',
+  cancelled: 'Cancelled',
 });
 export const STATUS_OPTION_NAMES = Object.freeze(Object.values(STATUS_OPTIONS));
 export const FLOWS = Object.freeze(['reqeng', 'work', 'review']);

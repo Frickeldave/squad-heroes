@@ -140,7 +140,7 @@ function projectConfiguration() {
   ];
   if (required.some((name) => !process.env[name])) throw new Error('complete project configuration is required');
   const values = [
-    'Backlog', 'Needs research', 'Ready to Implement', 'In Progress', 'In Review', 'Blocked', 'Done',
+    'Backlog', 'Needs Research', 'Ready to Implement', 'In Progress', 'In Review', 'Blocked', 'Done', 'Cancelled',
   ];
   requireProjectScope();
   requireProjectWriteAccess();

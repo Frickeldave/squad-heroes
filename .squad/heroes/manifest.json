@@ -211,7 +211,7 @@
       "source": ".squad/heroes/companion/scripts/heroes-configure.mjs",
       "target": ".squad/heroes/companion/scripts/heroes-configure.mjs",
       "owner": "companion",
-      "sha256": "8d6816b4b7d80f2aa1a02efbfb81308c65f92515e735e006a144e369cd663dc8"
+      "sha256": "019bee295c302665a892dcc6a38fa93306328d323a06c4f630a7b924fb0a2933"
     },
     {
       "id": ".squad:heroes:companion:scripts:reqeng-block.mjs",

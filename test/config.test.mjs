@@ -87,7 +87,7 @@ test('companion scripts embed the same fixed status names as the installer const
   for (const name of STATUS_OPTION_NAMES) assert.ok(configure.includes(`'${name}'`), name);
 });
 
-test('the seven status option names are one fixed constant', () => {
+test('the eight status option names are one fixed constant in order', () => {
   assert.deepEqual([...STATUS_OPTION_NAMES],
-    ['Backlog', 'Needs research', 'Ready to Implement', 'In Progress', 'In Review', 'Blocked', 'Done']);
+    ['Backlog', 'Needs Research', 'Ready to Implement', 'In Progress', 'In Review', 'Blocked', 'Done', 'Cancelled']);
 });

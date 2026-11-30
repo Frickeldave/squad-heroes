@@ -140,7 +140,6 @@
   "conflict_kind_package": "Heroes script commands differ",
   "conflict_kind_whole": "Heroes-owned file differs",
   "conflict_options_overview": "Your choice applies to all of these files:\n• Merge (recommended): in files with a Heroes section (team, routing, agent charters, package.json scripts) only that section is added or updated; everything else stays byte for byte. Files that Heroes owns completely (prompts, scripts, workflows) cannot be merged, so they are replaced with the Heroes version and local edits to them are lost.\n• Use Heroes version: also replaces only the Heroes section in marker files, and the whole file for Heroes-owned files. Nothing is backed up, so local edits in replaced parts are lost.\n• Keep my version: none of these files is changed, so Heroes files may stay outdated.\n• Cancel: nothing is installed.\nAgent history.md files are only ever appended to, never replaced.",
-  "plan_project_extra": "Hint: other status options stay unchanged: {names}.",
   "plan_project_duplicates": "Warning: duplicate status options: {names}.",
   "project_change_field": "create the \"{field}\" field with the options {options}",
   "project_change_rename": "rename \"{from}\" -> \"{to}\"",
@@ -154,6 +153,12 @@
   "todo_disable_workflows": "In Project settings > Workflows disable these built-in workflows (they would overwrite the leading board status and cannot be disabled via API):",
   "todo_keep_added": "Keep \"Item added to project\" enabled.",
   "todo_delete_duplicates": "In Project settings > Status field delete the duplicate options and keep the Heroes-named ones: {names}",
-  "todo_extra_optional": "Optional: other status options that were kept unchanged: {names}",
+  "project_change_remove": "remove option: {name}",
+  "project_change_reorder": "reorder options: {order}",
+  "plan_project_in_use": "Warning: option \"{name}\" is used by {count} items and is kept.",
+  "plan_project_in_use_unknown": "Warning: could not verify whether option \"{name}\" is used; it is kept.",
+  "todo_in_use": "Move the {count} items off the Status option \"{name}\", then delete that option manually in the Project settings.",
+  "todo_in_use_unknown": "Check whether items still use the Status option \"{name}\", move them, then delete the option manually in the Project settings.",
+  "todo_hide_columns": "In the board view hide the columns Done and Cancelled (view menu > Hide column / field settings).",
   "affirmative_default_token": "y"
 }

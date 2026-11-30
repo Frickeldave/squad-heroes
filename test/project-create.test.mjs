@@ -411,8 +411,7 @@ test('Project detection classifies exact, adaptable and Status-less Projects rea
   }, { ...gh, projectCatalog: detectionProjects });
   assert.deepEqual(detected.map(({ number, kind }) => [number, kind]), [[7, 'exact'], [8, 'adaptable'], [9, 'adaptable']]);
   assert.deepEqual(detected[0].extraOptions, ['Extra']);
-  assert.deepEqual(detected[1].missingOptions, ['Needs research', 'Ready to Implement', 'In Review', 'Blocked', 'Backlog']
-    .sort((a, b) => targetNames.indexOf(a) - targetNames.indexOf(b)));
+  assert.deepEqual(detected[1].missingOptions, ['Backlog', 'Needs Research', 'Ready to Implement', 'In Review', 'Blocked', 'Cancelled']);
   assert.equal(detected[2].missingOptions.length, targetNames.length);
   assert.equal(writes(gh).length, 0);
   assert.throws(() => detectBoardProjects('frickeldave-test/squad-heroes-snake', {

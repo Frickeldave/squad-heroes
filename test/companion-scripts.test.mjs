@@ -235,7 +235,7 @@ if (args[0] === 'auth') {
 } else if (args[0] === 'project' && args[1] === 'view') {
   console.log('{"id":"PVT_fixture","number":3}');
 } else if (args[0] === 'project' && args[1] === 'field-list') {
-  console.log('{"fields":[{"id":"F1","name":"Status","options":[{"name":"Backlog"},{"name":"Needs research"},{"name":"Ready to Implement"},{"name":"In Progress"},{"name":"In Review"},{"name":"Blocked"},{"name":"Done"}]}]}');
+  console.log('{"fields":[{"id":"F1","name":"Status","options":[{"name":"Backlog"},{"name":"Needs Research"},{"name":"Ready to Implement"},{"name":"In Progress"},{"name":"In Review"},{"name":"Blocked"},{"name":"Done"},{"name":"Cancelled"}]}]}');
 }
 `);
     chmodSync(gh, 0o755);
@@ -357,7 +357,7 @@ test('release gate enforces exactly one label and validates a greater positive v
         assert.equal(result.status, 0, result.stderr);
         const writes = readFileSync(log, 'utf8');
         assert.match(writes, /project field-create 7/u);
-        assert.match(writes, /--single-select-options Backlog,Needs research,Ready to Implement,In Progress,In Review,Blocked,Done/u);
+        assert.match(writes, /--single-select-options Backlog,Needs Research,Ready to Implement,In Progress,In Review,Blocked,Done,Cancelled/u);
         assert.match(writes, /project field-create[^|]*\|project-only-token/u);
       } finally {
         cleanup(root);

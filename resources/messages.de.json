@@ -140,7 +140,6 @@
   "conflict_kind_package": "Heroes-Skriptbefehle weichen ab",
   "conflict_kind_whole": "Heroes-eigene Datei weicht ab",
   "conflict_options_overview": "Deine Wahl gilt für alle diese Dateien:\n• Zusammenführen (empfohlen): In Dateien mit Heroes-Abschnitt (Team, Routing, Agenten-Charters, package.json-Skripte) wird nur dieser Abschnitt ergänzt oder aktualisiert; alles andere bleibt Byte für Byte erhalten. Dateien, die Heroes komplett gehören (Prompts, Skripte, Workflows), lassen sich nicht zusammenführen: sie werden durch die Heroes-Fassung ersetzt, lokale Änderungen daran gehen verloren.\n• Heroes-Fassung verwenden: ersetzt in Marker-Dateien ebenfalls nur den Heroes-Abschnitt, bei Heroes-eigenen Dateien die ganze Datei. Es gibt kein Backup, lokale Änderungen in ersetzten Teilen gehen verloren.\n• Meine Fassung behalten: keine dieser Dateien wird geändert, Heroes-Dateien können veraltet bleiben.\n• Abbrechen: es wird nichts installiert.\nhistory.md der Agenten wird nur ergänzt, nie ersetzt.",
-  "plan_project_extra": "Hinweis: weitere Statusoptionen bleiben unverändert: {names}.",
   "plan_project_duplicates": "Warnung: doppelte Statusoptionen: {names}.",
   "project_change_field": "Feld „{field}“ mit den Optionen {options} anlegen",
   "project_change_rename": "„{from}“ -> „{to}“ umbenennen",
@@ -154,6 +153,12 @@
   "todo_disable_workflows": "In den Project-Einstellungen > Workflows diese integrierten Workflows deaktivieren (sie würden den führenden Board-Status überschreiben und lassen sich nicht per API deaktivieren):",
   "todo_keep_added": "„Item added to project“ bleibt aktiviert.",
   "todo_delete_duplicates": "In den Project-Einstellungen > Feld „Status“ die doppelten Optionen löschen und die Optionen mit Heroes-Namen behalten: {names}",
-  "todo_extra_optional": "Optional: weitere Statusoptionen, die unverändert geblieben sind: {names}",
+  "project_change_remove": "Option entfernen: {name}",
+  "project_change_reorder": "Optionen neu ordnen: {order}",
+  "plan_project_in_use": "Warnung: Option „{name}“ wird von {count} Items verwendet und bleibt erhalten.",
+  "plan_project_in_use_unknown": "Warnung: Ob die Option „{name}“ verwendet wird, ließ sich nicht prüfen; sie bleibt erhalten.",
+  "todo_in_use": "Die {count} Items von der Status-Option „{name}“ wegbewegen und die Option danach manuell in den Project-Einstellungen löschen.",
+  "todo_in_use_unknown": "Prüfen, ob Items die Status-Option „{name}“ noch verwenden, diese wegbewegen und die Option danach manuell in den Project-Einstellungen löschen.",
+  "todo_hide_columns": "In der Board-Ansicht die Spalten Done und Cancelled ausblenden (Ansichtsmenü > Spalte ausblenden / Feldeinstellungen).",
   "affirmative_default_token": "j"
 }

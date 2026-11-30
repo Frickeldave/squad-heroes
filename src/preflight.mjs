@@ -674,34 +674,78 @@ export function createBoardProject(repository, ownerIdentity, options = {}) {
 const normalizeOptionName = (name) => String(name ?? '').trim().replace(/\s+/gu, ' ').toLowerCase();
 
 /**
- * Compares existing single-select options with the Heroes target names.
- * Names differing only by case/whitespace are renamed (keeps the option id and
- * its items); only truly absent names are added. Repeated variants of one
- * target are reported as duplicates and never changed.
+ * Compares existing single-select options with the Heroes target names and
+ * order. Names differing only by case/whitespace are renamed (keeps the option
+ * id and its items); absent names are added; the final list follows the target
+ * order. Extra options are removed only when `usage` proves that no item uses
+ * them; used or unknown ones are kept (`inUse`). Repeated variants of a target
+ * are duplicates: reported, never changed.
  */
-export function diffStatusOptions(existingOptions, targets = STATUS_OPTION_NAMES) {
+export function diffStatusOptions(existingOptions, targets = STATUS_OPTION_NAMES, usage = null) {
   const existing = Array.isArray(existingOptions) ? existingOptions : [];
   const renames = [];
   const missing = [];
   const duplicates = [];
-  const claimed = new Set();
+  const claimed = new Map();
   for (const target of targets) {
     const exact = existing.find((option) => option.name === target);
     const variants = existing.filter((option) => normalizeOptionName(option.name) === normalizeOptionName(target));
-    if (exact) claimed.add(exact);
+    if (exact) claimed.set(target, exact);
     else if (variants.length) {
-      claimed.add(variants[0]);
+      claimed.set(target, variants[0]);
       renames.push({ from: variants[0].name, to: target, id: variants[0].id });
     } else {
       missing.push(target);
     }
     if (variants.length > 1) duplicates.push(variants.map((option) => option.name));
   }
+  const claimedOptions = new Set(claimed.values());
   const targetKeys = new Set(targets.map(normalizeOptionName));
-  const extra = existing
-    .filter((option) => !targetKeys.has(normalizeOptionName(option.name)))
-    .map((option) => option.name);
-  return { renames, missing, extra, duplicates };
+  const rest = existing.filter((option) => !claimedOptions.has(option));
+  const extraOptions = rest.filter((option) => !targetKeys.has(normalizeOptionName(option.name)));
+  const remove = [];
+  const inUse = [];
+  for (const option of extraOptions) {
+    const count = usage instanceof Map ? (usage.get(option.name) ?? 0) : null;
+    if (count === 0) remove.push(option.name);
+    else inUse.push({ name: option.name, count });
+  }
+  const kept = rest.filter((option) => !remove.includes(option.name));
+  const finalExisting = [...targets.map((target) => claimed.get(target)).filter(Boolean), ...kept];
+  const present = existing.filter((option) => !remove.includes(option.name));
+  const reorder = finalExisting.some((option, index) => option !== present[index]);
+  return {
+    renames,
+    missing,
+    extra: extraOptions.map((option) => option.name),
+    remove,
+    inUse,
+    duplicates,
+    reorder,
+    finalOrder: [...targets, ...kept.map((option) => option.name)],
+    finalExisting,
+  };
+}
+
+// Number of items per Status option; null when it cannot be proven.
+export function statusOptionUsage(repository, number, options = {}) {
+  const listed = run('gh', [
+    'project', 'item-list', String(number), '--owner', repositoryOwner(repository),
+    '--format', 'json', '--limit', '1000',
+  ], options);
+  if (listed.status !== 0) return null;
+  try {
+    const payload = JSON.parse(String(listed.stdout));
+    if (!Array.isArray(payload.items) || Number(payload.totalCount) > payload.items.length) return null;
+    const usage = new Map();
+    for (const item of payload.items) {
+      const value = item[STATUS_FIELD_NAME.toLowerCase()];
+      if (typeof value === 'string' && value) usage.set(value, (usage.get(value) ?? 0) + 1);
+    }
+    return usage;
+  } catch {
+    return null;
+  }
 }
 
 export function configureBoardProject(repository, board, options = {}) {
@@ -740,8 +784,8 @@ export function configureBoardProject(repository, board, options = {}) {
     field = { id: JSON.parse(String(created.stdout)).id, name: fieldName, options: statuses.map((name) => ({ name })) };
   } else {
     const existingOptions = Array.isArray(field.options) ? field.options : [];
-    const diff = diffStatusOptions(existingOptions, statuses);
-    if (diff.missing.length || diff.renames.length) {
+    const diff = diffStatusOptions(existingOptions, statuses, statusOptionUsage(repository, number, options));
+    if (diff.missing.length || diff.renames.length || diff.remove.length || diff.reorder) {
       const query = 'mutation($input:UpdateProjectV2FieldInput!){updateProjectV2Field(input:$input){clientMutationId}}';
       const details = new Map();
       const detailQuery = run('gh', [
@@ -757,21 +801,21 @@ export function configureBoardProject(repository, board, options = {}) {
         }
       }
       const renamed = new Map(diff.renames.map((rename) => [rename.id, rename.to]));
-      const input = {
-        fieldId: field.id,
-        singleSelectOptions: [
-          ...existingOptions.map((option) => {
-            const known = details.get(option.id) ?? option;
-            return {
-              ...(option.id ? { id: option.id } : {}),
-              name: renamed.get(option.id) ?? option.name,
-              color: known.color ?? 'GRAY',
-              description: known.description ?? '',
-            };
-          }),
-          ...diff.missing.map((name) => ({ name, color: 'GRAY', description: '' })),
-        ],
+      const optionInput = (option) => {
+        const known = details.get(option.id) ?? option;
+        return {
+          ...(option.id ? { id: option.id } : {}),
+          name: renamed.get(option.id) ?? option.name,
+          color: known.color ?? 'GRAY',
+          description: known.description ?? '',
+        };
       };
+      const ordered = [];
+      for (const name of diff.finalOrder) {
+        const option = diff.finalExisting.find((candidate) => (renamed.get(candidate.id) ?? candidate.name) === name);
+        ordered.push(option ? optionInput(option) : { name, color: 'GRAY', description: '' });
+      }
+      const input = { fieldId: field.id, singleSelectOptions: ordered };
       const updated = run('gh', ['api', 'graphql', '--input', '-'], {
         ...options,
         input: JSON.stringify({ query, variables: { input } }),
@@ -811,14 +855,23 @@ export function inspectBoardProjectSchema(repository, board, options = {}) {
   if (field && !Array.isArray(field.options)) {
     fail('project_schema', `Project field "${fieldName}" exists but is not a single-select field; rename it or choose another Project.`);
   }
-  const diff = diffStatusOptions(field?.options ?? [], statuses);
+  const hasExtras = (field?.options ?? []).some((option) =>
+    !statuses.some((status) => normalizeOptionName(status) === normalizeOptionName(option.name)));
+  const diff = diffStatusOptions(
+    field?.options ?? [],
+    statuses,
+    hasExtras ? statusOptionUsage(repository, number, options) : null
+  );
   return {
     fieldExists: Boolean(field),
     fieldId: field?.id ?? null,
     missingOptions: diff.missing,
     renameOptions: diff.renames.map(({ from, to }) => ({ from, to })),
     extraOptions: diff.extra,
+    removeOptions: diff.remove,
+    inUseOptions: diff.inUse,
     duplicateOptions: diff.duplicates,
+    reorderOptions: diff.reorder ? diff.finalOrder : [],
   };
 }
 
@@ -827,6 +880,12 @@ export function inspectBoardProjectSchema(repository, board, options = {}) {
  * target. `exact`: field and all target options exist; `adaptable`: the Status
  * field and/or some options are missing and can be added after confirmation. Unreadable Projects are skipped, never mutated.
  */
+export function schemaNeedsAdapt(schema) {
+  return !schema.fieldExists || schema.missingOptions.length > 0 ||
+    (schema.renameOptions?.length ?? 0) > 0 || (schema.removeOptions?.length ?? 0) > 0 ||
+    (schema.reorderOptions?.length ?? 0) > 0;
+}
+
 export function detectBoardProjects(repository, board, options = {}) {
   const candidates = options.projectCatalog ?? listBoardProjects(repository, options);
   const detected = [];
@@ -840,7 +899,7 @@ export function detectBoardProjects(repository, board, options = {}) {
       if (!(error instanceof HeroesError) || ['gh_cli_missing', 'gh_project_scope'].includes(error.code)) throw error;
       continue;
     }
-    const kind = schema.fieldExists && schema.missingOptions.length === 0 && schema.renameOptions.length === 0
+    const kind = schema.fieldExists && !schemaNeedsAdapt(schema)
       ? 'exact'
       : 'adaptable';
     detected.push({
@@ -850,6 +909,9 @@ export function detectBoardProjects(repository, board, options = {}) {
       missingOptions: schema.missingOptions,
       renameOptions: schema.renameOptions,
       extraOptions: schema.extraOptions,
+      removeOptions: schema.removeOptions,
+      inUseOptions: schema.inUseOptions,
+      reorderOptions: schema.reorderOptions,
       duplicateOptions: schema.duplicateOptions,
     });
   }

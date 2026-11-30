@@ -8,6 +8,7 @@ import {
   createBoardProject,
   inspectBoardProjectSchema,
   boardProjectUrl,
+  schemaNeedsAdapt,
   linkBoardProject,
   preflightGithubAccess,
   resolveBoardProject,
@@ -752,6 +753,7 @@ export function manualTodo(plan, language, { preview = false, lookupUrl = !previ
     ...BUILTIN_PROJECT_WORKFLOWS.map((name) => `   - ${name}`),
     translate(language, 'todo_keep_added').text,
   ]);
+  items.push([translate(language, 'todo_hide_columns').text]);
   const duplicates = (schema?.duplicateOptions ?? []).flatMap((group) => {
     const kept = group.filter((name) => !STATUS_OPTION_NAMES.includes(name));
     return kept.length === group.length ? kept.slice(1) : kept;
@@ -759,10 +761,10 @@ export function manualTodo(plan, language, { preview = false, lookupUrl = !previ
   if (duplicates.length) {
     items.push([
       translate(language, 'todo_delete_duplicates', { names: duplicates.map((name) => `"${name}"`).join(', ') }).text,
-      ...(schema.extraOptions?.length
-        ? [translate(language, 'todo_extra_optional', { names: schema.extraOptions.join(', ') }).text]
-        : []),
     ]);
+  }
+  for (const { name, count } of schema?.inUseOptions ?? []) {
+    items.push([translate(language, count === null ? 'todo_in_use_unknown' : 'todo_in_use', { name, count }).text]);
   }
   const heading = translate(language, preview ? 'todo_heading_preview' : 'todo_heading').text;
   const lines = [
@@ -770,10 +772,6 @@ export function manualTodo(plan, language, { preview = false, lookupUrl = !previ
     ...items.flatMap((item, index) => [`${index + 1}. ${item[0]}`, ...item.slice(1).map((line) => line.startsWith('   ') ? line : `   ${line}`)]),
   ];
   return lines.join('\n');
-}
-
-export function schemaNeedsAdapt(schema) {
-  return !schema.fieldExists || schema.missingOptions.length > 0 || (schema.renameOptions?.length ?? 0) > 0;
 }
 
 export function describeSchemaChanges(schema, language) {
@@ -787,6 +785,10 @@ export function describeSchemaChanges(schema, language) {
     ...(schema.renameOptions ?? []).map(({ from, to }) =>
       translate(language, 'project_change_rename', { from, to }).text),
     ...schema.missingOptions.map((name) => translate(language, 'project_change_add', { name }).text),
+    ...(schema.removeOptions ?? []).map((name) => translate(language, 'project_change_remove', { name }).text),
+    ...(schema.reorderOptions?.length
+      ? [translate(language, 'project_change_reorder', { order: schema.reorderOptions.join(', ') }).text]
+      : []),
   ].join('; ');
 }
 
@@ -806,8 +808,8 @@ function projectActionText(operation, language) {
         changes: describeSchemaChanges(schema, language),
       }).text);
     }
-    if (schema?.extraOptions?.length) {
-      lines.push(translate(language, 'plan_project_extra', { names: schema.extraOptions.join(', ') }).text);
+    for (const { name, count } of schema?.inUseOptions ?? []) {
+      lines.push(translate(language, count === null ? 'plan_project_in_use_unknown' : 'plan_project_in_use', { name, count }).text);
     }
     if (schema?.duplicateOptions?.length) {
       lines.push(translate(language, 'plan_project_duplicates', {
