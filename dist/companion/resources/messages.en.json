@@ -155,6 +155,7 @@
   "project_detect_none": "No existing Project matches the Heroes status target; nothing was changed.",
   "project_adapt_required": "Project #{number} lacks the \"{field}\" field or status options ({missing}). Adapting an existing Project needs explicit approval: pass --adapt-project (or confirm it in the interactive wizard), or run with --dry-run to review the plan. No change made.",
   "plan_project_adapt": "Missing status options to add after approval: {missing}.",
+  "board_sync_migrated": "Notice: the stored board-sync settings (schema {from}) are upgraded to schema {to}; removed obsolete keys: {dropped}. Owner and Project number are kept and verified. Nothing is written in a dry-run.",
   "board_builtin_workflows_hint": "Manual step: in the GitHub Project settings under Workflows, disable the built-in workflows \"Item closed\", \"Item reopened\", \"Pull request merged\", \"Code review approved\", \"Code changes requested\" and \"Auto-close issue\". They cannot be disabled via API and would overwrite the leading board status. Keep \"Item added to project\" (sets Backlog) enabled.",
   "affirmative_default_token": "y"
 }

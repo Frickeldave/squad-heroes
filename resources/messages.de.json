@@ -155,6 +155,7 @@
   "project_detect_none": "Kein vorhandenes Project entspricht dem Heroes-Statusziel; es wurde nichts geändert.",
   "project_adapt_required": "Project #{number} hat das Feld „{field}“ oder die Statusoptionen ({missing}) nicht. Das Anpassen eines vorhandenen Projects braucht eine ausdrückliche Freigabe: --adapt-project übergeben (oder im interaktiven Assistenten bestätigen) oder mit --dry-run den Plan prüfen. Keine Änderung vorgenommen.",
   "plan_project_adapt": "Fehlende Statusoptionen, die nach Freigabe ergänzt werden: {missing}.",
+  "board_sync_migrated": "Hinweis: Die gespeicherten Board-Sync-Einstellungen (Schema {from}) werden auf Schema {to} aktualisiert; entfernte veraltete Schlüssel: {dropped}. Owner und Project-Nummer bleiben erhalten und werden geprüft. Im Dry-run wird nichts geschrieben.",
   "board_builtin_workflows_hint": "Manueller Schritt: In den GitHub-Project-Einstellungen unter Workflows die integrierten Workflows „Item closed“, „Item reopened“, „Pull request merged“, „Code review approved“, „Code changes requested“ und „Auto-close issue“ deaktivieren. Sie lassen sich nicht per API deaktivieren und würden den führenden Board-Status überschreiben. „Item added to project“ (setzt Backlog) bleibt aktiv.",
   "affirmative_default_token": "j"
 }

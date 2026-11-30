@@ -16,6 +16,7 @@ import {
   buildHeroesConfig,
   STATUS_OPTION_NAMES,
   STATUS_FIELD_NAME,
+  migrateBoardSyncExtension,
   migrateHeroesConfig,
   PROFILE_ID,
   PROFILE_NAME,
@@ -262,8 +263,10 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
 
   const configPath = path.join(repoRoot, '.squad/heroes.json');
   const stored = existsSync(configPath) ? parseJsonFile(configPath) : null;
-  const existing = stored ? migrateHeroesConfig(structuredClone(stored)) : null;
-  if (existing?.extensions?.['board-sync']) delete existing.extensions['board-sync'].secret;
+  const migratedProfile = stored ? migrateHeroesConfig(structuredClone(stored)) : null;
+  const { config: existing, migration: boardSyncMigration } = migratedProfile
+    ? migrateBoardSyncExtension(migratedProfile)
+    : { config: null, migration: null };
   const accessRepository = options.repository ?? existing?.repository;
   if (!accessRepository) fail('repository_missing', '--repository owner/name is required for initial installation');
   const language = resolveLanguage(
@@ -551,6 +554,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
     projectSchema,
     projectAdapt: projectAdapt && options.adaptProject === true,
     projectAdaptRequired: projectAdapt,
+    migrations: boardSyncMigration ? [{ extension: 'board-sync', ...boardSyncMigration }] : [],
   };
 }
 
@@ -818,6 +822,13 @@ export function printPlan(plan, language = 'en', { dryRun = false } = {}) {
       unchanged: unchanged.length,
       project: project.length,
       conflicts: plan.conflicts.length,
+    }).text);
+  }
+  for (const migration of plan.migrations ?? []) {
+    lines.push(translate(language, 'board_sync_migrated', {
+      from: migration.from,
+      to: migration.to,
+      dropped: migration.dropped.length ? migration.dropped.join(', ') : '-',
     }).text);
   }
   const board = plan.config.extensions?.['board-sync'];
