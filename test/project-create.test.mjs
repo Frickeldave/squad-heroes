@@ -503,21 +503,11 @@ test('adapting an existing Project needs explicit approval outside dry-run', () 
   } finally { cleanup(root); }
 });
 
-test('the removed statusMap input is rejected', () => {
-  const root = fixture();
-  const gh = githubFixture({ projects: detectionProjects.slice(0, 1), fields: detectionFields });
-  const withBoard = (board) => ({
-    ...structuredClone(base), createProject: false, createProjectApproved: false, projectTitle: null, board,
-  });
-  try {
-    assert.throws(() => parseInstallArguments(['--project-status-map', 'map.json']),
-      /no longer supported/u);
-    assert.throws(() => parseInstallArguments(['--project-status-options', 'o.json']), /no longer supported/u);
-    assert.throws(() => buildInstallPlan(root, withBoard({ number: 7, statusMap: { 'go:yes': 'Ready' } }), gh),
-      /statusMap is no longer supported/u);
-  } finally { cleanup(root); }
+test('removed-style CLI flags are plain unknown arguments', () => {
+  for (const flag of ['--project-status-map', '--project-status-options', '--project-secret']) {
+    assert.throws(() => parseInstallArguments([flag, 'x']), /Unknown argument/u);
+  }
 });
-
 test('board sync plan tells the user to disable the built-in Project workflows', () => {
   const root = fixture();
   const gh = githubFixture();

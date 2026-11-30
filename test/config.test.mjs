@@ -5,7 +5,6 @@ import {
   STATUS_OPTION_NAMES,
   STATUS_OPTIONS,
   buildHeroesConfig,
-  migrateHeroesConfig,
   validateDeploymentBranches,
   validateHeroesConfig,
 } from '../src/config.mjs';
@@ -43,15 +42,6 @@ test('rejects profile changes and auto model fallback', () => {
   }), /explicit model/);
 });
 
-test('migrates the legacy TypeScript profile once to profile 001', () => {
-  const legacy = { ...valid(), profile: 'typescript-development' };
-  const migrated = migrateHeroesConfig(legacy);
-  assert.equal(legacy.profile, 'typescript-development');
-  assert.equal(migrated.profile, '001');
-  assert.equal(migrateHeroesConfig(migrated).profile, '001');
-  assert.equal(validateHeroesConfig(migrated).profile, '001');
-});
-
 test('accepts exactly one to three distinct branch refs without normalization', () => {
   assert.deepEqual(validateDeploymentBranches(['dev']), ['dev']);
   assert.deepEqual(validateDeploymentBranches(['dev', 'int', 'prd']), ['dev', 'int', 'prd']);
@@ -81,27 +71,13 @@ test('board state remains valid after Project number resolution', () => {
   }), /incomplete/u);
 });
 
-test('legacy statusMap board state is rejected with a clear diagnostic', () => {
-  const config = valid();
-  const board = {
-    schemaVersion: 1, enabled: true, owner: 'owner', number: 7,
-    statusMap: { 'go:yes': 'Ready' },
-  };
-  assert.throws(() => validateHeroesConfig({ ...config, extensions: { 'board-sync': board } }),
-    (error) => error.code === 'extension_status_map_removed' && /statusMap/u.test(error.message));
-  assert.throws(() => buildHeroesConfig({
-    repository: 'owner/repository', language: 'en', branches: ['main'], boardSync: true,
-    modelDefaults: { reqeng: 'a', work: 'b', review: 'c' },
-    board: { owner: 'owner', number: 7, statusMap: {} },
-  }), /statusMap/u);
+test('unknown board-sync extension keys are rejected generically', () => {
+  for (const extra of [{ statusField: 'Stage' }, { statusMap: {} }, { statusOptions: STATUS_OPTIONS }, { surprise: true }]) {
+    const board = { schemaVersion: 1, enabled: true, owner: 'owner', number: 7, ...extra };
+    assert.throws(() => validateHeroesConfig({ ...valid(), extensions: { 'board-sync': board } }),
+      (error) => error.code === 'extension' && /closed schema/u.test(error.message));
+  }
 });
-
-test('a configurable statusField is rejected: the field name is fixed', () => {
-  const board = { schemaVersion: 4, enabled: true, owner: 'owner', number: 7, statusField: 'Stage' };
-  assert.throws(() => validateHeroesConfig({ ...valid(), extensions: { 'board-sync': board } }),
-    (error) => error.code === 'extension_status_field_removed');
-});
-
 test('companion scripts embed the same fixed status names as the installer constant', () => {
   const dir = new URL('../.squad/heroes/companion/scripts/', import.meta.url);
   const sync = readFileSync(new URL('sync-project-board.mjs', dir), 'utf8');
@@ -111,10 +87,7 @@ test('companion scripts embed the same fixed status names as the installer const
   for (const name of STATUS_OPTION_NAMES) assert.ok(configure.includes(`'${name}'`), name);
 });
 
-test('configurable statusOptions are rejected: the seven option names are fixed', () => {
-  const board = { schemaVersion: 4, enabled: true, owner: 'owner', number: 7, statusOptions: STATUS_OPTIONS };
-  assert.throws(() => validateHeroesConfig({ ...valid(), extensions: { 'board-sync': board } }),
-    (error) => error.code === 'extension_status_options_removed');
+test('the seven status option names are one fixed constant', () => {
   assert.deepEqual([...STATUS_OPTION_NAMES],
     ['Backlog', 'Needs research', 'Ready to Implement', 'In Progress', 'In Review', 'Blocked', 'Done']);
 });

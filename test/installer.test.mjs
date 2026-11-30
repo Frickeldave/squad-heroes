@@ -1033,38 +1033,6 @@ test('installation materializes both languages and an identical second run is a 
   }
 });
 
-test('existing legacy state migrates once to profile 001 without profile drift', () => {
-  const root = fixture();
-  try {
-    const legacy = {
-      schemaVersion: 1,
-      product: 'squad-heroes',
-      profile: 'typescript-development',
-      deploymentBranches: ['main'],
-      language: 'en',
-      modelDefaults: options.models,
-      repository: options.repository,
-      managed: 'squad-heroes',
-      recovery: { planVersion: 1, lastCompletedPlan: null },
-      extensions: {},
-    };
-    write(root, '.squad/heroes.json', `${JSON.stringify(legacy, null, 2)}\n`);
-    const plan = buildInstallPlan(root, {
-      ...options,
-      repository: legacy.repository,
-      profile: '001',
-      branches: legacy.deploymentBranches,
-      language: legacy.language,
-    }, injected);
-    assert.equal(plan.config.profile, '001');
-    const stateOperation = plan.operations.find(({ target }) => target === '.squad/heroes.json');
-    assert.match(stateOperation.content, /"profile": "001"/u);
-    assert.doesNotMatch(stateOperation.content, /typescript-development/u);
-  } finally {
-    cleanup(root);
-  }
-});
-
 test('conflicting local team blocks installation before its first write', () => {
   const root = fixture();
   try {

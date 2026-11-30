@@ -3,7 +3,6 @@ import { safeRelativePath } from './io';
 
 export const PROFILE_ID = '001';
 export const PROFILE_NAME = '001 Typescript developer project';
-export const LEGACY_PROFILE_ID = 'typescript-development';
 export const AGENTS = Object.freeze([
   ['tony', 'Lead Architekt', 'Lead Architect'],
   ['pepper', 'Requirement Engineer', 'Requirement Engineer'],
@@ -13,7 +12,7 @@ export const AGENTS = Object.freeze([
   ['natasha', 'Frontend Engineer', 'Frontend Engineer'],
   ['nick', 'DevOps Specialist', 'DevOps Specialist'],
 ]);
-export const BOARD_SYNC_SCHEMA_VERSION = 4;
+export const BOARD_SYNC_SCHEMA_VERSION = 1;
 export const STATUS_FIELD_NAME = 'Status';
 export const STATUS_OPTIONS = Object.freeze({
   backlog: 'Backlog',
@@ -30,11 +29,6 @@ const ALLOWED_TOP_LEVEL = new Set([
   'schemaVersion', 'product', 'profile', 'deploymentBranches', 'language', 'modelDefaults',
   'repository', 'managed', 'recovery', 'extensions', 'reviewBaseline',
 ]);
-
-export function migrateHeroesConfig(config) {
-  if (config?.profile !== LEGACY_PROFILE_ID) return config;
-  return { ...config, profile: PROFILE_ID };
-}
 
 export function validateHeroesConfig(config, { allowProjectPlaceholder = false } = {}) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) fail('config_type', 'heroes.json must be an object');
@@ -83,15 +77,6 @@ export function validateHeroesConfig(config, { allowProjectPlaceholder = false }
     if (name !== 'board-sync' || extension?.enabled !== true) {
       fail('extension', `Unsupported extension: ${name}`);
     }
-    if (Object.hasOwn(extension, 'statusMap')) {
-      fail('extension_status_map_removed', 'board-sync statusMap (label-to-status mapping) is no longer supported: the Project board status is leading and labels never drive status. Remove extensions.board-sync from .squad/heroes.json (or disable it) and re-run the installer to configure statusOptions.');
-    }
-    if (Object.hasOwn(extension, 'statusOptions')) {
-      fail('extension_status_options_removed', 'board-sync statusOptions is no longer configurable: the seven status option names are fixed by the installer. Remove extensions.board-sync from .squad/heroes.json and re-run the installer.');
-    }
-    if (Object.hasOwn(extension, 'statusField')) {
-      fail('extension_status_field_removed', 'board-sync statusField is no longer configurable: the Project status field is always named "Status". Remove extensions.board-sync from .squad/heroes.json and re-run the installer.');
-    }
     if (extension.schemaVersion !== BOARD_SYNC_SCHEMA_VERSION) {
       fail('extension', `board-sync extension schemaVersion must be ${BOARD_SYNC_SCHEMA_VERSION}`);
     }
@@ -136,9 +121,6 @@ export function buildHeroesConfig({
   reviewBaseline,
   allowProjectPlaceholder = false,
 }) {
-  if (boardSync && Object.hasOwn(board, 'statusMap')) {
-    fail('extension_status_map_removed', 'statusMap is no longer supported; the status labels are not configurable.');
-  }
   const config = {
     schemaVersion: 1,
     product: 'squad-heroes',

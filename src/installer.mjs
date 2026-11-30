@@ -16,7 +16,6 @@ import {
   buildHeroesConfig,
   STATUS_OPTION_NAMES,
   STATUS_FIELD_NAME,
-  migrateHeroesConfig,
   PROFILE_ID,
   PROFILE_NAME,
   validateHeroesConfig,
@@ -94,12 +93,7 @@ export function parseInstallArguments(argv) {
       options.createProjectApproved = true;
     }
     else if (arg === '--project-title') options.projectTitle = argv[++index];
-    else if (arg === '--project-status-map') {
-      fail('argument', '--project-status-map is no longer supported: the Project board status is leading and labels never drive status. The status option names are fixed.');
-    }
-    else if (arg === '--project-status-options') fail('argument', '--project-status-options is no longer supported: the status option names are fixed by the installer.');
     else if (arg === '--adapt-project') options.adaptProject = true;
-    else if (arg === '--project-secret') fail('argument', '--project-secret is no longer supported; workflows use the fixed Actions secret HEROES_PROJECT_TOKEN');
     else if (arg === '--review-baseline') options.reviewBaseline = argv[++index];
     else if (arg === '--repository') options.repository = argv[++index];
     else if (arg === '--expected-github-account') options.expectedAccount = argv[++index];
@@ -262,7 +256,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
 
   const configPath = path.join(repoRoot, '.squad/heroes.json');
   const stored = existsSync(configPath) ? parseJsonFile(configPath) : null;
-  const existing = stored ? migrateHeroesConfig(structuredClone(stored)) : null;
+  const existing = stored ? structuredClone(stored) : null;
   if (existing?.extensions?.['board-sync']) delete existing.extensions['board-sync'].secret;
   const accessRepository = options.repository ?? existing?.repository;
   if (!accessRepository) fail('repository_missing', '--repository owner/name is required for initial installation');
@@ -289,9 +283,6 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
   let projectAdapt = false;
   if (options.boardSync) {
     const existingBoard = existing?.extensions?.['board-sync'];
-    if (Object.hasOwn(options.board, 'statusMap')) {
-      fail('extension_status_map_removed', 'statusMap is no longer supported: the Project board status is leading. ');
-    }
     const configuredNumber = options.board.number ?? existingBoard?.number;
     if (
       (configuredNumber === undefined || configuredNumber === null || configuredNumber === '') &&
