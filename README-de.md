@@ -25,6 +25,8 @@ Der **Plugin-Distributionsplan** zeigt nur versionierte Dateien unter `templates
 
 Am Anfang jeder TTY-Installation erscheint die Projekttyp-Auswahl mit genau einem Eintrag: `001 Typescript developer project`. Nicht-interaktive Läufe müssen ausdrücklich `--project-type 001` übergeben; ein impliziter Default ersetzt das Menü nicht.
 
+Die interaktive TTY-Begrüßung zeigt einmal eine kompakte Terminalgrafik. Alle späteren Schritte sind nur Text; CI, `--help` und andere Nicht-TTY-Läufe zeigen die Grafik nie.
+
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install \
   --target "$PWD" \

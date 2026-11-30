@@ -30,6 +30,7 @@ import {
   interruptedMessage,
   isInterrupted,
   question,
+  showInstallerWelcome,
   showInstallerSection,
 } from '../src/terminal.mjs';
 
@@ -541,6 +542,10 @@ export async function main() {
       return;
     }
     if (supportsArrowKeyPicker()) {
+      const existing = existingOptions(options.target);
+      const language = resolveLanguage(options.language, existing?.language, process.env).language;
+      terminal.setLanguage(language);
+      showInstallerWelcome(terminal, language);
       await wizard(options);
     } else {
       const existing = existingOptions(options.target);

@@ -25,6 +25,8 @@ The **plugin distribution plan** lists versioned files below `templates/squad-he
 
 Every TTY installation starts with a project type menu containing exactly one entry: `001 Typescript developer project`. Noninteractive runs must explicitly pass `--project-type 001`; there is no implicit default that replaces the menu.
 
+The interactive TTY welcome shows compact terminal art once. Later steps use text only; CI, `--help`, and other non-TTY runs never show the art.
+
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install \
   --target "$PWD" \
