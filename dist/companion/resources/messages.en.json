@@ -160,5 +160,7 @@
   "todo_in_use": "Move the {count} items off the Status option \"{name}\", then delete that option manually in the Project settings.",
   "todo_in_use_unknown": "Check whether items still use the Status option \"{name}\", move them, then delete the option manually in the Project settings.",
   "todo_hide_columns": "In the board view hide the columns Done and Cancelled (view menu > Hide column / field settings).",
+  "project_adapt_confirm": "Project #{number} needs changes to its Status field. Apply these when installing: {changes} (y/N)",
+  "project_adapt_declined": "Project #{number} was not adapted. No change made; choose another Project or approve the adaptation.",
   "affirmative_default_token": "y"
 }

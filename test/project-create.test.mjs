@@ -469,6 +469,41 @@ test('interactive detection adapts a partial Project only after confirmation', a
   } finally { cleanup(root); }
 });
 
+test('wizard asks (en/de) before adapting a Project with a stored or explicit number', async () => {
+  for (const [language, token] of [['en', 'y'], ['de', 'j']]) {
+    const fields = { 8: statusField(['Backlog', 'Needs research', 'Ready', 'In progress', 'In review', 'Done']) };
+    const base = githubFixture({ projects: detectionProjects.slice(1, 2), fields });
+    const gh = {
+      ...base,
+      spawn: (command, args, opts) => (args[0] === 'project' && args[1] === 'item-list'
+        ? commandResult('{"items":[],"totalCount":0}')
+        : base.spawn(command, args, opts)),
+    };
+    const questions = [];
+    const options = await completeInteractiveOptions(
+      wizardOptions({ language, board: { number: 8 } }), null,
+      async (label, fallback) => {
+        questions.push(label);
+        return /^(Project #8|Project #8) /u.test(label) ? token : fallback;
+      },
+      async (_label, choices) => choices[0], gh);
+    const asked = questions.find((label) => /^Project #8/u.test(label));
+    assert.ok(asked, 'adapt question asked');
+    assert.match(asked, language === 'en'
+      ? /\(y\/N\)$/u : /\(j\/N\)$/u);
+    assert.match(asked, language === 'en'
+      ? /rename "Needs research" -> "Needs Research".*add "Cancelled".*remove option: Ready/u
+      : /„Needs research“ -> „Needs Research“ umbenennen.*Option entfernen: Ready/u);
+    assert.equal(options.adaptProject, true);
+    assert.equal(writes(base).length, 0);
+  }
+  const gh = githubFixture({ projects: detectionProjects.slice(1, 2), fields: { 8: statusField(['Backlog', 'Ready']) } });
+  await assert.rejects(completeInteractiveOptions(wizardOptions({ board: { number: 8 } }), null,
+    async (label, fallback) => (/^Project #8/u.test(label) ? 'n' : fallback),
+    async (_label, choices) => choices[0], gh), /not adapted/u);
+  assert.equal(writes(gh).length, 0);
+});
+
 test('no matching Project offers creation that is planned but never executed in dry-run', async () => {
   const root = fixture();
   const gh = githubFixture({ projects: detectionProjects.slice(2), fields: detectionFields });

@@ -18,6 +18,8 @@ import {
   assertReviewBaseline,
   discoverModels,
   detectBoardProjects,
+  inspectBoardProjectSchema,
+  schemaNeedsAdapt,
   preflightGithubAccess,
   resolveBoardProject,
 } from '../src/preflight.mjs';
@@ -235,13 +237,36 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
       }
     }
     if (!options.createProject) {
-      resolveBoardProject(options.repository, options.board, {
+      const resolvedProject = resolveBoardProject(options.repository, options.board, {
         ...injected,
         configuredNumber: current?.number,
         language,
         account: repositoryAccess.account,
         projectCatalog: repositoryAccess.projects,
       });
+      // A stored or explicit --project-number skips detection, so the adapt
+      // approval has to be asked here before the plan would reject the project.
+      if (!options.adaptProject && !options.dryRun) {
+        const schema = inspectBoardProjectSchema(options.repository, { ...options.board, number: resolvedProject.number }, {
+          ...injected,
+          language,
+          account: repositoryAccess.account,
+        });
+        if (schemaNeedsAdapt(schema)) {
+          const answer = await ask(
+            translate(language, 'project_adapt_confirm', {
+              number: resolvedProject.number,
+              changes: describeSchemaChanges(schema, language),
+            }).text,
+            'N'
+          );
+          assertNotInterrupted(terminal);
+          if (!['y', 'yes', 'j', 'ja'].includes(String(answer).trim().toLowerCase())) {
+            throw localizedFailure(translate(language, 'project_adapt_declined', { number: resolvedProject.number }).text);
+          }
+          options.adaptProject = true;
+        }
+      }
     }
     // Project V2 is outside the repository-scoped GITHUB_TOKEN permission model.
     // A separately maintained Actions secret is wired by the workflow, not the

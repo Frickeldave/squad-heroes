@@ -160,5 +160,7 @@
   "todo_in_use": "Die {count} Items von der Status-Option „{name}“ wegbewegen und die Option danach manuell in den Project-Einstellungen löschen.",
   "todo_in_use_unknown": "Prüfen, ob Items die Status-Option „{name}“ noch verwenden, diese wegbewegen und die Option danach manuell in den Project-Einstellungen löschen.",
   "todo_hide_columns": "In der Board-Ansicht die Spalten Done und Cancelled ausblenden (Ansichtsmenü > Spalte ausblenden / Feldeinstellungen).",
+  "project_adapt_confirm": "Project #{number} braucht Änderungen am Status-Feld. Diese beim Installieren anwenden: {changes} (j/N)",
+  "project_adapt_declined": "Project #{number} wurde nicht angepasst. Keine Änderung vorgenommen; anderes Project wählen oder die Anpassung freigeben.",
   "affirmative_default_token": "j"
 }
