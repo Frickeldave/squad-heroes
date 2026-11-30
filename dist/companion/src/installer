@@ -27,7 +27,7 @@ import { HeroesError, fail } from './errors';
 import { resolveLanguage, translate, validateMessageCatalogs } from './messages';
 import { validateManifest } from './manifest';
 import { createHash } from 'node:crypto';
-import { assertNotInterrupted, isInterrupted } from './terminal';
+import { assertNotInterrupted, colorizeCyan, isInterrupted } from './terminal';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const VERSION = parseJsonFile(path.join(ROOT, 'package.json')).version;
@@ -722,25 +722,54 @@ function operationReason(operation, language) {
     : 'plan_review_file').text;
 }
 
-export function boardNextSteps(plan, language, options = {}) {
+const BUILTIN_PROJECT_WORKFLOWS = Object.freeze([
+  'Item closed', 'Item reopened', 'Pull request merged',
+  'Code review approved', 'Code changes requested', 'Auto-close issue',
+]);
+
+// Numbered checklist of manual follow-ups; empty when nothing is left to do.
+export function manualTodo(plan, language, { preview = false, lookupUrl = !preview, color = false, ...options } = {}) {
   const board = plan.config.extensions?.['board-sync'];
+  if (!board) return '';
   const state = plan.operations.find(({ id }) => id === 'heroes-state');
-  if (!board || !state) return '';
   let stored;
   try {
-    stored = JSON.parse(state.content)?.extensions?.['board-sync'];
+    stored = JSON.parse(state?.content ?? '{}')?.extensions?.['board-sync'];
   } catch {
     stored = undefined;
   }
+  const owner = stored?.owner ?? board.owner;
   const number = Number(stored?.number ?? board.number);
-  if (!Number.isInteger(number) || number <= 0) return '';
-  const url = boardProjectUrl(plan.config.repository, number, options);
-  return [
-    translate(language, 'next_steps_heading').text,
-    translate(language, 'next_steps_project', { owner: stored?.owner ?? board.owner, number }).text,
-    ...(url ? [translate(language, 'next_steps_link', { url }).text] : []),
-    translate(language, 'board_builtin_workflows_hint').text,
-  ].join('\n');
+  const known = Number.isInteger(number) && number > 0;
+  const url = known && lookupUrl ? boardProjectUrl(plan.config.repository, number, options) : null;
+  const schema = plan.operations.find(({ id }) => id === 'project-schema')?.actionDetails?.currentSchema;
+  const items = [];
+  items.push([known
+    ? translate(language, url ? 'todo_open_project' : 'todo_open_project_plain', { url, owner, number }).text
+    : translate(language, 'todo_open_project_new', { owner }).text]);
+  items.push([
+    translate(language, 'todo_disable_workflows').text,
+    ...BUILTIN_PROJECT_WORKFLOWS.map((name) => `   - ${name}`),
+    translate(language, 'todo_keep_added').text,
+  ]);
+  const duplicates = (schema?.duplicateOptions ?? []).flatMap((group) => {
+    const kept = group.filter((name) => !STATUS_OPTION_NAMES.includes(name));
+    return kept.length === group.length ? kept.slice(1) : kept;
+  });
+  if (duplicates.length) {
+    items.push([
+      translate(language, 'todo_delete_duplicates', { names: duplicates.map((name) => `"${name}"`).join(', ') }).text,
+      ...(schema.extraOptions?.length
+        ? [translate(language, 'todo_extra_optional', { names: schema.extraOptions.join(', ') }).text]
+        : []),
+    ]);
+  }
+  const heading = translate(language, preview ? 'todo_heading_preview' : 'todo_heading').text;
+  const lines = [
+    color ? colorizeCyan(heading, options) : heading,
+    ...items.flatMap((item, index) => [`${index + 1}. ${item[0]}`, ...item.slice(1).map((line) => line.startsWith('   ') ? line : `   ${line}`)]),
+  ];
+  return lines.join('\n');
 }
 
 export function schemaNeedsAdapt(schema) {
@@ -771,22 +800,21 @@ function projectActionText(operation, language) {
       ? `${translate(language, 'github_project').text} #${details.number}`
       : translate(language, 'plan_project_after_create').text;
     const schema = details.currentSchema;
-    const hints = [];
+    const lines = [translate(language, 'plan_project_schema', { field: details.field, project }).text];
     if (schema && schemaNeedsAdapt(schema)) {
-      hints.push(translate(language, 'plan_project_adapt', {
+      lines.push(translate(language, 'plan_project_adapt', {
         changes: describeSchemaChanges(schema, language),
       }).text);
     }
     if (schema?.extraOptions?.length) {
-      hints.push(translate(language, 'plan_project_extra', { names: schema.extraOptions.join(', ') }).text);
+      lines.push(translate(language, 'plan_project_extra', { names: schema.extraOptions.join(', ') }).text);
     }
     if (schema?.duplicateOptions?.length) {
-      hints.push(translate(language, 'plan_project_duplicates', {
+      lines.push(translate(language, 'plan_project_duplicates', {
         names: schema.duplicateOptions.map((group) => group.join(' / ')).join('; '),
       }).text);
     }
-    const adapt = hints.length ? ` ${hints.join(' ')}` : '';
-    return `${translate(language, 'plan_project_schema', { field: details.field, project }).text}${adapt}`;
+    return lines.join('\n');
   }
   if (operation.externalAction === 'link-repository') {
     const project = details.state === 'EXISTING_PROJECT'
@@ -864,7 +892,15 @@ export function printPlan(plan, language = 'en', { dryRun = false } = {}) {
   const board = plan.config.extensions?.['board-sync'];
   if (board) {
     for (const operation of project) lines.push(projectActionText(operation, language));
-    lines.push(translate(language, 'board_builtin_workflows_hint').text);
+    lines.push(translate(language, 'plan_manual_steps_follow').text);
   }
   process.stdout.write(`${lines.join('\n')}\n`);
+  if (board && dryRun) {
+    const todo = manualTodo(plan, language, {
+      preview: true,
+      color: true,
+      stream: process.stdout,
+    });
+    if (todo) process.stdout.write(`\n${todo}\n\n`);
+  }
 }

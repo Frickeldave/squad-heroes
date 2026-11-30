@@ -239,6 +239,10 @@ function unicodeSupported(env = process.env) {
   return env.TERM !== 'dumb' && !/ascii/iu.test(String(env.LC_CTYPE ?? env.LANG ?? ''));
 }
 
+export function colorizeCyan(text, { stream = process.stdout, env = process.env } = {}) {
+  return stream?.isTTY && !Object.hasOwn(env, 'NO_COLOR') ? `\x1B[36m${text}${ANSI.reset}` : text;
+}
+
 function colorSupported(env = process.env) {
   return env.TERM !== 'dumb' && !Object.hasOwn(env, 'NO_COLOR');
 }

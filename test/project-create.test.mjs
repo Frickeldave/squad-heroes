@@ -508,17 +508,25 @@ test('removed-style CLI flags are plain unknown arguments', () => {
     assert.throws(() => parseInstallArguments([flag, 'x']), /Unknown argument/u);
   }
 });
-test('board sync plan tells the user to disable the built-in Project workflows', () => {
+test('plan stays short and a dry-run previews the TODO list with the built-in Project workflows', () => {
   const root = fixture();
   const gh = githubFixture();
   try {
-    for (const [language, pattern] of [['en', /Manual step.*"Item closed".*"Auto-close issue"/u], ['de', /Manueller Schritt.*„Item closed“.*„Auto-close issue“/u]]) {
+    for (const [language, short, heading, item] of [
+      ['en', 'Manual steps follow at the end.', 'TODO – what you will have to do after a real run', '   - Item closed'],
+      ['de', 'Manuelle Schritte folgen am Ende.', 'TODO – das musst du nach einem echten Lauf noch tun', '   - Auto-close issue'],
+    ]) {
       const plan = buildInstallPlan(root, { ...structuredClone(base), language, dryRun: true }, gh);
       let output = '';
       const original = process.stdout.write;
       process.stdout.write = (chunk) => { output += chunk; return true; };
       try { printPlan(plan, language, { dryRun: true }); } finally { process.stdout.write = original; }
-      assert.match(output, pattern);
+      const [planPart, todoPart] = output.split(`\n\n${heading}`);
+      assert.ok(todoPart, 'TODO preview follows the plan');
+      assert.ok(planPart.includes(short));
+      assert.doesNotMatch(planPart, /Item closed|Manual step:|Manueller Schritt/u);
+      assert.ok(todoPart.includes(item));
+      assert.doesNotMatch(output, /\x1B/u);
     }
   } finally { cleanup(root); }
 });

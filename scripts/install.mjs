@@ -8,7 +8,7 @@ import {
   parseInstallArguments,
   printPlan,
   projectManualInstructions,
-  boardNextSteps,
+  manualTodo,
   describeSchemaChanges,
 } from '../src/installer.mjs';
 import { HeroesError, INCOMPATIBLE_SQUAD_EXIT } from '../src/errors.mjs';
@@ -631,8 +631,12 @@ export async function main() {
     if (!options.jsonPlan && !options.dryRun) {
       const message = translate(plan.config.language, 'apply_complete_result', { count: result.changed }).text;
       process.stdout.write(`${message}\n`);
-      const nextSteps = boardNextSteps(plan, plan.config.language, { language: plan.config.language });
-      if (nextSteps) process.stdout.write(`\n${nextSteps}\n`);
+      const todo = manualTodo(plan, plan.config.language, {
+        language: plan.config.language,
+        color: true,
+        stream: process.stdout,
+      });
+      if (todo) process.stdout.write(`\n${todo}\n\n`);
     }
   } catch (error) {
     let message = error instanceof Error ? error.message : String(error);

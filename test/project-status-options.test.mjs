@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boardNextSteps, describeSchemaChanges } from '../src/installer.mjs';
+import { describeSchemaChanges, manualTodo } from '../src/installer.mjs';
 import { configureBoardProject, detectBoardProjects, diffStatusOptions } from '../src/preflight.mjs';
 import { commandResult } from './helpers.mjs';
 
@@ -69,17 +69,37 @@ test('detection: case-only differences are adaptable, duplicates are reported no
   assert.deepEqual(duplicated.duplicateOptions, [['In Progress', 'In progress']]);
 });
 
-test('next steps block repeats the built-in workflow hint with project number and link', () => {
-  const plan = {
-    config: { repository: 'o/r', extensions: { 'board-sync': { owner: 'o', number: 3 } } },
-    operations: [{ id: 'heroes-state', content: JSON.stringify({ extensions: { 'board-sync': { owner: 'o', number: 3 } } }) }],
-  };
-  const spawn = () => commandResult('{"url":"https://github.com/users/o/projects/3"}');
-  const en = boardNextSteps(plan, 'en', { spawn });
-  assert.match(en, /^Next steps:/u);
-  assert.match(en, /Project #3/u);
-  assert.match(en, /https:\/\/github\.com\/users\/o\/projects\/3/u);
-  assert.match(en, /Item closed/u);
-  assert.match(boardNextSteps(plan, 'de', { spawn }), /^Nächste Schritte:/u);
-  assert.equal(boardNextSteps({ ...plan, config: { repository: 'o/r' } }, 'en', { spawn }), '');
+const todoPlan = (schema) => ({
+  config: { repository: 'o/r', extensions: { 'board-sync': { owner: 'o', number: 3 } } },
+  operations: [
+    { id: 'heroes-state', content: JSON.stringify({ extensions: { 'board-sync': { owner: 'o', number: 3 } } }) },
+    { id: 'project-schema', actionDetails: { currentSchema: schema } },
+  ],
+});
+const viewUrl = () => commandResult('{"url":"https://github.com/users/o/projects/3"}');
+
+test('TODO block lists project link, built-in workflows and duplicate cleanup as a numbered checklist', () => {
+  const plan = todoPlan({ duplicateOptions: [['In Progress', 'In progress']], extraOptions: ['Ready'] });
+  const en = manualTodo(plan, 'en', { spawn: viewUrl });
+  assert.match(en, /^TODO – what you still have to do\n1\. Open the Project: https:\/\/github\.com\/users\/o\/projects\/3 \(o #3\)\n2\. /u);
+  for (const name of ['Item closed', 'Item reopened', 'Pull request merged', 'Code review approved',
+    'Code changes requested', 'Auto-close issue']) assert.match(en, new RegExp(`^   - ${name}$`, 'mu'));
+  assert.match(en, /Keep "Item added to project" enabled\./u);
+  assert.match(en, /^3\. .*delete the duplicate options.*"In progress"/mu);
+  assert.doesNotMatch(en, /"In Progress"/u);
+  assert.match(en, /Ready/u);
+  const de = manualTodo(plan, 'de', { spawn: viewUrl });
+  assert.match(de, /^TODO – das musst du noch tun\n1\. Project öffnen:/u);
+  assert.match(de, /^3\. .*doppelten Optionen/mu);
+  assert.doesNotMatch(manualTodo(todoPlan({ duplicateOptions: [] }), 'en', { spawn: viewUrl }), /^3\./mu);
+  assert.match(manualTodo(plan, 'en', { preview: true }), /^TODO – what you will have to do after a real run\n1\. Open the Project: o #3\n/u);
+});
+
+test('TODO heading is cyan only on a TTY without NO_COLOR, and absent without board sync', () => {
+  const plan = todoPlan({});
+  const render = (stream, env) => manualTodo(plan, 'en', { spawn: viewUrl, color: true, stream, env });
+  assert.match(render({ isTTY: true }, {}), /^\x1B\[36mTODO – what you still have to do\x1B\[0m\n/u);
+  assert.doesNotMatch(render({ isTTY: false }, {}), /\x1B/u);
+  assert.doesNotMatch(render({ isTTY: true }, { NO_COLOR: '1' }), /\x1B/u);
+  assert.equal(manualTodo({ ...plan, config: { repository: 'o/r' } }, 'en', { spawn: viewUrl }), '');
 });
