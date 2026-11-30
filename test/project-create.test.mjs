@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { applyPlan, buildInstallPlan, parseInstallArguments, printPlan } from '../src/installer.mjs';
 import { completeInteractiveOptions } from '../scripts/install.mjs';
@@ -531,73 +531,4 @@ test('board sync plan tells the user to disable the built-in Project workflows',
       assert.match(output, pattern);
     }
   } finally { cleanup(root); }
-});
-
-test('legacy board-sync state from earlier installer versions is migrated, not rejected', () => {
-  const legacyShapes = {
-    1: { statusField: 'Status', statusMap: { 'go:yes': 'Ready' } },
-    2: { statusField: 'Status', statusOptions: { done: 'Done' } },
-    3: { statusOptions: { done: 'Done' } },
-  };
-  for (const [version, extra] of Object.entries(legacyShapes)) {
-    const root = fixture();
-    try {
-      const gh = githubFixture({ projects: [{ number: 7, title: 'Existing' }], fields: { 7: statusField(targetNames) } });
-      const first = buildInstallPlan(root, {
-        ...structuredClone(base), createProject: false, createProjectApproved: false, projectTitle: null,
-        board: { owner: 'frickeldave-test', number: 7 }, dryRun: true,
-      }, gh);
-      const stored = structuredClone(first.config);
-      stored.extensions['board-sync'] = {
-        enabled: true, owner: 'frickeldave-test', number: 7, schemaVersion: Number(version), ...extra,
-      };
-      mkdirSync(path.join(root, '.squad'), { recursive: true });
-      const configPath = path.join(root, '.squad/heroes.json');
-      const original = `${JSON.stringify(stored, null, 2)}\n`;
-      writeFileSync(configPath, original);
-      const plan = buildInstallPlan(root, {
-        ...structuredClone(base), createProject: false, createProjectApproved: false, projectTitle: null,
-        boardSyncExplicit: false, board: {}, dryRun: true,
-      }, gh);
-      assert.deepEqual(plan.config.extensions['board-sync'],
-        { enabled: true, owner: 'frickeldave-test', number: 7, schemaVersion: 4 });
-      assert.equal(plan.migrations.length, 1);
-      assert.equal(plan.migrations[0].from, Number(version));
-      assert.deepEqual(plan.migrations[0].dropped, Object.keys(extra).sort());
-      assert.equal(Number(plan.verifiedProject?.number), 7, 'the stored Project number is verified against the board');
-      assert.equal(readFileSync(configPath, 'utf8'), original);
-      assert.equal(writes(gh).length, 0);
-      for (const [language, pattern] of [['en', /Notice: .*upgraded to schema 4/u], ['de', /Hinweis: .*auf Schema 4/u]]) {
-        const output = [];
-        const originalWrite = process.stdout.write;
-        process.stdout.write = (chunk) => { output.push(String(chunk)); return true; };
-        try { printPlan(plan, language, { dryRun: true }); } finally { process.stdout.write = originalWrite; }
-        assert.match(output.join(''), pattern);
-      }
-    } finally { cleanup(root); }
-  }
-});
-
-test('board-sync migration still rejects unknown keys and newer schemas', () => {
-  for (const extension of [
-    { enabled: true, owner: 'o', number: 7, schemaVersion: 2, statusField: 'Status', surprise: true },
-    { enabled: true, owner: 'o', number: 7, schemaVersion: 5 },
-    { enabled: false, owner: 'o', number: 7, schemaVersion: 2, statusMap: {} },
-  ]) {
-    const root = fixture();
-    try {
-      const gh = githubFixture({ projects: [{ number: 7, title: 'Existing' }], fields: { 7: statusField(targetNames) } });
-      const first = buildInstallPlan(root, {
-        ...structuredClone(base), createProject: false, createProjectApproved: false, projectTitle: null,
-        board: { owner: 'frickeldave-test', number: 7 }, dryRun: true,
-      }, gh);
-      mkdirSync(path.join(root, '.squad'), { recursive: true });
-      writeFileSync(path.join(root, '.squad/heroes.json'),
-        JSON.stringify({ ...first.config, extensions: { 'board-sync': extension } }));
-      assert.throws(() => buildInstallPlan(root, {
-        ...structuredClone(base), createProject: false, createProjectApproved: false, projectTitle: null,
-        boardSyncExplicit: false, board: {}, dryRun: true,
-      }, gh), (error) => error.code?.startsWith('extension'));
-    } finally { cleanup(root); }
-  }
 });

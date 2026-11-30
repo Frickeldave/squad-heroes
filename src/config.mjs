@@ -36,37 +36,6 @@ export function migrateHeroesConfig(config) {
   return { ...config, profile: PROFILE_ID };
 }
 
-const LEGACY_BOARD_SYNC_KEYS = Object.freeze(['secret', 'statusField', 'statusMap', 'statusOptions']);
-const BOARD_SYNC_KEYS = Object.freeze(['enabled', 'number', 'owner', 'schemaVersion']);
-
-// Upgrades the installer's own earlier board-sync output (schema 1-3) to the
-// current shape. Anything else (unknown keys, bad shape, newer schema) is left
-// untouched so validateHeroesConfig still fails closed.
-export function migrateBoardSyncExtension(config) {
-  const extension = config?.extensions?.['board-sync'];
-  if (!extension || typeof extension !== 'object' || Array.isArray(extension)) return { config, migration: null };
-  const dropped = LEGACY_BOARD_SYNC_KEYS.filter((key) => Object.hasOwn(extension, key));
-  const legacyVersion = Number.isInteger(extension.schemaVersion) &&
-    extension.schemaVersion >= 1 && extension.schemaVersion < BOARD_SYNC_SCHEMA_VERSION;
-  if (!dropped.length && !legacyVersion) return { config, migration: null };
-  const unknown = Object.keys(extension).some((key) =>
-    !BOARD_SYNC_KEYS.includes(key) && !LEGACY_BOARD_SYNC_KEYS.includes(key));
-  if (unknown || extension.enabled !== true || !Number.isInteger(extension.schemaVersion) ||
-      extension.schemaVersion > BOARD_SYNC_SCHEMA_VERSION) {
-    return { config, migration: null };
-  }
-  const migrated = {
-    enabled: true,
-    number: extension.number,
-    owner: extension.owner,
-    schemaVersion: BOARD_SYNC_SCHEMA_VERSION,
-  };
-  return {
-    config: { ...config, extensions: { ...config.extensions, 'board-sync': migrated } },
-    migration: { from: extension.schemaVersion, to: BOARD_SYNC_SCHEMA_VERSION, dropped },
-  };
-}
-
 export function validateHeroesConfig(config, { allowProjectPlaceholder = false } = {}) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) fail('config_type', 'heroes.json must be an object');
   for (const key of Object.keys(config)) {
