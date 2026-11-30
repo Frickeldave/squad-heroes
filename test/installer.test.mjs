@@ -632,9 +632,10 @@ test('arrow-key picker fails closed when no TTY is available', () => {
 });
 
 test('non-TTY startup performs repository preflight before model flag validation', () => {
+  const root = fixture();
   const result = spawnSync(process.execPath, [
     path.join(productRoot, 'scripts/install.mjs'),
-    '--target', process.cwd(),
+    '--target', root,
     '--repository', 'owner/repository',
     '--profile', '001',
     '--language', 'en',
@@ -642,6 +643,7 @@ test('non-TTY startup performs repository preflight before model flag validation
     '--deployment-branch-1', 'main',
     '--dry-run',
   ], { encoding: 'utf8' });
+  cleanup(root);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Repository check failed/u);
   assert.doesNotMatch(result.stderr, /--model-reqeng.*--model-work.*--model-review/u);

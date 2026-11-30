@@ -8,6 +8,7 @@ import {
   assertProjectWriteAccess,
   assertGithubWriteAccess,
   assertSquadCompatibility,
+  assertStartupChecks,
   detectSquadVersion,
   listBoardProjects,
   preflightGithubAccess,
@@ -420,4 +421,16 @@ test('CLI missing and repo marker missing give both steps, CLI first (de)', () =
   } finally {
     cleanup(root);
   }
+});
+
+test('startup checks collect Node, target and Squad problems in one error', () => {
+  const missing = path.join(import.meta.dirname, '.workspaces', 'does-not-exist');
+  assert.throws(() => assertStartupChecks(missing, {
+    language: 'en',
+    nodeVersion: '18.0.0',
+    github: { spawn: (_c, args) => ({ status: 0, stdout: args[0] === 'api' ? 'octocat\n' : "- Token scopes: 'repo'\n" }) },
+  }), (error) => error.code === 'preflight' &&
+    error.details.problems.length === 2 &&
+    /Node\.js 20 or newer is required \(found 18\.0\.0\)/u.test(error.message) &&
+    /target directory does not exist/u.test(error.message));
 });

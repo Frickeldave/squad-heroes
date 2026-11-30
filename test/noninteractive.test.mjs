@@ -119,3 +119,22 @@ test('--conflict-policy answers the wizard question and keeps per-file decisions
     { language: 'en', output: sink, policy: 'cancel' });
   assert.equal(cancelled['b.md'], 'abort');
 });
+
+test('startup preflight reports Squad and gh problems together before anything else, also with --dry-run', () => {
+  const { root } = workspace();
+  try {
+    writeFileSync(path.join(root, '.github/agents/squad.agent.md'), '# emptied\n');
+    for (const extra of [[], ['--dry-run']]) {
+      const result = spawnSync(process.execPath, [path.join(productRoot, 'scripts/install.mjs'),
+        '--target', root, '--repository', 'frickeldave-test/snake', '--language', 'en', ...extra], {
+        encoding: 'utf8',
+        env: { ...process.env, PATH: path.join(root, 'no-tools'), NO_COLOR: '1' },
+      });
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, /Preflight failed\. Nothing was changed and no question was asked/u);
+      assert.match(result.stderr, /1\) [^]*gh[^]*2\) Squad 2\.0\.0 or newer is required\. Detected: Squad CLI: not found; repository marker: missing/u);
+      assert.doesNotMatch(result.stdout + result.stderr, /Installation plan|--project-type/u);
+      assert.equal(existsSync(path.join(root, '.squad/heroes.json')), false);
+    }
+  } finally { cleanup(root); }
+});

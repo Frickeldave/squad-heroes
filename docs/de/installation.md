@@ -10,7 +10,9 @@
 
 Der Companion prüft diese Gates vor Menüs und Writes. Er fragt niemals Token an.
 
-Die TTY-Installation beginnt vor allen Auth- und Konfigurationsfragen mit dem Pfeiltastenmenü „Projekttyp“. Derzeit ist genau `001 Typescript developer project` auswählbar. Non-TTY benötigt ausdrücklich `--project-type 001`; es gibt keinen impliziten Standard.
+Vor der ersten Frage (auch ohne TTY und mit `--dry-run`) läuft ein Start-Preflight: Node.js-Version, Zielverzeichnis, `gh` installiert und angemeldet, Squad-CLI und Repo-Marker. Alle Fehler werden gemeinsam angezeigt, es wird nichts geändert. Prüfungen, die Eingaben brauchen (z. B. Zugriff auf `--repository`), folgen, sobald der Wert bekannt ist.
+
+Danach beginnt die TTY-Installation mit dem Pfeiltastenmenü „Projekttyp“. Derzeit ist genau `001 Typescript developer project` auswählbar. Non-TTY benötigt ausdrücklich `--project-type 001`; es gibt keinen impliziten Standard.
 
 ## Installationssprache
 

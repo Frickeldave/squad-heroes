@@ -14,7 +14,7 @@ import {
 import { HeroesError, INCOMPATIBLE_SQUAD_EXIT } from '../src/errors';
 import {
   assertGithubAuthentication,
-  assertSquadCompatibility,
+  assertStartupChecks,
   assertReviewBaseline,
   discoverModels,
   detectBoardProjects,
@@ -573,12 +573,17 @@ export async function main() {
       const language = resolveLanguage(options.language, existing?.language, process.env).language;
       terminal.setLanguage(language);
       showInstallerWelcome(terminal, language);
+      assertStartupChecks(resolve(options.target ?? process.cwd()), {
+        language,
+        repository: options.repository ?? existing?.repository,
+        expectedAccount: options.expectedAccount,
+      });
       await wizard(options);
     } else {
       const existing = existingOptions(options.target);
       const language = resolveLanguage(options.language, existing?.language, process.env).language;
       options.language = language;
-      const authentication = assertGithubAuthentication({
+      const { authentication } = assertStartupChecks(resolve(options.target ?? process.cwd()), {
         language,
         repository: options.repository ?? existing?.repository,
         expectedAccount: options.expectedAccount,
@@ -597,7 +602,6 @@ export async function main() {
           .replace('{account}', options.githubPreflight.account)
           .replace('{owner}', options.githubPreflight.owner)}\n`);
       }
-      assertSquadCompatibility(resolve(options.target ?? process.cwd()), { language });
       const missing = [];
       if (!existing && options.profile !== PROFILE_ID) missing.push('--project-type 001');
       if (!existing) {
@@ -745,8 +749,8 @@ export async function main() {
       }).text;
     }
     process.stderr.write(`${message}\n`);
-    process.exitCode = error instanceof HeroesError && error.code === 'squad_version'
-      ? INCOMPATIBLE_SQUAD_EXIT
+    process.exitCode = error instanceof HeroesError && ['squad_version', 'preflight'].includes(error.code)
+      ? error.details?.exitCode ?? INCOMPATIBLE_SQUAD_EXIT
       : 1;
   } finally {
     closeTerminalSession(terminal);

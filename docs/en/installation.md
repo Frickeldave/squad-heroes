@@ -10,7 +10,9 @@
 
 The Companion checks these gates before menus and writes. It never asks for tokens.
 
-TTY installation starts before auth or configuration prompts with the "Project type" arrow-key menu. It currently contains exactly `001 Typescript developer project`. Non-TTY operation must explicitly pass `--project-type 001`; no implicit default replaces the menu.
+Before the first question (also without a TTY and with `--dry-run`) the installer runs a startup preflight: Node.js version, target directory, `gh` installed and logged in, Squad CLI and repository marker. All failures are shown together and nothing is changed. Checks that need your input (for example `--repository` access) follow as soon as the value is known.
+
+After that, the TTY installation starts with the "Project type" arrow-key menu. It currently contains exactly `001 Typescript developer project`. Non-TTY operation must explicitly pass `--project-type 001`; no implicit default replaces the menu.
 
 ## Installer language
 

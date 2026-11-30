@@ -68,13 +68,13 @@ const squadVersionOk = (detected) => {
 
 // The CLI is probed only when the repository marker is unusable, so a valid
 // marker never depends on `squad` being on the PATH.
-export function assertSquadCompatibility(repoRoot, options = {}) {
+function squadProblem(repoRoot, options = {}) {
   const repo = detectSquadVersion(repoRoot);
   const repoOk = squadVersionOk(repo);
-  if (repoOk && !options.probeCli) return repo;
+  if (repoOk && !options.probeCli) return null;
   const cli = detectSquadCli(options);
   const cliOk = squadVersionOk(cli);
-  if (repoOk && cliOk) return repo;
+  if (repoOk && cliOk) return null;
   const lang = language(options);
   const t = (id, values) => translate(lang, id, values).text;
   const repoText = ['missing', 'invalid', 'multiple'].includes(repo)
@@ -90,11 +90,53 @@ export function assertSquadCompatibility(repoRoot, options = {}) {
   const steps = [...(cliOk ? [] : [t('squad_step_cli')]), ...(repoOk ? [] : [t('squad_step_repo')])]
     .map((step, index, all) => (all.length > 1 ? `${index + 1}. ${step}` : step))
     .join('\n');
+  return { t, detected, steps, repo, cli };
+}
+
+export function assertSquadCompatibility(repoRoot, options = {}) {
+  const problem = squadProblem(repoRoot, options);
+  if (!problem) return detectSquadVersion(repoRoot);
   throw new HeroesError(
     'squad_version',
-    t('squad_incompatible', { detected, steps }),
-    { detected: repo, cli, repo, exitCode: INCOMPATIBLE_SQUAD_EXIT, localized: true }
+    problem.t('squad_incompatible', { detected: problem.detected, steps: problem.steps }),
+    { detected: problem.repo, cli: problem.cli, repo: problem.repo, exitCode: INCOMPATIBLE_SQUAD_EXIT, localized: true }
   );
+}
+
+const NODE_MIN_MAJOR = 20;
+
+/**
+ * Runs every check that needs no user input and reports all failures together,
+ * before the first question. Never writes anything.
+ */
+export function assertStartupChecks(repoRoot, options = {}) {
+  const lang = language(options);
+  const t = (id, values) => translate(lang, id, values).text;
+  const problems = [];
+  let squadFailed = false;
+  const nodeVersion = options.nodeVersion ?? process.versions.node;
+  if (Number(String(nodeVersion).split('.')[0]) < NODE_MIN_MAJOR) {
+    problems.push(t('startup_node_problem', { found: nodeVersion, minimum: NODE_MIN_MAJOR }));
+  }
+  if (!existsSync(repoRoot)) problems.push(t('startup_target_problem', { path: repoRoot }));
+  let authentication = null;
+  try {
+    authentication = assertGithubAuthentication(options.github ?? { ...options, language: lang });
+  } catch (error) {
+    if (error instanceof InterruptedError) throw error;
+    problems.push(String(error.message).trim());
+  }
+  const squad = existsSync(repoRoot) ? squadProblem(repoRoot, options) : null;
+  if (squad) {
+    squadFailed = true;
+    problems.push(t('startup_squad_problem', { minimum: SQUAD_MIN_VERSION, detected: squad.detected, steps: squad.steps }));
+  }
+  if (problems.length > 0) {
+    throw new HeroesError('preflight', t('startup_checks_failed', {
+      problems: problems.map((problem, index) => `${index + 1}) ${problem}`).join('\n'),
+    }), { exitCode: squadFailed ? INCOMPATIBLE_SQUAD_EXIT : 1, localized: true, problems });
+  }
+  return { authentication };
 }
 
 function run(command, args, options = {}) {
