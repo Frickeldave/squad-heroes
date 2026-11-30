@@ -1159,7 +1159,7 @@ test('interactive picker resolves fresh markerless team and routing, then safely
   }
 });
 
-test('one global conflict decision applies to all files with safe whole-file mapping', async () => {
+test('one global conflict decision applies to all files with whole-file replacement under merge', async () => {
   const conflict = (target, mode, options) => ({
     target, mode, section: mode === 'managed-section' ? 'team' : undefined, action: 'conflict',
     before: 'lokaler Inhalt\n', base: '', incoming: 'x\n', options, recommendation: 'merge',
@@ -1183,10 +1183,10 @@ test('one global conflict decision applies to all files with safe whole-file map
     return { decisions, output: output.join(''), questions };
   };
   const merge = await run('de', (_c, current) => current);
-  assert.deepEqual(merge.decisions, { '.squad/team.md': 'merge', '.github/workflows/a.yml': 'keep' });
+  assert.deepEqual(merge.decisions, { '.squad/team.md': 'merge', '.github/workflows/a.yml': 'use' });
   assert.equal(merge.questions, 1);
   assert.match(merge.output, /2 vorhandene Dateien weichen/u);
-  assert.match(merge.output, /\.github\/workflows\/a\.yml — ganze Datei weicht ab/u);
+  assert.match(merge.output, /\.github\/workflows\/a\.yml — Heroes-eigene Datei weicht ab/u);
   assert.match(merge.output, /history\.md der Agenten wird nur ergänzt/u);
   assert.match(merge.output, /Für alle 2 Konfliktdateien entschieden/u);
   const use = await run('en', (choices) => choices[1]);

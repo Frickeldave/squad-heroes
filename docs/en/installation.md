@@ -72,7 +72,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-Conflicts stop before writes. The TTY first prints a short explanation and the affected files (path and kind of conflict, limited to twelve entries), then asks exactly one question for all conflicting files: `Merge (recommended)` (preselected; only Heroes sections are added or updated, whole files that cannot be merged stay unchanged), `Use Heroes version` (replaces Heroes sections or Heroes-owned whole files, no backup), `Keep my version`, or `Cancel`. `history.md` is only ever appended to. `Show details / diff` is optional and bounded. Non-interactively, `--decisions` per target still applies.
+Conflicts stop before writes. The TTY first prints a short explanation and the affected files (path and kind of conflict, limited to twelve entries), then asks exactly one question for all conflicting files: `Merge (recommended)` (preselected; only Heroes sections are added or updated, files that Heroes owns completely, such as prompts and scripts, cannot be merged and are replaced with the Heroes version; local edits to them are lost and no backup is written), `Use Heroes version` (replaces Heroes sections or Heroes-owned whole files, no backup), `Keep my version`, or `Cancel`. `history.md` is only ever appended to. `Show details / diff` is optional and bounded. Non-interactively, `--decisions` per target still applies.
 
 CI passes the internal decision values through `--decisions`:
 

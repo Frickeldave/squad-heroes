@@ -18,7 +18,7 @@ Dry-run and initial activation do not write a Project. Board mutation requires o
 
 ## Conflicts
 
-Active conflicts show base, local, incoming, and result. Interactively, one single decision applies to all conflicting files; whole files without merge stay unchanged under `merge`. Only `use`, `keep`, `merge`, and `abort` are valid. Merge is revalidated; `history.md` remains append-only. Unresolved conflicts stop before writes.
+Active conflicts show base, local, incoming, and result. Interactively, one single decision applies to all conflicting files; under `merge`, Heroes-owned whole files (no merge possible) are replaced with the Heroes version. Only `use`, `keep`, `merge`, and `abort` are valid. Merge is revalidated; `history.md` remains append-only. Unresolved conflicts stop before writes.
 
 ## Credentials
 

@@ -72,7 +72,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-Konflikte stoppen vor Writes. Das TTY zeigt zuerst eine kurze Erklärung und die betroffenen Dateien (Pfad und Art des Konflikts, begrenzt auf zwölf Einträge), dann genau eine Frage für alle Konfliktdateien: `Zusammenführen (empfohlen)` (vorausgewählt; nur Heroes-Abschnitte ergänzen oder aktualisieren, nicht zusammenführbare Ganzdateien bleiben unverändert), `Heroes-Fassung verwenden` (ersetzt Heroes-Abschnitte bzw. Heroes-eigene Ganzdateien, ohne Backup), `Meine Fassung behalten` oder `Abbrechen`. `history.md` wird immer nur ergänzt. `Details / Diff anzeigen` ist optional und begrenzt. Nicht interaktiv gilt weiter `--decisions` pro Ziel.
+Konflikte stoppen vor Writes. Das TTY zeigt zuerst eine kurze Erklärung und die betroffenen Dateien (Pfad und Art des Konflikts, begrenzt auf zwölf Einträge), dann genau eine Frage für alle Konfliktdateien: `Zusammenführen (empfohlen)` (vorausgewählt; nur Heroes-Abschnitte ergänzen oder aktualisieren, Dateien, die Heroes komplett gehören, etwa Prompts und Skripte, lassen sich nicht zusammenführen und werden durch die Heroes-Fassung ersetzt; lokale Änderungen daran gehen verloren, ein Backup gibt es nicht), `Heroes-Fassung verwenden` (ersetzt Heroes-Abschnitte bzw. Heroes-eigene Ganzdateien, ohne Backup), `Meine Fassung behalten` oder `Abbrechen`. `history.md` wird immer nur ergänzt. `Details / Diff anzeigen` ist optional und begrenzt. Nicht interaktiv gilt weiter `--decisions` pro Ziel.
 
 CI übergibt die internen Entscheidungswerte mit `--decisions`:
 

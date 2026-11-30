@@ -671,6 +671,39 @@ export function createBoardProject(repository, ownerIdentity, options = {}) {
   return { owner: verifiedOwner.owner, number: Number(created.number), id: created.id, title: created.title };
 }
 
+const normalizeOptionName = (name) => String(name ?? '').trim().replace(/\s+/gu, ' ').toLowerCase();
+
+/**
+ * Compares existing single-select options with the Heroes target names.
+ * Names differing only by case/whitespace are renamed (keeps the option id and
+ * its items); only truly absent names are added. Repeated variants of one
+ * target are reported as duplicates and never changed.
+ */
+export function diffStatusOptions(existingOptions, targets = STATUS_OPTION_NAMES) {
+  const existing = Array.isArray(existingOptions) ? existingOptions : [];
+  const renames = [];
+  const missing = [];
+  const duplicates = [];
+  const claimed = new Set();
+  for (const target of targets) {
+    const exact = existing.find((option) => option.name === target);
+    const variants = existing.filter((option) => normalizeOptionName(option.name) === normalizeOptionName(target));
+    if (exact) claimed.add(exact);
+    else if (variants.length) {
+      claimed.add(variants[0]);
+      renames.push({ from: variants[0].name, to: target, id: variants[0].id });
+    } else {
+      missing.push(target);
+    }
+    if (variants.length > 1) duplicates.push(variants.map((option) => option.name));
+  }
+  const targetKeys = new Set(targets.map(normalizeOptionName));
+  const extra = existing
+    .filter((option) => !targetKeys.has(normalizeOptionName(option.name)))
+    .map((option) => option.name);
+  return { renames, missing, extra, duplicates };
+}
+
 export function configureBoardProject(repository, board, options = {}) {
   const owner = repositoryOwner(repository);
   const number = Number(board.number);
@@ -707,19 +740,36 @@ export function configureBoardProject(repository, board, options = {}) {
     field = { id: JSON.parse(String(created.stdout)).id, name: fieldName, options: statuses.map((name) => ({ name })) };
   } else {
     const existingOptions = Array.isArray(field.options) ? field.options : [];
-    const missing = statuses.filter((status) => !existingOptions.some((option) => option.name === status));
-    if (missing.length) {
+    const diff = diffStatusOptions(existingOptions, statuses);
+    if (diff.missing.length || diff.renames.length) {
       const query = 'mutation($input:UpdateProjectV2FieldInput!){updateProjectV2Field(input:$input){clientMutationId}}';
+      const details = new Map();
+      const detailQuery = run('gh', [
+        'api', 'graphql', '-f',
+        'query=query($id:ID!){node(id:$id){... on ProjectV2SingleSelectField{options{id name color description}}}}',
+        '-F', `id=${field.id}`,
+      ], options);
+      if (detailQuery.status === 0) {
+        try {
+          for (const option of JSON.parse(String(detailQuery.stdout)).data.node.options) details.set(option.id, option);
+        } catch {
+          // Without color/description details the option ids and names are still preserved.
+        }
+      }
+      const renamed = new Map(diff.renames.map((rename) => [rename.id, rename.to]));
       const input = {
         fieldId: field.id,
         singleSelectOptions: [
-          ...existingOptions.map((option) => ({
-            ...(option.id ? { id: option.id } : {}),
-            name: option.name,
-            color: option.color ?? 'GRAY',
-            description: option.description ?? '',
-          })),
-          ...missing.map((name) => ({ name, color: 'GRAY', description: '' })),
+          ...existingOptions.map((option) => {
+            const known = details.get(option.id) ?? option;
+            return {
+              ...(option.id ? { id: option.id } : {}),
+              name: renamed.get(option.id) ?? option.name,
+              color: known.color ?? 'GRAY',
+              description: known.description ?? '',
+            };
+          }),
+          ...diff.missing.map((name) => ({ name, color: 'GRAY', description: '' })),
         ],
       };
       const updated = run('gh', ['api', 'graphql', '--input', '-'], {
@@ -761,12 +811,14 @@ export function inspectBoardProjectSchema(repository, board, options = {}) {
   if (field && !Array.isArray(field.options)) {
     fail('project_schema', `Project field "${fieldName}" exists but is not a single-select field; rename it or choose another Project.`);
   }
-  const present = new Set(field?.options?.map((option) => option.name) ?? []);
+  const diff = diffStatusOptions(field?.options ?? [], statuses);
   return {
     fieldExists: Boolean(field),
     fieldId: field?.id ?? null,
-    missingOptions: statuses.filter((status) => !present.has(status)),
-    extraOptions: [...present].filter((name) => !statuses.includes(name)),
+    missingOptions: diff.missing,
+    renameOptions: diff.renames.map(({ from, to }) => ({ from, to })),
+    extraOptions: diff.extra,
+    duplicateOptions: diff.duplicates,
   };
 }
 
@@ -788,16 +840,33 @@ export function detectBoardProjects(repository, board, options = {}) {
       if (!(error instanceof HeroesError) || ['gh_cli_missing', 'gh_project_scope'].includes(error.code)) throw error;
       continue;
     }
-    const kind = schema.fieldExists && schema.missingOptions.length === 0 ? 'exact' : 'adaptable';
+    const kind = schema.fieldExists && schema.missingOptions.length === 0 && schema.renameOptions.length === 0
+      ? 'exact'
+      : 'adaptable';
     detected.push({
       number,
       title: String(project.title ?? project.name ?? 'Project'),
       kind,
       missingOptions: schema.missingOptions,
+      renameOptions: schema.renameOptions,
       extraOptions: schema.extraOptions,
+      duplicateOptions: schema.duplicateOptions,
     });
   }
   return detected;
+}
+
+export function boardProjectUrl(repository, number, options = {}) {
+  const viewed = run('gh', [
+    'project', 'view', String(number), '--owner', repositoryOwner(repository), '--format', 'json',
+  ], options);
+  if (viewed.status !== 0) return null;
+  try {
+    const { url } = JSON.parse(String(viewed.stdout));
+    return typeof url === 'string' && /^https:\/\//u.test(url) ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 export function linkBoardProject(repository, project, options = {}) {

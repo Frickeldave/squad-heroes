@@ -7,6 +7,7 @@ import {
   configureBoardProject,
   createBoardProject,
   inspectBoardProjectSchema,
+  boardProjectUrl,
   linkBoardProject,
   preflightGithubAccess,
   resolveBoardProject,
@@ -365,12 +366,12 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
         account: access.account,
       });
       options.board = { ...resolved, number: verifiedProject.number };
-      projectAdapt = !projectSchema.fieldExists || projectSchema.missingOptions.length > 0;
+      projectAdapt = schemaNeedsAdapt(projectSchema);
       if (projectAdapt && !options.adaptProject && !options.dryRun) {
         fail('project_adapt_required', translate(language, 'project_adapt_required', {
           number: verifiedProject.number,
           field: STATUS_FIELD_NAME,
-          missing: projectSchema.missingOptions.join(', ') || STATUS_FIELD_NAME,
+          missing: describeSchemaChanges(projectSchema, language),
         }).text, { localized: true });
       }
       projectState = 'EXISTING_PROJECT';
@@ -572,7 +573,7 @@ export function applyPlan(
     fail('project_adapt_required', translate(plan.config.language, 'project_adapt_required', {
       number: plan.config.extensions['board-sync'].number,
       field: STATUS_FIELD_NAME,
-      missing: plan.projectSchema?.missingOptions?.join(', ') ?? '',
+      missing: plan.projectSchema ? describeSchemaChanges(plan.projectSchema, plan.config.language) : '',
     }).text, { localized: true });
   }
   assertSquadCompatibility(repoRoot, { language: plan.config.language });
@@ -721,6 +722,45 @@ function operationReason(operation, language) {
     : 'plan_review_file').text;
 }
 
+export function boardNextSteps(plan, language, options = {}) {
+  const board = plan.config.extensions?.['board-sync'];
+  const state = plan.operations.find(({ id }) => id === 'heroes-state');
+  if (!board || !state) return '';
+  let stored;
+  try {
+    stored = JSON.parse(state.content)?.extensions?.['board-sync'];
+  } catch {
+    stored = undefined;
+  }
+  const number = Number(stored?.number ?? board.number);
+  if (!Number.isInteger(number) || number <= 0) return '';
+  const url = boardProjectUrl(plan.config.repository, number, options);
+  return [
+    translate(language, 'next_steps_heading').text,
+    translate(language, 'next_steps_project', { owner: stored?.owner ?? board.owner, number }).text,
+    ...(url ? [translate(language, 'next_steps_link', { url }).text] : []),
+    translate(language, 'board_builtin_workflows_hint').text,
+  ].join('\n');
+}
+
+export function schemaNeedsAdapt(schema) {
+  return !schema.fieldExists || schema.missingOptions.length > 0 || (schema.renameOptions?.length ?? 0) > 0;
+}
+
+export function describeSchemaChanges(schema, language) {
+  if (!schema.fieldExists) {
+    return translate(language, 'project_change_field', {
+      field: STATUS_FIELD_NAME,
+      options: STATUS_OPTION_NAMES.join(', '),
+    }).text;
+  }
+  return [
+    ...(schema.renameOptions ?? []).map(({ from, to }) =>
+      translate(language, 'project_change_rename', { from, to }).text),
+    ...schema.missingOptions.map((name) => translate(language, 'project_change_add', { name }).text),
+  ].join('; ');
+}
+
 function projectActionText(operation, language) {
   const details = operation.actionDetails ?? {};
   if (operation.externalAction === 'create-project') {
@@ -730,12 +770,22 @@ function projectActionText(operation, language) {
     const project = details.state === 'EXISTING_PROJECT'
       ? `${translate(language, 'github_project').text} #${details.number}`
       : translate(language, 'plan_project_after_create').text;
-    const adapt = details.currentSchema && (!details.currentSchema.fieldExists ||
-      details.currentSchema.missingOptions.length > 0)
-      ? ` ${translate(language, 'plan_project_adapt', {
-          missing: details.currentSchema.missingOptions.join(', ') || details.field,
-        }).text}`
-      : '';
+    const schema = details.currentSchema;
+    const hints = [];
+    if (schema && schemaNeedsAdapt(schema)) {
+      hints.push(translate(language, 'plan_project_adapt', {
+        changes: describeSchemaChanges(schema, language),
+      }).text);
+    }
+    if (schema?.extraOptions?.length) {
+      hints.push(translate(language, 'plan_project_extra', { names: schema.extraOptions.join(', ') }).text);
+    }
+    if (schema?.duplicateOptions?.length) {
+      hints.push(translate(language, 'plan_project_duplicates', {
+        names: schema.duplicateOptions.map((group) => group.join(' / ')).join('; '),
+      }).text);
+    }
+    const adapt = hints.length ? ` ${hints.join(' ')}` : '';
     return `${translate(language, 'plan_project_schema', { field: details.field, project }).text}${adapt}`;
   }
   if (operation.externalAction === 'link-repository') {

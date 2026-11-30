@@ -8,6 +8,8 @@ import {
   parseInstallArguments,
   printPlan,
   projectManualInstructions,
+  boardNextSteps,
+  describeSchemaChanges,
 } from '../src/installer.mjs';
 import { HeroesError, INCOMPATIBLE_SQUAD_EXIT } from '../src/errors.mjs';
 import {
@@ -172,7 +174,7 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
           translate(language, 'project_detect_adapt', {
             number: project.number,
             title: project.title,
-            missing: project.missingOptions.join(', '),
+            missing: describeSchemaChanges(project, language),
           }).text,
           'N'
         );
@@ -433,10 +435,10 @@ function conflictKind(conflict, language) {
   return translate(language, id).text;
 }
 
-// merge is not defined for whole-file conflicts; those keep the local file so
-// a global "merge" never overwrites a file Heroes cannot merge.
+// Whole files are Heroes-owned and cannot be merged; a global "merge" replaces
+// them so the target never keeps stale Heroes files.
 function decisionFor(conflict, choice) {
-  return choice === 'merge' && !conflict.options.includes('merge') ? 'keep' : choice;
+  return choice === 'merge' && !conflict.options.includes('merge') ? 'use' : choice;
 }
 
 export async function resolveConflictDecisions(plan, choose, { language = 'en', output = process.stdout } = {}) {
@@ -629,6 +631,8 @@ export async function main() {
     if (!options.jsonPlan && !options.dryRun) {
       const message = translate(plan.config.language, 'apply_complete_result', { count: result.changed }).text;
       process.stdout.write(`${message}\n`);
+      const nextSteps = boardNextSteps(plan, plan.config.language, { language: plan.config.language });
+      if (nextSteps) process.stdout.write(`\n${nextSteps}\n`);
     }
   } catch (error) {
     let message = error instanceof Error ? error.message : String(error);
