@@ -54,7 +54,7 @@ node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" \
 
 Expected: a concise plan without conflicts (including `scripts/start-work.mjs`, `.github/workflows/heroes-ci.yml`, `.squad/001/profile.json`), nothing written. Then repeat without `--dry-run` (for an existing Project use `--project-number N` instead of `--create-project`, plus `--adapt-project` if needed).
 
-Expected: files under `scripts/`, `.github/`, and `.squad/` exist, the Project exists, and a cyan TODO block is printed at the end. Work through it: in the Project under Settings > Workflows disable the six built-in workflows "Item closed", "Item reopened", "Pull request merged", "Code review approved", "Code changes requested", and "Auto-close issue", keep "Item added to project" enabled and set its target to Set Status → Backlog (otherwise it fails), and hide the `Done` and `Cancelled` columns in the board view. Set the repository secret `HEROES_PROJECT_TOKEN`, then commit and push:
+Expected: files under `scripts/`, `.github/`, and `.squad/` exist, the Project exists, and a cyan TODO block is printed at the end. Work through it: in the Project under Settings > Workflows disable the six built-in workflows "Item closed", "Item reopened", "Pull request merged", "Code review approved", "Code changes requested", and "Auto-close issue", keep "Item added to project" enabled and set its target to Set Status → Backlog (otherwise it fails), and hide the `Done` and `Cancelled` columns in the board view. Set the repository secret `HEROES_PROJECT_TOKEN` (the installer sets the variable `HEROES_BOARD_SYNC=enabled`; without admin rights it stops with the manual command), then commit and push:
 
 ```bash
 git add -A && git commit -m "Install squad-heroes" && git push

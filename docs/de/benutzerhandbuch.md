@@ -25,7 +25,7 @@ Rollen (Profil 001): Tony (Lead Architekt), Pepper (Requirement Engineer), Bruce
 | `In Review` | Sync-Workflow nach Merge in den Integrations-Branch (von `In Progress`) |
 | `Blocked`, `Done`, `Cancelled` | nur Menschen |
 
-Ist Board-Sync bei der Installation aus, entfallen alle Status-Gates und Status-Schreibvorgänge; die übrigen Gates gelten weiter.
+Ist Board-Sync bei der Installation aus, entfallen alle Status-Gates und Status-Schreibvorgänge; die übrigen Gates gelten weiter, auch `go:yes` (`start-work` prüft es immer).
 
 ## Voraussetzungen und Schnellstart
 
@@ -49,7 +49,7 @@ npm run start-review IS42      # reviewen (durch eine andere Person)
 1. **Issue anlegen.** Es landet per „Item added to project“ auf `Backlog`. Das Issue-Feld `Branch-Slug (EN)` (Überschrift oder Zeile `Branch-Slug (EN): export-button`, kleingeschrieben mit Bindestrichen) legt den Branch-Namen fest; ohne Feld nutzt der Flow `--slug` oder einen Vorschlag aus dem Titel.
 2. **Anforderungen klären.** Ein Mensch setzt den Status auf `Needs Research`, dann `npm run start-reqeng IS42`. Der Flow macht dich zur einzigen Assignee, legt den Worktree an und stellt einen vollständigen Fragenblock. Antworte im Issue.
 3. **Freigabe (Mensch).** Status auf `Ready to Implement`, Label `go:yes`, Label `squad:<member>` für den Verantwortlichen.
-4. **Umsetzen.** `npm run start-work IS42`. Der Flow prüft die Gates, legt Branch `squad/42-<slug>`, Worktree und Draft-PR mit `Closes #42` an, bittet die menschlichen Mitglieder aus `.squad/team.md` (Tabelle `## Human Members`, letzte Spalte GitHub-Login) um Review und setzt den Status auf `In Progress`. Ein erneuter Aufruf setzt die Arbeit am vorhandenen Branch fort (Status bleibt `In Progress`).
+4. **Umsetzen.** `npm run start-work IS42`. Der Flow prüft die Gates, legt Branch `squad/42-<slug>`, Worktree und Draft-PR mit `Closes #42` an, bittet die menschlichen Mitglieder aus `.squad/team.md` (Tabelle `## Human Members`, letzte Spalte GitHub-Login; fehlt sie, meldet der Flow „No reviewers requested“ und fragt niemanden an; die Tabelle ergänzt du selbst) um Review und setzt den Status auf `In Progress`. Ein erneuter Aufruf setzt die Arbeit am vorhandenen Branch fort (Status bleibt `In Progress`).
 5. **PR fertigstellen.** Checks grün, Template (`.github/PULL_REQUEST_TEMPLATE.md`) und `.github/PR_REQUIREMENTS.md` erfüllt, PR von Draft auf „Ready for review“ setzen.
 6. **Review.** Eine andere Person (nicht die PR-Autorin), die als Reviewer angefragt ist oder schon reviewt hat, startet `npm run start-review IS42`. Das findet den einen offenen PR, der Issue 42 schließt. `PR<n>` als Alternative: `npm run start-review PR17`.
 7. **Merge** in den Integrations-Branch (erster Deployment-Branch). Der Sync-Workflow setzt `In Progress` → `In Review`.
@@ -85,6 +85,8 @@ Exit-Codes: `0` ok, `1` Gate- oder Laufzeitfehler, `2` Squad-Versionsproblem, `6
 | --- | --- |
 | `board status is "X", but starting requires "Ready to Implement"` | Status von Hand setzen; Labels ersetzen ihn nicht. Bei `Needs Research` zuerst `start-reqeng`. |
 | `is "Blocked"; refusing setup` | Mensch löst die Blockade und setzt den Status neu. |
+| `the label go:yes (the human specification approval) is missing` | Ein Mensch gibt die Spezifikation mit dem Label `go:yes` frei. Das Gate gilt immer, auch ohne Board. |
+| `PR #n … is not linked to an issue; the work gate cannot run` | `start-work` mit `IS<n>` starten; auch `PR<n>` durchläuft dasselbe Work-Gate. |
 | `needs a squad:<member> label` | Verantwortliche Person per `squad:<member>`-Label benennen. |
 | `the executor (…) must be the sole assignee` | Dir allein zuweisen (`start-reqeng` macht das automatisch). |
 | `is not on Project …` / `has no readable Status` | Issue zum Project hinzufügen und Status setzen. |
@@ -129,7 +131,7 @@ GitHub erlaubt diese Schritte nicht per API; der Installer listet sie als TODO-B
 1. Sechs Built-in-Workflows **deaktivieren**: „Item closed“, „Item reopened“, „Pull request merged“, „Code review approved“, „Code changes requested“, „Auto-close issue“. Sie würden den führenden Status überschreiben.
 2. „Item added to project“ **aktiv lassen** und das Ziel auf `Set Status → Backlog` setzen; ohne Ziel schlägt der Workflow fehl.
 3. In der Board-Ansicht die Spalten `Done` und `Cancelled` ausblenden.
-4. Das Repository-Secret `HEROES_PROJECT_TOKEN` setzen (PAT mit `project`) und die Variable `HEROES_BOARD_SYNC=enabled`, sonst läuft der Sync nicht.
+4. Das Repository-Secret `HEROES_PROJECT_TOKEN` setzen (PAT mit `project`); die Variable `HEROES_BOARD_SYNC=enabled` setzt der Installer (Admin-Recht nötig, sonst manuell `gh variable set HEROES_BOARD_SYNC --body enabled`).
 
 ## Troubleshooting
 

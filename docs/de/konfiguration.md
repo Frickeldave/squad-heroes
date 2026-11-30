@@ -48,6 +48,6 @@ Die integrierten GitHub-Project-Workflows lassen sich nicht per API deaktivieren
 
 `--create-project` ist ein Freigabeflag ohne Boolean und benötigt in CI einen konkreten `--project-title`. Dry-run nutzt `PLANNED_CREATE` mit `{{PROJECT_NUMBER}}`; Apply erstellt einmal, löst die reale Nummer auf, konfiguriert Schema und Link idempotent und speichert sie.
 
-Der Sync-Workflow läuft nur, wenn die Repository-Variable `HEROES_BOARD_SYNC` den Wert `enabled` hat (`gh variable set HEROES_BOARD_SYNC --body enabled`); der Installer setzt sie nicht.
+Der Sync-Workflow läuft nur, wenn die Repository-Variable `HEROES_BOARD_SYNC` den Wert `enabled` hat (`gh variable set HEROES_BOARD_SYNC --body enabled`); der Installer setzt sie mit Board-Sync selbst (Plan-Zeile; `--no-board-sync-variable` überspringt das). Fehlen ihm die Admin-Rechte, stoppt er mit dem manuellen Befehl `gh variable set HEROES_BOARD_SYNC --body enabled --repo owner/repo`.
 
 Project-Workflows verwenden fest `HEROES_PROJECT_TOKEN`. Für Project v2 reicht ein klassischer PAT mit nur `project` oder ein fein abgestufter PAT mit Projects-Lese-/Schreibrecht. Repository-Issue-/PR-Zugriffe bleiben bei `${{ github.token }}`. Der Installer rendert nur den festen Secret-Ausdruck und speichert oder protokolliert keinen Tokenwert.

@@ -104,14 +104,20 @@ Every wizard question has a switch. In the wizard a switch skips its question; w
 | Adapt the Project's Status options | `--adapt-project` / `--no-adapt-project` |
 | Conflicts (one decision for all files) | `--conflict-policy merge`, `heroes`, `keep` or `cancel` |
 | Per-file conflict decisions | `--decisions FILE` (wins over `--conflict-policy` for the listed files) |
+| Repository variable `HEROES_BOARD_SYNC=enabled` | set with board sync; `--no-board-sync-variable` skips it (`--board-sync-variable` is the default) |
 | Expected GitHub account (optional) | `--expected-github-account NAME` |
 | Final apply approvals | `--yes` (`-y`, `--approve-apply`) |
+| Install directory | `--target DIR` |
+| Plan output | `--dry-run` (writes nothing), `--plan-json FILE`, `--json-plan` (JSON on stdout) |
+| Check only | `--verify` (plans and checks conflicts, writes nothing) |
 
 Without a TTY, board sync stays off unless `--board-sync` is given, and conflicts need `--conflict-policy` or `--decisions`. `--dry-run` never writes, also with all switches set. `--yes` only skips the wizard's final confirmations; a Project is created only with `--create-project` and an existing Project is changed only with `--adapt-project`.
 
 Without a TTY and without a required switch, the installer fails with an error that names the switch. There are no wizard questions for the Status field or the review baseline: the field is fixed as `Status` with fixed options, and the review baseline comes from `--baseline SHA`, then `reviewBaseline` in `.squad/heroes.json`, then the pull request's base commit.
 
 The installer contains no migration logic. An old `.squad/heroes.json` from earlier states must be deleted manually before installation. It never pushes; committing and pushing the generated files stays with the user.
+
+With board sync the installer also sets the repository variable `HEROES_BOARD_SYNC=enabled` (plan line "Set repository variable HEROES_BOARD_SYNC=enabled in owner/repo"), which the sync workflow needs. This needs repository admin rights; if `gh variable set` fails, the run stops with the manual command `gh variable set HEROES_BOARD_SYNC --body enabled --repo owner/repo`, and nothing else is changed. Use `--no-board-sync-variable` to set it yourself.
 
 At the end the installer prints a colored TODO block with the remaining manual steps (see [Configuration](configuration.md#board-sync)).
 

@@ -48,6 +48,6 @@ GitHub's built-in Project workflows cannot be disabled via API. The plan only sa
 
 `--create-project` is an approval flag, not a boolean, and CI must provide a concrete `--project-title`. Dry-run uses `PLANNED_CREATE` and `{{PROJECT_NUMBER}}`; apply creates once, resolves the real number, idempotently configures schema and repository link, and stores the number.
 
-The sync workflow runs only when the repository variable `HEROES_BOARD_SYNC` is `enabled` (`gh variable set HEROES_BOARD_SYNC --body enabled`); the installer does not set it.
+The sync workflow runs only when the repository variable `HEROES_BOARD_SYNC` is `enabled` (`gh variable set HEROES_BOARD_SYNC --body enabled`); the installer sets it itself with board sync (plan line; `--no-board-sync-variable` skips this). Without admin rights it stops with the manual command `gh variable set HEROES_BOARD_SYNC --body enabled --repo owner/repo`.
 
 Project workflows use the fixed `HEROES_PROJECT_TOKEN` expression. Project v2 accepts a classic PAT with only `project` or a fine-grained PAT with Projects read/write. Repository issue/PR access uses `${{ github.token }}`. The installer renders only the fixed expression and stores or logs no token value.

@@ -104,14 +104,20 @@ Jede Wizard-Frage hat einen Schalter. Im Wizard überspringt ein Schalter seine 
 | Status-Optionen des Projects anpassen | `--adapt-project` / `--no-adapt-project` |
 | Konflikte (eine Entscheidung für alle Dateien) | `--conflict-policy merge`, `heroes`, `keep` oder `cancel` |
 | Dateiweise Konfliktentscheidungen | `--decisions DATEI` (geht für die genannten Dateien vor) |
+| Repository-Variable `HEROES_BOARD_SYNC=enabled` | wird mit Board-Sync gesetzt; `--no-board-sync-variable` überspringt sie (`--board-sync-variable` ist der Standard) |
 | Erwarteter GitHub-Account (optional) | `--expected-github-account NAME` |
 | Abschließende Freigaben | `--yes` (`-y`, `--approve-apply`) |
+| Zielverzeichnis | `--target DIR` |
+| Plan-Ausgabe | `--dry-run` (schreibt nichts), `--plan-json DATEI`, `--json-plan` (JSON auf stdout) |
+| Nur prüfen | `--verify` (plant und prüft Konflikte, schreibt nichts) |
 
 Ohne TTY bleibt Board-Sync aus, solange `--board-sync` fehlt, und Konflikte brauchen `--conflict-policy` oder `--decisions`. `--dry-run` schreibt nie, auch nicht mit allen Schaltern. `--yes` überspringt nur die abschließenden Bestätigungen des Wizards; ein Project wird nur mit `--create-project` angelegt und ein bestehendes nur mit `--adapt-project` geändert.
 
 Ohne TTY und ohne einen nötigen Schalter bricht der Installer mit einem Fehler ab, der den Schalter nennt. Die Wizard-Fragen zum Status-Feld und zur Review-Baseline gibt es nicht mehr: Das Feld heißt fest `Status` mit festen Optionen, und die Review-Baseline ergibt sich aus `--baseline SHA`, dann `reviewBaseline` in `.squad/heroes.json`, dann dem Basis-Commit des Pull Requests.
 
 Der Installer enthält keine Migrationslogik. Eine alte `.squad/heroes.json` aus früheren Ständen muss vor der Installation manuell gelöscht werden. Er pusht nie; Commit und Push der erzeugten Dateien bleiben beim Benutzer.
+
+Mit Board-Sync setzt der Installer außerdem die Repository-Variable `HEROES_BOARD_SYNC=enabled` (Planzeile „Repository-Variable HEROES_BOARD_SYNC=enabled in owner/repo setzen“), die der Sync-Workflow braucht. Das erfordert Repository-Admin-Rechte; schlägt `gh variable set` fehl, stoppt der Lauf mit dem manuellen Befehl `gh variable set HEROES_BOARD_SYNC --body enabled --repo owner/repo`, und nichts sonst wird geändert. Mit `--no-board-sync-variable` setzt du sie selbst.
 
 Am Ende gibt der Installer einen farbigen TODO-Block mit den noch offenen manuellen Schritten aus (siehe [Konfiguration](konfiguration.md#board-sync)).
 
