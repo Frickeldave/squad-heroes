@@ -74,7 +74,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
 
 Conflicts stop before writes. The TTY first prints a short explanation and the affected files (path and kind of conflict, limited to twelve entries), then asks exactly one question for all conflicting files: `Merge (recommended)` (preselected; only Heroes sections are added or updated, files that Heroes owns completely, such as prompts and scripts, cannot be merged and are replaced with the Heroes version; local edits to them are lost and no backup is written), `Use Heroes version` (replaces Heroes sections or Heroes-owned whole files, no backup), `Keep my version`, or `Cancel`. `history.md` is only ever appended to. `Show details / diff` is optional and bounded. Non-interactively, `--conflict-policy` applies the same choice to all conflicts, and `--decisions` per target still applies.
 
-CI passes the internal decision values through `--decisions`:
+CI passes per-file decisions through `--decisions` (values: `use`, `keep`, `merge`, `abort`):
 
 ```json
 {
@@ -102,9 +102,16 @@ Every wizard question has a switch. In the wizard a switch skips its question; w
 | Adapt the Project's Status options | `--adapt-project` / `--no-adapt-project` |
 | Conflicts (one decision for all files) | `--conflict-policy merge`, `heroes`, `keep` or `cancel` |
 | Per-file conflict decisions | `--decisions FILE` (wins over `--conflict-policy` for the listed files) |
+| Expected GitHub account (optional) | `--expected-github-account NAME` |
 | Final apply approvals | `--yes` (`-y`, `--approve-apply`) |
 
 Without a TTY, board sync stays off unless `--board-sync` is given, and conflicts need `--conflict-policy` or `--decisions`. `--dry-run` never writes, also with all switches set. `--yes` only skips the wizard's final confirmations; a Project is created only with `--create-project` and an existing Project is changed only with `--adapt-project`.
+
+Without a TTY and without a required switch, the installer fails with an error that names the switch. There are no wizard questions for the Status field or the review baseline: the field is fixed as `Status` with fixed options, and the review baseline comes from `--baseline SHA`, then `reviewBaseline` in `.squad/heroes.json`, then the pull request's base commit.
+
+The installer contains no migration logic. An old `.squad/heroes.json` from earlier states must be deleted manually before installation. It never pushes; committing and pushing the generated files stays with the user.
+
+At the end the installer prints a colored TODO block with the remaining manual steps (see [Configuration](configuration.md#board-sync)).
 
 ## Create a Project
 

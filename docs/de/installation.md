@@ -74,7 +74,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
 
 Konflikte stoppen vor Writes. Das TTY zeigt zuerst eine kurze Erklärung und die betroffenen Dateien (Pfad und Art des Konflikts, begrenzt auf zwölf Einträge), dann genau eine Frage für alle Konfliktdateien: `Zusammenführen (empfohlen)` (vorausgewählt; nur Heroes-Abschnitte ergänzen oder aktualisieren, Dateien, die Heroes komplett gehören, etwa Prompts und Skripte, lassen sich nicht zusammenführen und werden durch die Heroes-Fassung ersetzt; lokale Änderungen daran gehen verloren, ein Backup gibt es nicht), `Heroes-Fassung verwenden` (ersetzt Heroes-Abschnitte bzw. Heroes-eigene Ganzdateien, ohne Backup), `Meine Fassung behalten` oder `Abbrechen`. `history.md` wird immer nur ergänzt. `Details / Diff anzeigen` ist optional und begrenzt. Nicht interaktiv wendet `--conflict-policy` dieselbe Wahl auf alle Konflikte an, und `--decisions` pro Ziel gilt weiter.
 
-CI übergibt die internen Entscheidungswerte mit `--decisions`:
+CI übergibt dateiweise Entscheidungen mit `--decisions` (Werte: `use`, `keep`, `merge`, `abort`):
 
 ```json
 {
@@ -102,13 +102,20 @@ Jede Wizard-Frage hat einen Schalter. Im Wizard überspringt ein Schalter seine 
 | Status-Optionen des Projects anpassen | `--adapt-project` / `--no-adapt-project` |
 | Konflikte (eine Entscheidung für alle Dateien) | `--conflict-policy merge`, `heroes`, `keep` oder `cancel` |
 | Dateiweise Konfliktentscheidungen | `--decisions DATEI` (geht für die genannten Dateien vor) |
+| Erwarteter GitHub-Account (optional) | `--expected-github-account NAME` |
 | Abschließende Freigaben | `--yes` (`-y`, `--approve-apply`) |
 
 Ohne TTY bleibt Board-Sync aus, solange `--board-sync` fehlt, und Konflikte brauchen `--conflict-policy` oder `--decisions`. `--dry-run` schreibt nie, auch nicht mit allen Schaltern. `--yes` überspringt nur die abschließenden Bestätigungen des Wizards; ein Project wird nur mit `--create-project` angelegt und ein bestehendes nur mit `--adapt-project` geändert.
 
+Ohne TTY und ohne einen nötigen Schalter bricht der Installer mit einem Fehler ab, der den Schalter nennt. Die Wizard-Fragen zum Status-Feld und zur Review-Baseline gibt es nicht mehr: Das Feld heißt fest `Status` mit festen Optionen, und die Review-Baseline ergibt sich aus `--baseline SHA`, dann `reviewBaseline` in `.squad/heroes.json`, dann dem Basis-Commit des Pull Requests.
+
+Der Installer enthält keine Migrationslogik. Eine alte `.squad/heroes.json` aus früheren Ständen muss vor der Installation manuell gelöscht werden. Er pusht nie; Commit und Push der erzeugten Dateien bleiben beim Benutzer.
+
+Am Ende gibt der Installer einen farbigen TODO-Block mit den noch offenen manuellen Schritten aus (siehe [Konfiguration](konfiguration.md#board-sync)).
+
 ## Project anlegen
 
-Bei null Projects bietet der Wizard Companion-Anlage, manuelle Anlage und Abbruch. Owner wird aus `--repository` abgeleitet. CI benötigt `--create-project` und `--project-title`; der externe Write erfolgt nur ohne `--dry-run` nach Planfreigabe.
+Der Wizard vergleicht zuerst die vorhandenen Projects mit den Heroes-Statusoptionen und bietet einen exakten oder anpassbaren Treffer an; nur ohne Treffer bietet er Companion-Anlage, manuelle Anlage oder Abbruch. Den Owner leitet er aus `--repository` ab. CI benötigt `--create-project` und `--project-title`; der externe Write erfolgt nur ohne `--dry-run` nach Planfreigabe.
 
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install \
