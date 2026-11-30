@@ -54,7 +54,7 @@ node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" \
 
 Erwartet: kompakter Plan ohne Konflikte (u. a. `scripts/start-work.mjs`, `.github/workflows/heroes-ci.yml`, `.squad/001/profile.json`), nichts geschrieben. Danach ohne `--dry-run` wiederholen (bei einem bestehenden Project `--project-number N` statt `--create-project`, gegebenenfalls `--adapt-project`).
 
-Erwartet: Dateien unter `scripts/`, `.github/` und `.squad/` sind angelegt, das Project existiert; am Ende steht ein cyan TODO-Block. Dessen Schritte abarbeiten: im Project unter Settings > Workflows die sechs Built-in-Workflows „Item closed“, „Item reopened“, „Pull request merged“, „Code review approved“, „Code changes requested“ und „Auto-close issue“ deaktivieren („Item added to project“ bleibt aktiv) und die Spalten `Done` und `Cancelled` in der Board-Ansicht ausblenden. Repository-Secret `HEROES_PROJECT_TOKEN` setzen, dann committen und pushen:
+Erwartet: Dateien unter `scripts/`, `.github/` und `.squad/` sind angelegt, das Project existiert; am Ende steht ein cyan TODO-Block. Dessen Schritte abarbeiten: im Project unter Settings > Workflows die sechs Built-in-Workflows „Item closed“, „Item reopened“, „Pull request merged“, „Code review approved“, „Code changes requested“ und „Auto-close issue“ deaktivieren, „Item added to project“ aktiviert lassen und als Ziel Set Status → Backlog setzen (sonst schlägt er fehl) und die Spalten `Done` und `Cancelled` in der Board-Ansicht ausblenden. Repository-Secret `HEROES_PROJECT_TOKEN` setzen, dann committen und pushen:
 
 ```bash
 git add -A && git commit -m "Install squad-heroes" && git push
@@ -68,7 +68,7 @@ gh issue create --repo {owner}/squad-heroes-snake \
   --body-file {heroes-dir}/docs/de/testplan-snake-issue.md
 ```
 
-Erwartet: ein offenes Issue; Nummer als `{snake-issue}` merken. Board-Status: `Backlog` (setzt „Item added to project“).
+Erwartet: ein offenes Issue; Nummer als `{snake-issue}` merken. Board-Status: `Backlog` (setzt „Item added to project“, sobald dessen Ziel Set Status → Backlog eingestellt ist).
 
 ## Flows durchlaufen
 

@@ -34,6 +34,7 @@ import { assertNotInterrupted, colorizeCyan, isInterrupted } from './terminal.mj
 const ROOT = path.resolve(import.meta.dirname, '..');
 const VERSION = parseJsonFile(path.join(ROOT, 'package.json')).version;
 
+const ADDED_TO_PROJECT_WORKFLOW = 'Item added to project';
 const PROJECT_NUMBER_PLACEHOLDER = '{{PROJECT_NUMBER}}';
 
 export function projectManualInstructions(language, { owner, title, active }) {
@@ -777,9 +778,11 @@ export function manualTodo(plan, language, { preview = false, lookupUrl = !previ
     items.push([
       translate(language, 'todo_disable_workflows').text,
       ...pending.map((name) => `   - ${name}`),
-      translate(language, 'todo_keep_added').text,
     ]);
   }
+  // The workflow's target value (Set: Status -> Backlog) is neither readable nor settable via API.
+  const addedDisabled = enabled && !enabled.some((entry) => normalizeName(entry) === normalizeName(ADDED_TO_PROJECT_WORKFLOW));
+  items.push([translate(language, addedDisabled ? 'todo_added_workflow_enable' : 'todo_added_workflow').text]);
   // Hidden board columns are not exposed by the GitHub API, so this stays manual.
   items.push([translate(language, 'todo_hide_columns').text]);
   const duplicates = (schema?.duplicateOptions ?? []).flatMap((group) => {
