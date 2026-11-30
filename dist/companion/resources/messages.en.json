@@ -127,6 +127,8 @@
   "squad_marker_multiple": "invalid (several version markers)",
   "squad_step_cli": "Update the Squad CLI as your normal user, not with sudo: `squad upgrade --self`. If that fails with EACCES or EPERM because the global npm install belongs to root, repair it once with `sudo sh -c 'umask 022 && exec npm install -g --allow-scripts=@bradygaster/squad-cli,node-pty,koffi,protobufjs @bradygaster/squad-cli@latest'` (never run Squad itself with sudo). Restart the terminal and check `squad --version`.",
   "squad_step_repo": "Update the Squad files of this repository: run `squad upgrade` inside the target repository.",
+  "project_number_invalid": "The Project number \"{value}\" is not valid. Use the number from the Project URL (for example 3), or omit --project-number to pick or create a Project. Nothing was changed.",
+  "project_number_missing": "The selected GitHub Project has no usable number. Select another Project or create a new one. Nothing was changed.",
   "startup_checks_failed": "ERROR: Preflight failed. Nothing was changed and no question was asked. Fix these problems, then run the installer again:\n{problems}",
   "startup_node_problem": "Node.js {minimum} or newer is required (found {found}).",
   "startup_target_problem": "The target directory does not exist: {path}",

@@ -34,6 +34,8 @@ import { assertNotInterrupted, colorizeCyan, isInterrupted } from './terminal';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const VERSION = parseJsonFile(path.join(ROOT, 'package.json')).version;
 
+const PROJECT_NUMBER_PLACEHOLDER = '{{PROJECT_NUMBER}}';
+
 export function projectManualInstructions(language, { owner, title, active }) {
   return translate(language, 'github_project_manual_instructions', {
     owner,
@@ -302,6 +304,9 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
   let projectAdapt = false;
   if (options.boardSync) {
     const existingBoard = existing?.extensions?.['board-sync'];
+    // A planned create leaves the placeholder in options.board.number; a re-plan after
+    // conflict resolution must still treat the Project as "not created yet".
+    if (options.board.number === PROJECT_NUMBER_PLACEHOLDER) options.board.number = undefined;
     const configuredNumber = options.board.number ?? existingBoard?.number;
     if (
       (configuredNumber === undefined || configuredNumber === null || configuredNumber === '') &&
@@ -351,7 +356,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
         );
       }
       options.board.owner = access.owner;
-      options.board.number = '{{PROJECT_NUMBER}}';
+      options.board.number = PROJECT_NUMBER_PLACEHOLDER;
       projectCreation = {
         ...identity,
         approved: options.createProjectApproved === true,
@@ -492,7 +497,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           ownerType: projectCreation.ownerType,
           ownerId: projectCreation.ownerId,
           title: projectCreation.title,
-          number: '{{PROJECT_NUMBER}}',
+          number: PROJECT_NUMBER_PLACEHOLDER,
           approval: projectCreation.approved ? 'explicit' : 'required',
         },
       });
@@ -509,7 +514,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           state: projectState,
           deferred: projectState === 'PLANNED_CREATE',
           owner: config.extensions['board-sync'].owner,
-          number: projectCreation ? '{{PROJECT_NUMBER}}' : config.extensions['board-sync'].number,
+          number: projectCreation ? PROJECT_NUMBER_PLACEHOLDER : config.extensions['board-sync'].number,
           field: STATUS_FIELD_NAME,
           options: [...STATUS_OPTION_NAMES],
           approval: projectAdapt
@@ -529,7 +534,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           state: projectState,
           deferred: projectState === 'PLANNED_CREATE',
           owner: config.extensions['board-sync'].owner,
-          number: projectCreation ? '{{PROJECT_NUMBER}}' : config.extensions['board-sync'].number,
+          number: projectCreation ? PROJECT_NUMBER_PLACEHOLDER : config.extensions['board-sync'].number,
           repository: config.repository,
         },
       }
@@ -638,7 +643,7 @@ export function applyPlan(
         }
         operation.content = operation.target === '.squad/heroes.json'
           ? ''
-          : operation.content.replaceAll('{{PROJECT_NUMBER}}', String(verified.number));
+          : operation.content.replaceAll(PROJECT_NUMBER_PLACEHOLDER, String(verified.number));
       }
       resolvedState.recovery.lastCompletedPlan = createHash('sha256')
         .update(JSON.stringify(summarizePlan(plan.operations.filter((entry) => entry.mode !== 'external'))))

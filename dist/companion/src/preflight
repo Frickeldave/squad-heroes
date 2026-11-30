@@ -567,7 +567,7 @@ export function resolveBoardProject(repository, board = {}, options = {}) {
   if (configured !== undefined && configured !== null && configured !== '') {
     selected = { number: Number(configured) };
     if (!Number.isInteger(selected.number) || selected.number <= 0) {
-      fail('project_number', `Project number "${configured}" is invalid; select an available GitHub Project.`);
+      fail('project_number', diagnostic(options, 'project_number_invalid', { value: configured }), { localized: true });
     }
   } else {
     const candidates = options.projectCatalog ?? listBoardProjects(repository, options);
@@ -581,7 +581,7 @@ export function resolveBoardProject(repository, board = {}, options = {}) {
   }
   const number = Number(selected?.number);
   if (!Number.isInteger(number) || number <= 0) {
-    fail('project_number', 'The selected GitHub Project does not have a valid project number.');
+    fail('project_number', diagnostic(options, 'project_number_missing'), { localized: true });
   }
   const cached = options.projectCatalog?.find((candidate) => Number(candidate?.number) === number);
   let ownerType = normalizeOwnerType(board.ownerType) ??

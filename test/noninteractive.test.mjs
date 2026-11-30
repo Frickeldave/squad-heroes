@@ -138,3 +138,23 @@ test('startup preflight reports Squad and gh problems together before anything e
     }
   } finally { cleanup(root); }
 });
+
+test('planned Project creation survives conflict re-planning and stores the real number', () => {
+  const { root, run, state } = workspace();
+  try {
+    writeFileSync(state, JSON.stringify({ empty: true, options: ['Backlog', 'Ready', 'In progress', 'Done'] }));
+    const flags = ['--board-sync', '--create-project', '--project-title', 'Snake board', '--conflict-policy', 'merge'];
+    const dry = run(...flags, '--dry-run');
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.equal(existsSync(path.join(root, '.squad/heroes.json')), false);
+    assert.equal(JSON.parse(readFileSync(state, 'utf8')).created, undefined);
+
+    const real = run(...flags, '--yes');
+    assert.equal(real.status, 0, real.stderr);
+    assert.doesNotMatch(real.stderr, /project_number/u);
+    const config = JSON.parse(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'));
+    assert.equal(config.extensions['board-sync'].number, 7);
+    assert.doesNotMatch(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'), /PROJECT_NUMBER/u);
+    assert.deepEqual(JSON.parse(readFileSync(state, 'utf8')).options, [...STATUS_OPTION_NAMES]);
+  } finally { cleanup(root); }
+});

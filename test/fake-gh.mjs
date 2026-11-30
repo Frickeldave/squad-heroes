@@ -12,14 +12,16 @@ const state = existsSync(statePath)
   : { options: ['Backlog', 'Ready', 'In progress', 'Done'] };
 const out = (value) => process.stdout.write(typeof value === 'string' ? value : `${JSON.stringify(value)}\n`);
 const text = args.join(' ');
+const projectNumber = state.created ? 7 : 3;
 
 if (args[0] === 'auth') out("- Token scopes: 'repo', 'project'\n");
 else if (args[0] === 'api' && args[1] === 'user') out('octocat\n');
 else if (args[0] === 'api' && String(args[1]).startsWith('repos/')) out({ id: 1, pull: true, push: true });
 else if (args[0] === 'project' && args[1] === 'list') {
-  out({ projects: [{ number: 3, title: 'board', owner: { type: 'User' } }] });
+  // state.empty: no Project until createProjectV2 ran (then the new one is number 7)
+  out({ projects: state.empty && !state.created ? [] : [{ number: projectNumber, title: state.title ?? 'board', owner: { type: 'User' } }] });
 } else if (args[0] === 'project' && args[1] === 'view') {
-  out({ number: 3, id: 'P3', url: 'https://github.com/users/frickeldave-test/projects/3' });
+  out({ number: projectNumber, id: `P${projectNumber}`, url: `https://github.com/users/frickeldave-test/projects/${projectNumber}` });
 } else if (args[0] === 'project' && args[1] === 'field-list') {
   out({ fields: [{
     id: 'F1', name: 'Status', type: 'ProjectV2SingleSelectField',
@@ -27,7 +29,12 @@ else if (args[0] === 'project' && args[1] === 'list') {
   }] });
 } else if (args[0] === 'project' && args[1] === 'item-list') out({ items: [], totalCount: 0 });
 else if (args[0] === 'api' && args[1] === 'graphql') {
-  if (stdin.includes('updateProjectV2Field')) {
+  if (text.includes('createProjectV2(')) {
+    state.created = true;
+    state.title = args.find((arg) => arg.startsWith('title='))?.slice(6);
+    writeFileSync(statePath, JSON.stringify(state));
+    out({ data: { createProjectV2: { projectV2: { id: 'P7', number: 7, title: state.title, viewerCanUpdate: true } } } });
+  } else if (stdin.includes('updateProjectV2Field')) {
     const input = JSON.parse(stdin).variables.input;
     state.options = input.singleSelectOptions.map((option) => option.name);
     writeFileSync(statePath, JSON.stringify(state));
@@ -35,7 +42,7 @@ else if (args[0] === 'api' && args[1] === 'graphql') {
   } else if (text.includes('isViewer')) {
     out({ data: { organization: null, user: { id: 'U1', login: 'frickeldave-test', __typename: 'User', isViewer: true } } });
   } else if (text.includes('projectV2(number:')) {
-    out({ data: { user: { projectV2: { id: 'P3', number: 3, viewerCanUpdate: true } } } });
+    out({ data: { user: { projectV2: { id: `P${projectNumber}`, number: projectNumber, viewerCanUpdate: true } } } });
   } else if (text.includes('repository(owner:')) out({ data: { repository: { id: 'R1' } } });
   else if (text.includes('repositories(first:100)')) out({ data: { node: { repositories: { nodes: [] } } } });
   else if (text.includes('linkProjectV2ToRepository')) out({ data: { linkProjectV2ToRepository: { clientMutationId: '1' } } });
