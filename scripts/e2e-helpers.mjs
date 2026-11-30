@@ -35,7 +35,7 @@ export function parseArgs(argv) {
   const options = {
     stage: 'stubs', account: DEFAULT_ACCOUNT, keep: false, preflightOnly: false, help: false,
     assumeManual: false, admin: false, switchAccount: false, reviewerAccount: null, resume: null, only: null,
-    timeoutMinutes: 20, name: null,
+    timeoutMinutes: 20, name: null, language: 'de',
   };
   const value = (index, flag) => {
     const next = argv[index + 1];
@@ -59,7 +59,10 @@ export function parseArgs(argv) {
     } else if (arg === '--resume') { options.resume = value(index, arg); index += 1; }
     else if (arg === '--account') { options.account = value(index, arg); index += 1; }
     else if (arg === '--reviewer-account') { options.reviewerAccount = value(index, arg); index += 1; }
-    else if (arg === '--name') { options.name = value(index, arg); index += 1; }
+    else if (arg === '--language') {
+      options.language = value(index, arg); index += 1;
+      if (!['de', 'en'].includes(options.language)) throw new UsageError('--language muss de|en sein.');
+    } else if (arg === '--name') { options.name = value(index, arg); index += 1; }
     else if (arg === '--timeout-minutes') {
       options.timeoutMinutes = Number(value(index, arg)); index += 1;
       if (!Number.isFinite(options.timeoutMinutes) || options.timeoutMinutes <= 0) throw new UsageError('--timeout-minutes braucht eine positive Zahl.');
@@ -86,6 +89,7 @@ Läuft NICHT in npm run check und nicht in CI.
   --admin                  PR mit 'gh pr merge --admin' mergen
   --yes-manual             alle manuellen Schritte und Rückfragen als erledigt/bejaht annehmen (auch --assume-manual-done)
   --timeout-minutes N      Zeitlimit je Modell-Phase im Stage real (Standard 20)
+  --language de|en         Sprache von Companion und Issue-Vorlage (Standard de)
   --name NAME              Repo-Name (Standard squad-heroes-e2e-<Zeitstempel>)
   --help
 

@@ -30,6 +30,9 @@ test('parseArgs accepts the documented switches and rejects unknown or incomplet
   const options = parseArgs(['--stage', 'all', '--keep', '--yes-manual', '--reviewer-account', 'bob', '--timeout-minutes', '5']);
   assert.deepEqual([options.stage, options.keep, options.assumeManual, options.reviewerAccount, options.timeoutMinutes], ['all', true, true, 'bob', 5]);
   assert.equal(parseArgs(['--assume-manual-done']).assumeManual, true);
+  assert.equal(parseArgs([]).language, 'de');
+  assert.equal(parseArgs(['--language', 'en']).language, 'en');
+  assert.throws(() => parseArgs(['--language', 'fr']), UsageError);
   assert.throws(() => parseArgs(['--stage', 'x']), UsageError);
   assert.throws(() => parseArgs(['--bogus']), /Unbekannter/u);
   assert.throws(() => parseArgs(['--only', 'work']), /--resume/u);

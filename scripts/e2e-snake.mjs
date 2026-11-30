@@ -159,7 +159,7 @@ const phases = {
   },
   async companion(ctx) {
     const flags = [
-      '--target', ctx.repoDir, '--repository', slug(ctx), '--project-type', '001', '--language', 'de',
+      '--target', ctx.repoDir, '--repository', slug(ctx), '--project-type', '001', '--language', ctx.options.language,
       '--deployment-branches', '1', '--deployment-branch-1', 'main',
       '--model-reqeng', MODEL, '--model-work', 'claude-sonnet-5.5', '--model-review', 'gpt-6.1-terra',
       '--board-sync', '--create-project', '--project-title', ctx.state.name, '--conflict-policy', 'merge', '--yes',
@@ -204,8 +204,10 @@ const phases = {
     ]);
   },
   async issue(ctx) {
-    const body = path.join(heroesDir, 'docs/de/testplan-snake-issue.md');
-    const url = must(ctx, 'gh', ['issue', 'create', '--repo', slug(ctx), '--title', 'Browserbasiertes Snake-Spiel implementieren',
+    const english = ctx.options.language === 'en';
+    const body = path.join(heroesDir, `docs/${ctx.options.language}/testplan-snake-issue.md`);
+    const title = english ? 'Implement a browser-based Snake game' : 'Browserbasiertes Snake-Spiel implementieren';
+    const url = must(ctx, 'gh', ['issue', 'create', '--repo', slug(ctx), '--title', title,
       '--body-file', body, '--label', 'squad', '--label', `squad:${ctx.state.member}`, '--assignee', '@me']).stdout.trim();
     ctx.state.issue = Number(url.match(/\/issues\/(\d+)/u)?.[1]);
     if (!ctx.state.issue) throw new PhaseError(`Issue-Nummer nicht lesbar: ${url}`);
@@ -263,7 +265,7 @@ const phases = {
     });
     const token = must(ctx, 'gh', ['auth', 'token', '-u', reviewer]).stdout.trim();
     must(ctx, 'gh', ['pr', 'edit', String(ctx.state.pr), '--repo', slug(ctx), '--add-reviewer', reviewer]);
-    await runFlow(ctx, 'review', `PR${ctx.state.pr}`, { env: { GH_TOKEN: token } });
+    await runFlow(ctx, 'review', `IS${ctx.state.issue}`, { env: { GH_TOKEN: token } });
     must(ctx, 'gh', ['pr', 'review', String(ctx.state.pr), '--repo', slug(ctx), '--approve'], { env: { ...process.env, GH_TOKEN: token } });
   },
   async merge(ctx) {

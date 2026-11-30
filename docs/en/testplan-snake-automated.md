@@ -17,6 +17,7 @@ npm run e2e -- --stage real            # real model mai-code-2
 | `--keep` | keep the repo, Project, and working directory |
 | `--resume NAME`, `--only PHASE` | resume a run or run a single phase (`--only` needs `--resume`) |
 | `--account NAME`, `--switch-account` | expected gh account (default `Frickeldave`); run the switch with `gh auth switch -u` yourself |
+| `--language de\|en` | language of the Companion and the issue template (default `de`) |
 | `--reviewer-account NAME` | second account for review and approve (without it: comment review and a manual merge step) |
 | `--admin` | merge with `gh pr merge --admin` |
 | `--yes-manual` | accept manual steps and questions (runs without a TTY) |
@@ -51,7 +52,7 @@ Phase `issue`: create the issue from `docs/de/testplan-snake-issue.md` with the 
 - Phase `approve`: set the label `go:yes` and status `Ready to Implement` (the human step); expected: status `Ready to Implement`.
 - Phase `work`: `start-work IS<n>` (stage `stubs` with the deterministic substitute, `real` with `mai-code-2`); expected: status `In Progress`, open draft PR, Snake files in the worktree, `npm test` green.
 - Phase `pr`: `gh pr ready`, `gh pr checks --watch`; expected: checks green.
-- Phase `review`: with `--reviewer-account` invitation, reviewer request, `start-review PR<n>`, and approve; without an account a comment review, and `start-review` is skipped (message).
+- Phase `review`: with `--reviewer-account` invitation, reviewer request, `start-review IS<n>`, and approve; without an account a comment review, and `start-review` is skipped (message).
 - Phase `merge`: `gh pr merge --squash` (`--admin`), otherwise a manual merge after a pause; expected: PR `MERGED`.
 
 ## Board status and sync
@@ -81,7 +82,7 @@ Repo, Project, working directory, worktrees, and tmux sessions of this run are d
 | Approval `go:yes`, Ready to Implement | human | phase `approve` |
 | Work and draft PR | `start-work IS<n>` | phase `work` |
 | PR ready, checks | `gh pr ready`, `gh pr checks --watch` | phase `pr` |
-| Review | `start-review IS<n>` as the second account | phase `review` (`--reviewer-account`, otherwise a comment; calls `start-review PR<n>`) |
+| Review | `start-review IS<n>` as the second account | phase `review` (`--reviewer-account`, otherwise a comment; calls `start-review IS<n>`) |
 | Merge | `gh pr merge --squash` | phase `merge` (`--admin`) |
 | Sync to `In Review` | `gh run list`, check the board | phase `sync` |
 | Blocked, Cancelled, Done | human in the board | phase `statuses` |

@@ -330,6 +330,7 @@ test('denied create and partial schema failure fail closed with recovery guidanc
     });
     assert.equal(partialGh.calls.filter(({ args }) => args.join(' ').includes('createProjectV2')).length, 1);
     assert.equal(existsSync(path.join(partial, '.squad/heroes.json')), false);
+    assert.equal(partialGh.calls.filter(({ args }) => args[0] === 'variable').length, 0);
   } finally { cleanup(partial); }
   const failedCreate = fixture();
   const failedCreateGh = githubFixture({ failCreate: true });
@@ -343,6 +344,7 @@ test('denied create and partial schema failure fail closed with recovery guidanc
       return true;
     });
     assert.equal(existsSync(path.join(failedCreate, '.squad/heroes.json')), false);
+    assert.equal(failedCreateGh.calls.filter(({ args }) => args[0] === 'variable').length, 0);
   } finally { cleanup(failedCreate); }
   const lookup = fixture();
   const lookupGh = githubFixture({ missingAfterCreate: true });
