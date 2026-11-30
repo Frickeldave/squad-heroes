@@ -77,6 +77,24 @@
       "mode": "whole-file"
     },
     {
+      "id": "prompt-fixreviewcomments",
+      "source": ".squad/heroes/prompts/fixreviewcomments.{{language}}.md",
+      "target": ".github/prompts/fixreviewcomments.prompt.md",
+      "mode": "whole-file"
+    },
+    {
+      "id": "prompt-gettimes",
+      "source": ".squad/heroes/prompts/gettimes.{{language}}.md",
+      "target": ".github/prompts/gettimes.prompt.md",
+      "mode": "whole-file"
+    },
+    {
+      "id": "prompt-blueprint",
+      "source": ".squad/heroes/prompts/BLUEPRINT.{{language}}.md",
+      "target": ".github/prompts/BLUEPRINT.md",
+      "mode": "whole-file"
+    },
+    {
       "id": "prompt-config",
       "source": ".squad/heroes/companion/addon.config.json",
       "target": ".github/prompts/addon.config.json",

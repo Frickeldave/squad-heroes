@@ -134,7 +134,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "f6b6f115fd66cdee5ce458fc7aee70111dc9a2925145558bb0788441d2440c0f"
+      "sha256": "fee78f517b977a4c9e671193f48ed27dc40b402a54229638a0333968385760ce"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.md",
@@ -326,46 +326,88 @@
       "sha256": "762fb6b5dd27473739649c8b595a9a101556421ceb79b1d5da5be2ff60be4679"
     },
     {
+      "id": ".squad:heroes:prompts:BLUEPRINT.de.md",
+      "source": ".squad/heroes/prompts/BLUEPRINT.de.md",
+      "target": ".squad/heroes/prompts/BLUEPRINT.de.md",
+      "owner": "plugin",
+      "sha256": "94860fe88efdb88e0e92f9f588f7a8fc07fb402df2336a366541cfb10ad0cb6b"
+    },
+    {
+      "id": ".squad:heroes:prompts:BLUEPRINT.en.md",
+      "source": ".squad/heroes/prompts/BLUEPRINT.en.md",
+      "target": ".squad/heroes/prompts/BLUEPRINT.en.md",
+      "owner": "plugin",
+      "sha256": "5da7453a49613efb71b8d81d8849d51d9f36736d0a84e10cac33cb3374ec0dce"
+    },
+    {
+      "id": ".squad:heroes:prompts:fixreviewcomments.de.md",
+      "source": ".squad/heroes/prompts/fixreviewcomments.de.md",
+      "target": ".squad/heroes/prompts/fixreviewcomments.de.md",
+      "owner": "plugin",
+      "sha256": "9612ad9c427ab2ad4f2ef30b29884c714f1f7326f40f05d21964b5cb0a1c3695"
+    },
+    {
+      "id": ".squad:heroes:prompts:fixreviewcomments.en.md",
+      "source": ".squad/heroes/prompts/fixreviewcomments.en.md",
+      "target": ".squad/heroes/prompts/fixreviewcomments.en.md",
+      "owner": "plugin",
+      "sha256": "a2e752cc8369444c34d19071fb0f639e67d7fd94405bcc93f3aa1145a8f00487"
+    },
+    {
+      "id": ".squad:heroes:prompts:gettimes.de.md",
+      "source": ".squad/heroes/prompts/gettimes.de.md",
+      "target": ".squad/heroes/prompts/gettimes.de.md",
+      "owner": "plugin",
+      "sha256": "8f98575c612138ff10b03ac61135ab850fc684d2a0ceb2c65e26873469f6b56b"
+    },
+    {
+      "id": ".squad:heroes:prompts:gettimes.en.md",
+      "source": ".squad/heroes/prompts/gettimes.en.md",
+      "target": ".squad/heroes/prompts/gettimes.en.md",
+      "owner": "plugin",
+      "sha256": "1cf676aa61daecda363e6718758bfdecdf00d28aa9c15081e645216313e943b4"
+    },
+    {
       "id": ".squad:heroes:prompts:startreqeng.de.md",
       "source": ".squad/heroes/prompts/startreqeng.de.md",
       "target": ".squad/heroes/prompts/startreqeng.de.md",
       "owner": "plugin",
-      "sha256": "25f7ce8742c989cc78a583d24ae6b05846a62b2f58ec397f4d69cda3f2e81ebb"
+      "sha256": "afaa3dd02278a9795d6a9afa61c8d2aca219d4163d81d4eb1dd7baa3534d7dcc"
     },
     {
       "id": ".squad:heroes:prompts:startreqeng.en.md",
       "source": ".squad/heroes/prompts/startreqeng.en.md",
       "target": ".squad/heroes/prompts/startreqeng.en.md",
       "owner": "plugin",
-      "sha256": "ddb55aebe2abaa35451895ba210d1f3767743a03e779feb239bd5efdc3ac39f5"
+      "sha256": "9f050597e4db4cd4e86015d3ca35a8c65e812654d01b0c71cfdbe5a07c0d38cb"
     },
     {
       "id": ".squad:heroes:prompts:startreview.de.md",
       "source": ".squad/heroes/prompts/startreview.de.md",
       "target": ".squad/heroes/prompts/startreview.de.md",
       "owner": "plugin",
-      "sha256": "c2140f262762ef94d439a9436b0a59eef8c9787dd3091a2c36bb283198248687"
+      "sha256": "bd8ae8d740ca61fe441541266f7f5bf10820d124f29980e407f8e5af60035ba5"
     },
     {
       "id": ".squad:heroes:prompts:startreview.en.md",
       "source": ".squad/heroes/prompts/startreview.en.md",
       "target": ".squad/heroes/prompts/startreview.en.md",
       "owner": "plugin",
-      "sha256": "7ac407c6c6a2f96170784093d4ce81555b7d3c5e0943d4d3e38b8ca9f80973c6"
+      "sha256": "9d9050dd07bc67a3977299aa98bb45ac63e127a985ab14d77303a5bd38fd2d44"
     },
     {
       "id": ".squad:heroes:prompts:startwork.de.md",
       "source": ".squad/heroes/prompts/startwork.de.md",
       "target": ".squad/heroes/prompts/startwork.de.md",
       "owner": "plugin",
-      "sha256": "99ab6e1b63009b4c47e11e4c37c20ae5b6f0263d64d1831956268830b8be2277"
+      "sha256": "85ab7e333f2ccf1996890dfcee278858edb1c7bbd0466f13a962a706d708f968"
     },
     {
       "id": ".squad:heroes:prompts:startwork.en.md",
       "source": ".squad/heroes/prompts/startwork.en.md",
       "target": ".squad/heroes/prompts/startwork.en.md",
       "owner": "plugin",
-      "sha256": "d8a166696e1e960e4873f25cb674cce59df821ee8afb1738154705499fb94046"
+      "sha256": "b538a01144ce8e29658675f4b52ca12996e1f91ef8473f3b7ee2e45ba7da831f"
     }
   ]
 }

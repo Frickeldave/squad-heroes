@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { STATUS_OPTIONS as STATUS_CONSTANT } from '../src/config.mjs';
 
 const STATUS_OPTIONS = Object.values(STATUS_CONSTANT);
@@ -132,4 +133,23 @@ test('review gate demands matching branch, non-author reviewer, and In Progress 
   assert.throws(() => gates.validateReviewStartGate({ ...make({ reviewRequests: [] }), config, pr: 9, login: 'me' }), /requested reviewer/u);
   assert.throws(() => gates.validateReviewStartGate({ ...make({ headRefName: 'other' }), config, pr: 9, login: 'me' }), /head branch/u);
   assert.throws(() => gates.validateReviewStartGate({ ...make({}, 'Backlog'), config, pr: 9, login: 'me' }), /In Progress/u);
+});
+
+test('flow prompts exist in de and en with the same structure and the fixed status names', () => {
+  const dir = new URL('../.squad/heroes/prompts/', import.meta.url);
+  const names = ['startreqeng', 'startwork', 'startreview', 'fixreviewcomments', 'gettimes', 'BLUEPRINT'];
+  for (const name of names) {
+    const headings = (language) => readFileSync(new URL(`${name}.${language}.md`, dir), 'utf8').split('\n').filter((line) => /^## /u.test(line)).length;
+    assert.equal(headings('de'), headings('en'), name);
+    assert.ok(headings('en') >= 2, name);
+  }
+  assert.deepEqual(readdirSync(dir).filter((file) => !names.some((name) => file.startsWith(`${name}.`))), []);
+  for (const file of readdirSync(dir)) {
+    const text = readFileSync(new URL(file, dir), 'utf8');
+    assert.doesNotMatch(text, /Needs research|\.env\.local/u, file);
+  }
+  for (const name of ['startwork', 'startreqeng']) {
+    const text = readFileSync(new URL(`${name}.en.md`, dir), 'utf8');
+    assert.match(text, /labels? never replace/iu);
+  }
 });
