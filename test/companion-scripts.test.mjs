@@ -114,7 +114,7 @@ for (const [label, marker, cli, expected, forbidden] of [
   });
 }
 
-function runSync({ items, event, dryRun = false, viewerCanUpdate = true, branches = ['dev'] }) {
+function runSync({ items, event, dryRun = false, viewerCanUpdate = true, branch = 'dev' }) {
   const root = installed();
   try {
     write(root, 'event.json', JSON.stringify(event));
@@ -124,7 +124,11 @@ import fs from 'node:fs';
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.GH_LOG, args.join(' ') + '|' + process.env.GH_TOKEN + '\\n');
 const text = args.join(' ');
-if (text.includes('ProjectV2Owner')) {
+if (text.includes('closingIssuesReferences')) {
+  const event = JSON.parse(fs.readFileSync('event.json', 'utf8'));
+  const nodes = (event.pull_request.closing ?? []).map(([number, repo]) => ({ number, repository: { nameWithOwner: repo ?? 'owner/repository' } }));
+  console.log(JSON.stringify({ data: { repository: { pullRequest: { closingIssuesReferences: { nodes } } } } }));
+} else if (text.includes('ProjectV2Owner')) {
   console.log(JSON.stringify({ data: { repositoryOwner: { projectV2: { id: 'P7', viewerCanUpdate: ${viewerCanUpdate} } } } }));
 } else if (text.startsWith('project field-list')) {
   console.log(JSON.stringify({ fields: [{ id: 'F1', name: 'Status', options: [{ id: 'O3', name: 'In Progress' }, { id: 'O4', name: 'In Review' }] }] }));
@@ -150,7 +154,7 @@ if (text.includes('ProjectV2Owner')) {
         GITHUB_EVENT_PATH: path.join(root, 'event.json'),
         HEROES_PROJECT_OWNER: 'owner',
         HEROES_PROJECT_NUMBER: '7',
-        HEROES_SYNC_BASE_BRANCHES: JSON.stringify(branches),
+        HEROES_SYNC_BASE_BRANCH: branch,
       },
     });
     let calls = '';
@@ -161,17 +165,17 @@ if (text.includes('ProjectV2Owner')) {
   }
 }
 
-const merged = (body, base = 'dev') => ({
+const merged = (closing, base = 'dev') => ({
   action: 'closed',
-  pull_request: { number: 5, merged: true, merged_at: '2026-01-01T00:00:00Z', base: { ref: base }, body },
+  pull_request: { number: 5, merged: true, merged_at: '2026-01-01T00:00:00Z', base: { ref: base }, body: 'text-only closes #99', closing },
 });
 const item = (number, status, id = `I${number}`) => ({
   id, status, content: { number, repository: 'owner/repository' },
 });
 
-test('board sync moves only In Progress closing-reference issues to In Review', () => {
+test('board sync moves only In Progress closing-reference issues (GraphQL, not PR text) to In Review', () => {
   const { result, calls } = runSync({
-    event: merged('Closes #1, fixes #2 and resolves #3. Refs #4. Closes other/repo#9'),
+    event: merged([[1], [2], [3], [9, 'other/repo']]),
     items: [item(1, 'In Progress'), item(2, 'Ready to Implement'), item(3, 'Blocked'), item(4, 'In Progress'), item(9, 'In Progress')],
   });
   assert.equal(result.status, 0, result.stderr);
@@ -185,24 +189,34 @@ test('board sync moves only In Progress closing-reference issues to In Review', 
 
 test('board sync dry-run, unmerged, other-base and reference-less pull requests write nothing', () => {
   const items = [item(1, 'In Progress')];
-  const dry = runSync({ event: merged('Closes #1'), items, dryRun: true });
+  const dry = runSync({ event: merged([[1]]), items, dryRun: true });
   assert.equal(dry.result.status, 0, dry.result.stderr);
   assert.match(dry.result.stdout, /would move #1/u);
   assert.doesNotMatch(dry.calls, /item-edit/u);
   for (const event of [
-    { action: 'closed', pull_request: { number: 5, merged: false, base: { ref: 'dev' }, body: 'Closes #1' } },
-    merged('Closes #1', 'feature'),
-    merged('Refs #1'),
+    { action: 'closed', pull_request: { number: 5, merged: false, base: { ref: 'dev' }, closing: [[1]] } },
+    merged([[1]], 'feature'),
+    merged([]),
   ]) {
     const { result, calls } = runSync({ event, items });
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(calls, '');
+    assert.doesNotMatch(calls, /item-edit|item-list|ProjectV2/u);
   }
+});
+
+test('board sync acts only on merges into the first deployment branch', () => {
+  const items = [item(1, 'In Progress')];
+  const staged = runSync({ event: merged([[1]], 'main'), items, branch: 'dev' });
+  assert.equal(staged.result.status, 0, staged.result.stderr);
+  assert.doesNotMatch(staged.calls, /item-edit/u);
+  assert.match(staged.result.stdout, /not the integration branch "dev"/u);
+  const integrated = runSync({ event: merged([[1]], 'main'), items, branch: 'main' });
+  assert.match(integrated.calls, /item-edit/u);
 });
 
 test('board sync verifies writable Project access before any item write', () => {
   const { result, calls } = runSync({
-    event: merged('Closes #1'), items: [item(1, 'In Progress')], viewerCanUpdate: false,
+    event: merged([[1]]), items: [item(1, 'In Progress')], viewerCanUpdate: false,
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /not writable/u);

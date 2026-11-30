@@ -171,6 +171,7 @@ function operationsFromCatalog(repoRoot, config, baselines = {}) {
       product: 'squad-heroes',
       repository: config.repository,
       branches: JSON.stringify(config.deploymentBranches),
+      integrationBranch: config.deploymentBranches[0],
       language: config.language,
       version: VERSION,
       reqengModel: config.modelDefaults.reqeng,

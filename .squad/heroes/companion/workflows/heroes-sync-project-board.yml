@@ -22,7 +22,7 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    if: ${{ vars.HEROES_BOARD_SYNC == 'enabled' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && contains(fromJSON('{{branches}}'), github.event.pull_request.base.ref))) }}
+    if: ${{ vars.HEROES_BOARD_SYNC == 'enabled' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && github.event.pull_request.base.ref == '{{integrationBranch}}')) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,7 +34,7 @@ jobs:
           GH_PROJECT_TOKEN: ${{ secrets.HEROES_PROJECT_TOKEN }}
           HEROES_PROJECT_OWNER: "{{projectOwner}}"
           HEROES_PROJECT_NUMBER: "{{projectNumber}}"
-          HEROES_SYNC_BASE_BRANCHES: '{{branches}}'
+          HEROES_SYNC_BASE_BRANCH: "{{integrationBranch}}"
           HEROES_PR_NUMBER: ${{ inputs.pull_request }}
         run: |
           test -n "$GH_REPOSITORY_TOKEN"

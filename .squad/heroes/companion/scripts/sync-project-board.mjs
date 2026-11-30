@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 // The Project board status is leading; labels never drive it. The only automatic
-// write is: merged PR into a deployment branch -> each closing-reference issue
-// moves In Progress -> In Review. Every other status is left to humans/flows.
+// write is: merged PR into the integration branch (first deployment branch) -> each
+// closing-reference issue (GraphQL closingIssuesReferences) moves In Progress -> In Review. Every other status is left to humans/flows.
 
 const dryRun = process.argv.includes('--dry-run');
 const owner = process.env.HEROES_PROJECT_OWNER;
@@ -13,9 +13,9 @@ const field = 'Status';
 const sourceStatus = 'In Progress';
 const targetStatus = 'In Review';
 const repository = process.env.GITHUB_REPOSITORY;
-const baseBranches = JSON.parse(process.env.HEROES_SYNC_BASE_BRANCHES ?? '[]');
-if (!owner || !number || !field || !sourceStatus || !targetStatus || !repository || baseBranches.length === 0) {
-  throw new Error('Board sync requires complete Project owner, number, status field, status option names and base branches');
+const baseBranch = process.env.HEROES_SYNC_BASE_BRANCH;
+if (!owner || !number || !field || !sourceStatus || !targetStatus || !repository || !baseBranch) {
+  throw new Error('Board sync requires complete Project owner, number, status field, status option names and integration branch');
 }
 
 function gh(args) {
@@ -50,13 +50,19 @@ function pullRequest() {
   return payload?.pull_request ?? null;
 }
 
-function closingIssues(body) {
-  const pattern = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:([\w.-]+\/[\w.-]+))?#(\d+)\b/giu;
-  const numbers = new Set();
-  for (const match of String(body ?? '').matchAll(pattern)) {
-    if (!match[1] || match[1].toLowerCase() === repository.toLowerCase()) numbers.add(Number(match[2]));
-  }
-  return [...numbers];
+// Closing references as GitHub resolves them (not a text match); pull requests are never issues here.
+function closingIssues(prNumber) {
+  const [repoOwner, repoName] = repository.split('/');
+  const payload = JSON.parse(gh([
+    'api', 'graphql',
+    '-f', 'query=query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){closingIssuesReferences(first:50){nodes{number repository{nameWithOwner}}}}}}',
+    '-F', `owner=${repoOwner}`, '-F', `name=${repoName}`, '-F', `number=${prNumber}`,
+  ]));
+  const nodes = payload?.data?.repository?.pullRequest?.closingIssuesReferences?.nodes;
+  if (!Array.isArray(nodes)) throw new Error('Closing references could not be read');
+  return [...new Set(nodes
+    .filter((node) => node?.repository?.nameWithOwner?.toLowerCase() === repository.toLowerCase())
+    .map((node) => Number(node.number)))];
 }
 
 function statusOf(item) {
@@ -75,11 +81,11 @@ if (!pr?.merged_at && pr?.merged !== true) {
   console.log('Pull request is not merged; nothing to sync');
   process.exit(0);
 }
-if (!baseBranches.includes(pr.base?.ref)) {
-  console.log(`Pull request merged into "${pr.base?.ref}", not a deployment branch; nothing to sync`);
+if (pr.base?.ref !== baseBranch) {
+  console.log(`Pull request merged into "${pr.base?.ref}", not the integration branch "${baseBranch}"; nothing to sync`);
   process.exit(0);
 }
-const references = closingIssues(pr.body);
+const references = closingIssues(pr.number);
 if (references.length === 0) {
   console.log('Pull request has no closing issue references; nothing to sync');
   process.exit(0);
