@@ -134,7 +134,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "fee78f517b977a4c9e671193f48ed27dc40b402a54229638a0333968385760ce"
+      "sha256": "f348d0af6abc18189b1a21b7ecc4c3478b2467f834ddcede85c89d7f00c30683"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.md",
@@ -172,11 +172,53 @@
       "sha256": "411b0972792f2b6bbec7cc91d0863f35887ff2a405c97b9a3654fd09c42158b6"
     },
     {
+      "id": ".squad:heroes:companion:copilot-instructions.de.md",
+      "source": ".squad/heroes/companion/copilot-instructions.de.md",
+      "target": ".squad/heroes/companion/copilot-instructions.de.md",
+      "owner": "companion",
+      "sha256": "0e36ec1e7fc3458e3c1864bd54d6edd01286a602fdf9cf413923978125815223"
+    },
+    {
+      "id": ".squad:heroes:companion:copilot-instructions.en.md",
+      "source": ".squad/heroes/companion/copilot-instructions.en.md",
+      "target": ".squad/heroes/companion/copilot-instructions.en.md",
+      "owner": "companion",
+      "sha256": "095ebfd17ce1197e802bd965c935003bcc10e71e639043d172ad51f4ee0bd43a"
+    },
+    {
       "id": ".squad:heroes:companion:husky-pre-push",
       "source": ".squad/heroes/companion/husky-pre-push",
       "target": ".squad/heroes/companion/husky-pre-push",
       "owner": "companion",
       "sha256": "3126ce02fc0328676ab1fb93b1d087989fec6174319b77898aa3197b91549c2c"
+    },
+    {
+      "id": ".squad:heroes:companion:pr-requirements.de.md",
+      "source": ".squad/heroes/companion/pr-requirements.de.md",
+      "target": ".squad/heroes/companion/pr-requirements.de.md",
+      "owner": "companion",
+      "sha256": "f42fc2c12735afcbec42c0ee0f2f442fc69383edb28642b9d1f6ee617c41574a"
+    },
+    {
+      "id": ".squad:heroes:companion:pr-requirements.en.md",
+      "source": ".squad/heroes/companion/pr-requirements.en.md",
+      "target": ".squad/heroes/companion/pr-requirements.en.md",
+      "owner": "companion",
+      "sha256": "975fa12ff5e05b86064fcdf696ac4834b6223a23d67bc9bcc92ab4edb650e75e"
+    },
+    {
+      "id": ".squad:heroes:companion:pr-template.de.md",
+      "source": ".squad/heroes/companion/pr-template.de.md",
+      "target": ".squad/heroes/companion/pr-template.de.md",
+      "owner": "companion",
+      "sha256": "63473a3c60d441b535a86d4b24a737975ef13d400873e2eed20d63340d7a9825"
+    },
+    {
+      "id": ".squad:heroes:companion:pr-template.en.md",
+      "source": ".squad/heroes/companion/pr-template.en.md",
+      "target": ".squad/heroes/companion/pr-template.en.md",
+      "owner": "companion",
+      "sha256": "d0d3cf6503d2cbd4a087d24807daea968178e387b5a3bb2f25ec1c45b7cc3aa5"
     },
     {
       "id": ".squad:heroes:companion:readme-badges.md",
@@ -295,7 +337,7 @@
       "source": ".squad/heroes/companion/workflows/heroes-ci.yml",
       "target": ".squad/heroes/companion/workflows/heroes-ci.yml",
       "owner": "companion",
-      "sha256": "e9d034c2aea8b4532716fbc5ffb95ef33a834d467962ef7ad019c41fc35aa86d"
+      "sha256": "a4b80618cd395d96304958f411e3bda9adb1c9c218165ef6e55a519801c4843c"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-configure.yml",
@@ -303,6 +345,20 @@
       "target": ".squad/heroes/companion/workflows/heroes-configure.yml",
       "owner": "companion",
       "sha256": "4b4ec11aeafc8d25b5e07782407ca8610c4acfc1c0c7b3d0109161facbc3a3d0"
+    },
+    {
+      "id": ".squad:heroes:companion:workflows:heroes-label-enforce.yml",
+      "source": ".squad/heroes/companion/workflows/heroes-label-enforce.yml",
+      "target": ".squad/heroes/companion/workflows/heroes-label-enforce.yml",
+      "owner": "companion",
+      "sha256": "b5705179457dfceb30c2e4e860618032d4c3a993072df3df1efa01c77453ad15"
+    },
+    {
+      "id": ".squad:heroes:companion:workflows:heroes-pr-target-guard.yml",
+      "source": ".squad/heroes/companion/workflows/heroes-pr-target-guard.yml",
+      "target": ".squad/heroes/companion/workflows/heroes-pr-target-guard.yml",
+      "owner": "companion",
+      "sha256": "bc7468796002f581591383520a7bcf8642940e200a8e8005f8e594b93c592629"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-release-label.yml",
@@ -408,6 +464,62 @@
       "target": ".squad/heroes/prompts/startwork.en.md",
       "owner": "plugin",
       "sha256": "b538a01144ce8e29658675f4b52ca12996e1f91ef8473f3b7ee2e45ba7da831f"
+    },
+    {
+      "id": ".squad:heroes:skills:intent-extraction-grilling.de.md",
+      "source": ".squad/heroes/skills/intent-extraction-grilling.de.md",
+      "target": ".squad/heroes/skills/intent-extraction-grilling.de.md",
+      "owner": "plugin",
+      "sha256": "337ee707a5e49149965740118bad8fa75d1438679825e50dda067d0728d28649"
+    },
+    {
+      "id": ".squad:heroes:skills:intent-extraction-grilling.en.md",
+      "source": ".squad/heroes/skills/intent-extraction-grilling.en.md",
+      "target": ".squad/heroes/skills/intent-extraction-grilling.en.md",
+      "owner": "plugin",
+      "sha256": "737179af804fa88c49aa5c99528181b58e5a71469bad2f52b71e6328bb650de6"
+    },
+    {
+      "id": ".squad:heroes:skills:pr-screenshots.de.md",
+      "source": ".squad/heroes/skills/pr-screenshots.de.md",
+      "target": ".squad/heroes/skills/pr-screenshots.de.md",
+      "owner": "plugin",
+      "sha256": "73f5c4df0afbcad24562bbc8b51f8303247d4e28c4ae7ae8d280fd0447c807ab"
+    },
+    {
+      "id": ".squad:heroes:skills:pr-screenshots.en.md",
+      "source": ".squad/heroes/skills/pr-screenshots.en.md",
+      "target": ".squad/heroes/skills/pr-screenshots.en.md",
+      "owner": "plugin",
+      "sha256": "f4852533ac5d22d62600f4ff7e581dc9b21f5a2fc2f508ed993ebc721f549633"
+    },
+    {
+      "id": ".squad:heroes:skills:tmux-session-management.de.md",
+      "source": ".squad/heroes/skills/tmux-session-management.de.md",
+      "target": ".squad/heroes/skills/tmux-session-management.de.md",
+      "owner": "plugin",
+      "sha256": "9de038c7942898e360bf37ec3e4297bb862d0c2613bea58acb096b45c8bf66d7"
+    },
+    {
+      "id": ".squad:heroes:skills:tmux-session-management.en.md",
+      "source": ".squad/heroes/skills/tmux-session-management.en.md",
+      "target": ".squad/heroes/skills/tmux-session-management.en.md",
+      "owner": "plugin",
+      "sha256": "78005152ad455e11d05d52b0c67e73eff173a276a343b0bb3d95f7240da7dead"
+    },
+    {
+      "id": ".squad:heroes:skills:worktree-naming-conventions.de.md",
+      "source": ".squad/heroes/skills/worktree-naming-conventions.de.md",
+      "target": ".squad/heroes/skills/worktree-naming-conventions.de.md",
+      "owner": "plugin",
+      "sha256": "ad833fd0e35ad63a411e15ad679df4e08be20c9e86350da0ca3ad8b7dd1e15ef"
+    },
+    {
+      "id": ".squad:heroes:skills:worktree-naming-conventions.en.md",
+      "source": ".squad/heroes/skills/worktree-naming-conventions.en.md",
+      "target": ".squad/heroes/skills/worktree-naming-conventions.en.md",
+      "owner": "plugin",
+      "sha256": "5a9ad6bd34dd266b8f5730a636483f78ac5f659946ad234789135d9c3ca8f230"
     }
   ]
 }

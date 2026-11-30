@@ -1,0 +1,35 @@
+# <!-- squad-heroes:workflow:heroes-pr-target-guard:begin -->
+name: Heroes PR target guard
+
+# Pull requests into a later deployment stage may only come from the previous stage branch.
+# With a single deployment branch nothing is restricted.
+on:
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the PR target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCHES: '{{branches}}'
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          allowed=$(node -e '
+            const branches = JSON.parse(process.env.BRANCHES);
+            const index = branches.indexOf(process.env.BASE);
+            if (index > 0) process.stdout.write(branches[index - 1]);
+          ')
+          if [ -z "$allowed" ] || [ "$HEAD" = "$allowed" ]; then exit 0; fi
+          gh pr close "$PR" --repo "$REPO" --comment "PRs into \`$BASE\` are only accepted from \`$allowed\`. Open this change against the integration branch instead."
+          echo "PR #$PR targets $BASE from $HEAD; only $allowed may promote into it." >&2
+          exit 1
+# <!-- squad-heroes:workflow:heroes-pr-target-guard:end -->

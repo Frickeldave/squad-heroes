@@ -9,7 +9,24 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: heroes-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  pr-check:
+    if: ${{ github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a closing issue reference
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if ! printf '%s' "$BODY" | grep -Eiq '(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+#[0-9]+'; then
+            echo 'The PR description needs a closing reference such as "Closes #123" (see .github/PR_REQUIREMENTS.md).' >&2
+            exit 1
+          fi
+
   validate:
     runs-on: ubuntu-latest
     steps:
@@ -19,6 +36,9 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - run: npm run lint --if-present
+      - run: npm run format:check --if-present
+      - run: npm run typecheck --if-present
       - run: npm test
       - run: npm run build --if-present
 # <!-- squad-heroes:workflow:heroes-ci:end -->

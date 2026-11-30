@@ -134,8 +134,38 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/copilot-instructions.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/copilot-instructions.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/copilot-instructions.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/copilot-instructions.en.md",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/husky-pre-push",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/husky-pre-push",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/pr-requirements.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/pr-requirements.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/pr-requirements.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/pr-requirements.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/pr-template.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/pr-template.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/pr-template.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/pr-template.en.md",
       "type": "template"
     },
     {
@@ -229,6 +259,16 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/workflows/heroes-label-enforce.yml",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-label-enforce.yml",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/workflows/heroes-pr-target-guard.yml",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-pr-target-guard.yml",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/workflows/heroes-release-label.yml",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-release-label.yml",
       "type": "template"
@@ -306,6 +346,46 @@
     {
       "source": "dist/companion/.squad/heroes/prompts/startwork.en.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/prompts/startwork.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/intent-extraction-grilling.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/intent-extraction-grilling.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/intent-extraction-grilling.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/intent-extraction-grilling.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/pr-screenshots.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/pr-screenshots.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/pr-screenshots.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/pr-screenshots.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/tmux-session-management.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/tmux-session-management.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/tmux-session-management.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/tmux-session-management.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/worktree-naming-conventions.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/worktree-naming-conventions.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/worktree-naming-conventions.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/worktree-naming-conventions.en.md",
       "type": "template"
     },
     {
