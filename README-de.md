@@ -69,7 +69,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
 - `--model ID` überschreibt ein Flow-Modell nur für den jeweiligen Launcher-Aufruf.
 - Tokens werden nie erfragt, gespeichert oder in Logs ausgegeben.
 
-Board-Sync leitet den Project-Owner aus `owner/repository` ab. Der Installer vergleicht das Status-Feld jedes Projects mit den Heroes-Statusoptionen, bietet einen exakten Treffer zur Verwendung an, einen teilweisen Treffer zur Verwendung und Anpassung (fehlende Optionen ergänzen) und sonst Companion-Anlage, manuelle Anlage oder Abbruch. Jeder externe Write braucht ausdrückliche Bestätigung, geschieht nur im Apply und nie bei `--dry-run`. Der Board-Status ist führend; Labels steuern ihn nie. Zusätzlich gibt der Installer aus, wie die integrierten Project-Workflows manuell deaktiviert werden. Details und Recovery stehen in [Konfiguration](docs/de/konfiguration.md) und [Recovery](docs/de/recovery.md).
+Board-Sync leitet den Project-Owner aus `owner/repository` ab. Der Installer sucht ein Single-Select-Feld `Status` (fester Name) mit den Heroes-Statusoptionen, bietet einen exakten Treffer zur Verwendung an, andere Projects zur Änderung (Feld und/oder fehlende Optionen ergänzen) und sonst Companion-Anlage, manuelle Anlage oder Abbruch. Jeder externe Write braucht ausdrückliche Bestätigung, geschieht nur im Apply und nie bei `--dry-run`. Der Board-Status ist führend; Labels steuern ihn nie. Zusätzlich gibt der Installer aus, wie die integrierten Project-Workflows manuell deaktiviert werden. Details und Recovery stehen in [Konfiguration](docs/de/konfiguration.md) und [Recovery](docs/de/recovery.md).
 
 ## Aktualisierung und Entfernung
 

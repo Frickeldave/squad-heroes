@@ -122,7 +122,6 @@
   "deployment_branch_prompt": "Deployment-Branch {number}",
   "review_baseline_prompt": "Review-Baseline-Commit (optional; leer übernimmt den gespeicherten Wert)",
   "board_sync_prompt": "Optionale Project-Board-Synchronisierung aktivieren (j/N)",
-  "project_status_field_prompt": "Project-Statusfeld",
   "project_type_required": "--project-type 001 ist für eine nicht-interaktive Erstinstallation erforderlich.",
   "conflict_invalid_recommendation": "Die Konfliktempfehlung ist ungültig.",
   "conflict_decision_merge": "zusammenführen",

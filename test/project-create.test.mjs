@@ -21,7 +21,6 @@ const base = {
   createProjectApproved: true,
   projectTitle: 'squad-heroes-snake',
   board: {
-    statusField: 'Status',
   },
 };
 
@@ -199,7 +198,7 @@ test('explicit zero Project flags use safe schema defaults during dry-run', () =
     const plan = buildInstallPlan(root, options, gh);
     const result = applyPlan(root, plan, { dryRun: true }, gh);
     assert.equal(result.changed, 0);
-    assert.equal(plan.config.extensions['board-sync'].statusField, 'Status');
+    assert.equal(Object.hasOwn(plan.config.extensions['board-sync'], 'statusField'), false);
     assert.deepEqual(plan.config.extensions['board-sync'].statusOptions, DEFAULT_STATUS_OPTIONS);
   } finally { cleanup(root); }
 });
@@ -406,18 +405,19 @@ const wizardOptions = (extra = {}) => ({
   ...extra,
 });
 
-test('Project detection classifies exact, adaptable and unrelated Projects read-only', () => {
+test('Project detection classifies exact, adaptable and Status-less Projects read-only', () => {
   const gh = githubFixture({ projects: detectionProjects, fields: detectionFields });
   const detected = detectBoardProjects('frickeldave-test/squad-heroes-snake', {
-    statusField: 'Status', statusOptions: DEFAULT_STATUS_OPTIONS,
+    statusOptions: DEFAULT_STATUS_OPTIONS,
   }, { ...gh, projectCatalog: detectionProjects });
-  assert.deepEqual(detected.map(({ number, kind }) => [number, kind]), [[7, 'exact'], [8, 'adaptable'], [9, 'none']]);
+  assert.deepEqual(detected.map(({ number, kind }) => [number, kind]), [[7, 'exact'], [8, 'adaptable'], [9, 'adaptable']]);
   assert.deepEqual(detected[0].extraOptions, ['Extra']);
   assert.deepEqual(detected[1].missingOptions, ['Needs research', 'Ready to Implement', 'In Review', 'Blocked', 'Backlog']
     .sort((a, b) => targetNames.indexOf(a) - targetNames.indexOf(b)));
+  assert.equal(detected[2].missingOptions.length, targetNames.length);
   assert.equal(writes(gh).length, 0);
   assert.throws(() => detectBoardProjects('frickeldave-test/squad-heroes-snake', {
-    statusField: 'Status', statusOptions: DEFAULT_STATUS_OPTIONS,
+    statusOptions: DEFAULT_STATUS_OPTIONS,
   }, { spawn: () => ({ error: { code: 'ENOENT' } }), projectCatalog: detectionProjects, language: 'en' }),
   (error) => error.code === 'gh_cli_missing');
 });

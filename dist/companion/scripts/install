@@ -136,11 +136,6 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
     showInstallerSection(terminal, language, 'project');
     const current = existing?.extensions?.['board-sync'];
     const configuredNumber = options.board.number ?? current?.number;
-    options.board.statusField ??= await ask(
-      wizardText(language, 'project_status_field_prompt'),
-      current?.statusField ?? 'Status'
-    );
-    assertNotInterrupted(terminal);
     if (!options.board.statusOptions) {
       const answer = await ask(
         wizardText(language, 'project_status_options_prompt'),

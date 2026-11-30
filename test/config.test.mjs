@@ -68,7 +68,6 @@ test('board state with statusOptions remains valid after Project number resoluti
     board: {
       owner: 'frickeldave-test',
       number: 42,
-      statusField: 'Status',
       statusOptions: DEFAULT_STATUS_OPTIONS,
     },
   });
@@ -84,7 +83,7 @@ test('board state with statusOptions remains valid after Project number resoluti
 test('legacy statusMap board state is rejected with a clear diagnostic', () => {
   const config = valid();
   const board = {
-    schemaVersion: 1, enabled: true, owner: 'owner', number: 7, statusField: 'Status',
+    schemaVersion: 1, enabled: true, owner: 'owner', number: 7,
     statusMap: { 'go:yes': 'Ready' },
   };
   assert.throws(() => validateHeroesConfig({ ...config, extensions: { 'board-sync': board } }),
@@ -92,8 +91,14 @@ test('legacy statusMap board state is rejected with a clear diagnostic', () => {
   assert.throws(() => buildHeroesConfig({
     repository: 'owner/repository', language: 'en', branches: ['main'], boardSync: true,
     modelDefaults: { reqeng: 'a', work: 'b', review: 'c' },
-    board: { owner: 'owner', number: 7, statusField: 'Status', statusMap: {}, statusOptions: DEFAULT_STATUS_OPTIONS },
+    board: { owner: 'owner', number: 7, statusMap: {}, statusOptions: DEFAULT_STATUS_OPTIONS },
   }), /statusMap/u);
+});
+
+test('a configurable statusField is rejected: the field name is fixed', () => {
+  const board = { schemaVersion: 3, enabled: true, owner: 'owner', number: 7, statusField: 'Stage', statusOptions: DEFAULT_STATUS_OPTIONS };
+  assert.throws(() => validateHeroesConfig({ ...valid(), extensions: { 'board-sync': board } }),
+    (error) => error.code === 'extension_status_field_removed');
 });
 
 test('statusOptions must be the complete, unique, trimmed role set', () => {
@@ -101,7 +106,7 @@ test('statusOptions must be the complete, unique, trimmed role set', () => {
   const withOptions = (statusOptions) => ({
     ...base,
     extensions: { 'board-sync': {
-      schemaVersion: 2, enabled: true, owner: 'owner', number: 7, statusField: 'Status', statusOptions,
+      schemaVersion: 3, enabled: true, owner: 'owner', number: 7, statusOptions,
     } },
   });
   assert.doesNotThrow(() => validateHeroesConfig(withOptions({ ...DEFAULT_STATUS_OPTIONS, done: 'Erledigt' })));

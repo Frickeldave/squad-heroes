@@ -211,7 +211,7 @@
       "source": ".squad/heroes/companion/scripts/heroes-configure",
       "target": ".squad/heroes/companion/scripts/heroes-configure",
       "owner": "companion",
-      "sha256": "a8537a6b0954694ee4bf1cec1f41de7611d3fc007db99b301bd3c15317e8c655"
+      "sha256": "ebd0ec8e64e1c775dc208de26f27566c6ea6eb985a5026b190efba759f325997"
     },
     {
       "id": ".squad:heroes:companion:scripts:reqeng-block",
@@ -253,7 +253,7 @@
       "source": ".squad/heroes/companion/scripts/sync-project-board",
       "target": ".squad/heroes/companion/scripts/sync-project-board",
       "owner": "companion",
-      "sha256": "4d680e63515be6375cbf199fcdfc1a658fe57c665a22d465c6c007ea7e669d82"
+      "sha256": "432a08633478dd74c8ada6f1760effd095121613ecc140a783a259e0c3fdd60e"
     },
     {
       "id": ".squad:heroes:companion:scripts:update-badges",
@@ -288,7 +288,7 @@
       "source": ".squad/heroes/companion/workflows/heroes-configure.yml",
       "target": ".squad/heroes/companion/workflows/heroes-configure.yml",
       "owner": "companion",
-      "sha256": "12c538fc7b7ab61df2812d70c5d568b6bbfb797d40efa750cd8c18c8f9f70e36"
+      "sha256": "63af56411990a4a25ec381681c9b540a0def83e91a01df6cbcb749c13caa83d5"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-release-label.yml",
@@ -302,7 +302,7 @@
       "source": ".squad/heroes/companion/workflows/heroes-sync-project-board.yml",
       "target": ".squad/heroes/companion/workflows/heroes-sync-project-board.yml",
       "owner": "companion",
-      "sha256": "19a66c14d2d13d693d3913255d592e83ad63ff227f441cbabf39f0c7321a9405"
+      "sha256": "97d6840ac929c47380d3fd964a0035bfe7b7ae4c2476c0d8b0ee1d117d8a0853"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-update-badges.yml",

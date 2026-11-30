@@ -69,7 +69,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
 - `--model ID` overrides one flow model for the current launcher invocation only.
 - Tokens are never requested, stored, or emitted in logs.
 
-Board sync derives the Project owner from `owner/repository`. It compares each Project's Status field with the Heroes status options, offers an exact match for use, offers a partial match for use and adaptation (adding missing options), and otherwise offers Companion creation, manual creation, or cancellation. Every external write needs explicit confirmation, happens only in apply, and never in `--dry-run`. The board status is leading; labels never drive it. The installer also prints how to disable the built-in Project workflows manually. See [Configuration](docs/en/configuration.md) and [Recovery](docs/en/recovery.md).
+Board sync derives the Project owner from `owner/repository`. It looks for a single-select `Status` field (fixed name) with the Heroes status options, offers an exact match for use, offers other Projects for modification (adding the field and/or missing options), and otherwise offers Companion creation, manual creation, or cancellation. Every external write needs explicit confirmation, happens only in apply, and never in `--dry-run`. The board status is leading; labels never drive it. The installer also prints how to disable the built-in Project workflows manually. See [Configuration](docs/en/configuration.md) and [Recovery](docs/en/recovery.md).
 
 ## Upgrade and removal
 

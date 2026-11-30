@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 const dryRun = process.argv.includes('--dry-run');
 const owner = process.env.HEROES_PROJECT_OWNER;
 const number = process.env.HEROES_PROJECT_NUMBER;
-const field = process.env.HEROES_PROJECT_STATUS_FIELD;
+const field = 'Status';
 const sourceStatus = process.env.HEROES_PROJECT_STATUS_IN_PROGRESS;
 const targetStatus = process.env.HEROES_PROJECT_STATUS_IN_REVIEW;
 const repository = process.env.GITHUB_REPOSITORY;

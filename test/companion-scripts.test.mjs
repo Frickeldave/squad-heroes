@@ -132,7 +132,6 @@ if (text.includes('ProjectV2Owner')) {
         GITHUB_EVENT_PATH: path.join(root, 'event.json'),
         HEROES_PROJECT_OWNER: 'owner',
         HEROES_PROJECT_NUMBER: '7',
-        HEROES_PROJECT_STATUS_FIELD: 'Status',
         HEROES_PROJECT_STATUS_IN_PROGRESS: 'In Progress',
         HEROES_PROJECT_STATUS_IN_REVIEW: 'In Review',
         HEROES_SYNC_BASE_BRANCHES: JSON.stringify(branches),
@@ -256,7 +255,6 @@ if (args[0] === 'auth') {
           HEROES_CONFIGURE_PROJECT: 'true',
           HEROES_PROJECT_OWNER: 'frickeldave-test',
           HEROES_PROJECT_NUMBER: '3',
-          HEROES_PROJECT_STATUS_FIELD: 'Status',
           HEROES_PROJECT_STATUS_MAP: JSON.stringify({ 'go:yes': 'Ready', 'go:done': 'Done' }),
         },
       });
@@ -353,7 +351,6 @@ test('release gate enforces exactly one label and validates a greater positive v
           HEROES_CONFIGURE_PROJECT: 'true',
           HEROES_PROJECT_OWNER: 'owner',
           HEROES_PROJECT_NUMBER: '7',
-          HEROES_PROJECT_STATUS_FIELD: 'Status',
           HEROES_PROJECT_STATUS_MAP: JSON.stringify({ 'go:yes': 'Ready', 'go:done': 'Done' }),
         };
         const result = spawnSync(process.execPath, ['scripts/heroes-configure.mjs'], {

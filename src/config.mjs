@@ -13,7 +13,8 @@ export const AGENTS = Object.freeze([
   ['natasha', 'Frontend Engineer', 'Frontend Engineer'],
   ['nick', 'DevOps Specialist', 'DevOps Specialist'],
 ]);
-export const BOARD_SYNC_SCHEMA_VERSION = 2;
+export const BOARD_SYNC_SCHEMA_VERSION = 3;
+export const STATUS_FIELD_NAME = 'Status';
 export const STATUS_OPTION_ROLES = Object.freeze([
   'backlog', 'needsResearch', 'readyToImplement', 'inProgress', 'inReview', 'blocked', 'done',
 ]);
@@ -87,18 +88,20 @@ export function validateHeroesConfig(config, { allowProjectPlaceholder = false }
     if (Object.hasOwn(extension, 'statusMap')) {
       fail('extension_status_map_removed', 'board-sync statusMap (label-to-status mapping) is no longer supported: the Project board status is leading and labels never drive status. Remove extensions.board-sync from .squad/heroes.json (or disable it) and re-run the installer to configure statusOptions.');
     }
+    if (Object.hasOwn(extension, 'statusField')) {
+      fail('extension_status_field_removed', 'board-sync statusField is no longer configurable: the Project status field is always named "Status". Remove extensions.board-sync from .squad/heroes.json and re-run the installer.');
+    }
     if (extension.schemaVersion !== BOARD_SYNC_SCHEMA_VERSION) {
       fail('extension', `board-sync extension schemaVersion must be ${BOARD_SYNC_SCHEMA_VERSION}`);
     }
     const keys = Object.keys(extension).sort().join(',');
-    if (keys !== 'enabled,number,owner,schemaVersion,statusField,statusOptions') {
+    if (keys !== 'enabled,number,owner,schemaVersion,statusOptions') {
       fail('extension', 'board-sync extension must have the complete closed schema');
     }
     if (!/^[A-Za-z0-9_.-]+$/u.test(extension.owner ?? '') ||
         (!(
           Number.isInteger(extension.number) && extension.number > 0
-        ) && !(allowProjectPlaceholder && extension.number === '{{PROJECT_NUMBER}}')) ||
-        typeof extension.statusField !== 'string' || !extension.statusField.trim()) {
+        ) && !(allowProjectPlaceholder && extension.number === '{{PROJECT_NUMBER}}'))) {
       fail('extension', 'board-sync extension is incomplete');
     }
     validateStatusOptions(extension.statusOptions);
@@ -172,7 +175,6 @@ export function buildHeroesConfig({
         number: allowProjectPlaceholder && board.number === '{{PROJECT_NUMBER}}'
           ? '{{PROJECT_NUMBER}}'
           : Number(board.number),
-        statusField: board.statusField,
         statusOptions: board.statusOptions,
       },
     } : {},

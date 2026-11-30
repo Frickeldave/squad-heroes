@@ -34,7 +34,6 @@ jobs:
           GH_PROJECT_TOKEN: ${{ secrets.HEROES_PROJECT_TOKEN }}
           HEROES_PROJECT_OWNER: "{{projectOwner}}"
           HEROES_PROJECT_NUMBER: "{{projectNumber}}"
-          HEROES_PROJECT_STATUS_FIELD: "{{projectStatusField}}"
           HEROES_PROJECT_STATUS_IN_PROGRESS: "{{projectStatusInProgress}}"
           HEROES_PROJECT_STATUS_IN_REVIEW: "{{projectStatusInReview}}"
           HEROES_SYNC_BASE_BRANCHES: '{{branches}}'

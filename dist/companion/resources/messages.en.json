@@ -122,7 +122,6 @@
   "deployment_branch_prompt": "Deployment branch {number}",
   "review_baseline_prompt": "Review baseline commit (optional; blank keeps the configured value)",
   "board_sync_prompt": "Enable optional Project board sync (y/N)",
-  "project_status_field_prompt": "Project status field",
   "project_type_required": "--project-type 001 is required for a noninteractive initial installation.",
   "conflict_invalid_recommendation": "The conflict recommendation is invalid.",
   "conflict_decision_merge": "merge",

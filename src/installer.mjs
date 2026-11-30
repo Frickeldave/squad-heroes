@@ -15,6 +15,7 @@ import {
 import {
   buildHeroesConfig,
   DEFAULT_STATUS_OPTIONS,
+  STATUS_FIELD_NAME,
   migrateHeroesConfig,
   PROFILE_ID,
   PROFILE_NAME,
@@ -94,7 +95,6 @@ export function parseInstallArguments(argv) {
       options.createProjectApproved = true;
     }
     else if (arg === '--project-title') options.projectTitle = argv[++index];
-    else if (arg === '--project-status-field') options.board.statusField = argv[++index];
     else if (arg === '--project-status-map') {
       fail('argument', '--project-status-map is no longer supported: the Project board status is leading and labels never drive status. Use --project-status-options FILE (JSON with the status option names) instead.');
     }
@@ -163,7 +163,6 @@ function operationsFromCatalog(repoRoot, config, baselines = {}) {
       reviewModel: config.modelDefaults.review,
       projectOwner: config.extensions?.['board-sync']?.owner ?? '',
       projectNumber: config.extensions?.['board-sync']?.number ?? '',
-      projectStatusField: config.extensions?.['board-sync']?.statusField ?? '',
       projectStatusInProgress: config.extensions?.['board-sync']?.statusOptions.inProgress ?? '',
       projectStatusInReview: config.extensions?.['board-sync']?.statusOptions.inReview ?? '',
     });
@@ -293,7 +292,6 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
   let projectAdapt = false;
   if (options.boardSync) {
     const existingBoard = existing?.extensions?.['board-sync'];
-    options.board.statusField ??= existingBoard?.statusField ?? 'Status';
     if (Object.hasOwn(options.board, 'statusMap')) {
       fail('extension_status_map_removed', 'statusMap is no longer supported: the Project board status is leading. Pass statusOptions instead.');
     }
@@ -375,7 +373,6 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
       });
       projectSchema = inspectBoardProjectSchema(accessRepository, {
         ...resolved,
-        statusField: options.board.statusField,
         statusOptions: options.board.statusOptions,
       }, {
         ...injected,
@@ -387,8 +384,8 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
       if (projectAdapt && !options.adaptProject && !options.dryRun) {
         fail('project_adapt_required', translate(language, 'project_adapt_required', {
           number: verifiedProject.number,
-          field: options.board.statusField,
-          missing: projectSchema.missingOptions.join(', ') || options.board.statusField,
+          field: STATUS_FIELD_NAME,
+          missing: projectSchema.missingOptions.join(', ') || STATUS_FIELD_NAME,
         }).text, { localized: true });
       }
       projectState = 'EXISTING_PROJECT';
@@ -509,7 +506,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           deferred: projectState === 'PLANNED_CREATE',
           owner: config.extensions['board-sync'].owner,
           number: projectCreation ? '{{PROJECT_NUMBER}}' : config.extensions['board-sync'].number,
-          field: config.extensions['board-sync'].statusField,
+          field: STATUS_FIELD_NAME,
           options: [...new Set(Object.values(config.extensions['board-sync'].statusOptions))],
           approval: projectAdapt
             ? (options.adaptProject ? 'explicit' : 'required')
@@ -589,7 +586,7 @@ export function applyPlan(
   if (plan.projectAdaptRequired && plan.projectAdapt !== true) {
     fail('project_adapt_required', translate(plan.config.language, 'project_adapt_required', {
       number: plan.config.extensions['board-sync'].number,
-      field: plan.config.extensions['board-sync'].statusField,
+      field: STATUS_FIELD_NAME,
       missing: plan.projectSchema?.missingOptions?.join(', ') ?? '',
     }).text, { localized: true });
   }

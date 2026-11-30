@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { HeroesError, INCOMPATIBLE_SQUAD_EXIT, fail } from './errors';
+import { STATUS_FIELD_NAME } from './config';
 import { readUtf8 } from './io';
 import { resolveLanguage, translate } from './messages';
 import { InterruptedError, assertNotInterrupted, activeTerminalSession } from './terminal';
@@ -673,11 +674,11 @@ export function createBoardProject(repository, ownerIdentity, options = {}) {
 export function configureBoardProject(repository, board, options = {}) {
   const owner = repositoryOwner(repository);
   const number = Number(board.number);
-  const fieldName = String(board.statusField ?? '').trim();
+  const fieldName = STATUS_FIELD_NAME;
   const statuses = [...new Set(Object.values(board.statusOptions ?? {}))];
-  if (!fieldName || statuses.length === 0 ||
+  if (statuses.length === 0 ||
       statuses.some((status) => typeof status !== 'string' || !status.trim())) {
-    fail('project_schema', 'Project schema requires a non-empty status field and status option names.');
+    fail('project_schema', 'Project schema requires a status option names.');
   }
   const listed = run('gh', [
     'project', 'field-list', String(number), '--owner', owner, '--format', 'json',
@@ -741,11 +742,11 @@ export function configureBoardProject(repository, board, options = {}) {
 export function inspectBoardProjectSchema(repository, board, options = {}) {
   const owner = repositoryOwner(repository);
   const number = Number(board.number);
-  const fieldName = String(board.statusField ?? '').trim();
+  const fieldName = STATUS_FIELD_NAME;
   const statuses = [...new Set(Object.values(board.statusOptions ?? {}))];
-  if (!Number.isInteger(number) || number <= 0 || !fieldName ||
+  if (!Number.isInteger(number) || number <= 0 ||
       statuses.length === 0 || statuses.some((status) => typeof status !== 'string' || !status.trim())) {
-    fail('project_schema', 'Project schema requires an existing number, status field and status option names.');
+    fail('project_schema', 'Project schema requires an existing number and status option names.');
   }
   const listed = run('gh', [
     'project', 'field-list', String(number), '--owner', owner, '--format', 'json',
@@ -762,6 +763,9 @@ export function inspectBoardProjectSchema(repository, board, options = {}) {
   }
   if (!Array.isArray(fields)) fail('project_schema', 'GitHub Project field discovery returned no fields array.');
   const field = fields.find((candidate) => candidate.name === fieldName);
+  if (field && !Array.isArray(field.options)) {
+    fail('project_schema', `Project field "${fieldName}" exists but is not a single-select field; rename it or choose another Project.`);
+  }
   const present = new Set(field?.options?.map((option) => option.name) ?? []);
   return {
     fieldExists: Boolean(field),
@@ -773,9 +777,8 @@ export function inspectBoardProjectSchema(repository, board, options = {}) {
 
 /**
  * Read-only comparison of every Project of the owner with the Heroes status
- * target. `exact`: field and all target options exist; `adaptable`: the field
- * exists with a partial overlap (missing options can be added); `none`: no
- * usable Status field. Unreadable Projects are skipped, never mutated.
+ * target. `exact`: field and all target options exist; `adaptable`: the Status
+ * field and/or some options are missing and can be added after confirmation. Unreadable Projects are skipped, never mutated.
  */
 export function detectBoardProjects(repository, board, options = {}) {
   const candidates = options.projectCatalog ?? listBoardProjects(repository, options);
@@ -790,11 +793,7 @@ export function detectBoardProjects(repository, board, options = {}) {
       if (!(error instanceof HeroesError) || ['gh_cli_missing', 'gh_project_scope'].includes(error.code)) throw error;
       continue;
     }
-    const target = new Set(Object.values(board.statusOptions ?? {}));
-    const overlap = target.size - schema.missingOptions.length;
-    const kind = !schema.fieldExists ? 'none'
-      : schema.missingOptions.length === 0 ? 'exact'
-        : overlap > 0 ? 'adaptable' : 'none';
+    const kind = schema.fieldExists && schema.missingOptions.length === 0 ? 'exact' : 'adaptable';
     detected.push({
       number,
       title: String(project.title ?? project.name ?? 'Project'),

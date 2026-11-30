@@ -137,7 +137,6 @@ function projectConfiguration() {
   const required = [
     'HEROES_PROJECT_OWNER',
     'HEROES_PROJECT_NUMBER',
-    'HEROES_PROJECT_STATUS_FIELD',
     'HEROES_PROJECT_STATUS_MAP',
   ];
   if (required.some((name) => !process.env[name])) throw new Error('complete project configuration is required');
@@ -184,15 +183,15 @@ if (projectConfig) {
     'project', 'field-list', process.env.HEROES_PROJECT_NUMBER,
     '--owner', process.env.HEROES_PROJECT_OWNER, '--format', 'json',
   ]));
-  const existing = fields.fields.find(({ name }) => name === process.env.HEROES_PROJECT_STATUS_FIELD);
+  const existing = fields.fields.find(({ name }) => name === 'Status');
   if (!existing) {
-    console.log(`${checkOnly ? 'would create' : 'creating'} Project field ${process.env.HEROES_PROJECT_STATUS_FIELD}`);
+    console.log(`${checkOnly ? 'would create' : 'creating'} Project field ${'Status'}`);
     if (!checkOnly) {
       requireProjectWriteAccess();
       gh([
         'project', 'field-create', process.env.HEROES_PROJECT_NUMBER,
         '--owner', process.env.HEROES_PROJECT_OWNER,
-        '--name', process.env.HEROES_PROJECT_STATUS_FIELD,
+        '--name', 'Status',
         '--data-type', 'SINGLE_SELECT',
         '--single-select-options', values.join(','),
       ]);

@@ -165,7 +165,6 @@ test('interactive Companion wizard collects required and opt-in configuration', 
   assert.deepEqual(completed.board, {
     owner: 'owner',
     number: 7,
-    statusField: 'Status',
     statusOptions: DEFAULT_STATUS_OPTIONS,
   });
   assert.deepEqual(selected.slice(0, 3).map(({ label }) => label), [
@@ -728,7 +727,6 @@ test('multiple discovered Projects are selected only through the interactive pic
     explicitModels: {},
     boardSync: true,
     board: {
-      statusField: 'Status',
     },
   }, null, async (label, fallback) => fallback, async (label, choices, current) => {
     selections.push({ label, choices, current });
@@ -769,7 +767,6 @@ test('dry-run board opt-in uses only read checks and writes no active targets', 
       board: {
         owner: 'owner',
         number: 7,
-        statusField: 'Status',
       },
     };
     const injected = {
@@ -817,7 +814,7 @@ test('Project access failure blocks board installation before its first write', 
     assert.throws(() => buildInstallPlan(root, {
       ...options,
       boardSync: true,
-      board: { number: 9, statusField: 'Status' },
+      board: { number: 9 },
     }, {
       spawn(command, args) {
         if (args[0] === 'auth') return commandResult("- Token scopes: 'repo', 'project'\n");
@@ -879,7 +876,6 @@ test('mutating board installation rechecks Project access immediately before wri
       boardSync: true,
       board: {
         number: 9,
-        statusField: 'Status',
       },
     }, gate);
     denyProject = true;
@@ -922,7 +918,6 @@ test('Project board activation verifies write rights before any file mutation', 
       boardSync: true,
       board: {
         number: 9,
-        statusField: 'Status',
       },
     }, gate), (error) => {
       assert.match(error.message, /403/iu);
@@ -1111,7 +1106,6 @@ test('interactive picker resolves fresh markerless team and routing, then safely
       board: {
         owner: 'owner',
         number: 3,
-        statusField: 'Status',
       },
     };
     const first = buildInstallPlan(root, boardOptions, boardInjected);
