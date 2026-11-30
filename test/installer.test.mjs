@@ -105,7 +105,7 @@ test('interactive Companion wizard collects required and opt-in configuration', 
     ['Deployment branch count (1-3)', '2'],
     ['Deployment branch 1', 'main'],
     ['Deployment branch 2', 'int'],
-    ['Review baseline commit (optional; blank keeps the configured value)', ''],
+    ['From which commit should reviews count changes? Usually leave empty: then only what the PR changes compared to its target branch counts (a saved value is kept).', ''],
     ['Enable optional Project board sync (y/N)', 'y'],
     ['Project status field', 'Status'],
   ]);

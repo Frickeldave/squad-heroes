@@ -4,6 +4,8 @@
 
 `.squad/heroes.json` ist die einzige Companion-Metadaten-Datei. Schema v1 enthält den unveränderlichen Profilwert `001`, Repository, Branches, Sprache, Flow-Modelle, Ownership, Extensions und Recovery. Unbekannte Schlüssel, Werte oder Typfehler stoppen fail-closed. Ein vorhandener Wert `typescript-development` wird beim nächsten Plan einmalig zu `001` migriert.
 
+`reviewBaseline` ist optional (`--review-baseline`): eine vollständige Commit-ID, die den Startpunkt von Reviews ersetzt. Leer lassen: Ein Review umfasst dann nur, was der Pull Request gegenüber seinem Ziel-Branch ändert. `start-review --baseline SHA` überschreibt ihn für einen einzelnen Lauf.
+
 `recovery.targets` speichert SHA-256-Baselines und bestätigte Entscheidungen der aktiven Ziele. Diese Daten ersetzen nie `.squad/plugins/*`. Der Installer liest den State im Consumer; bei Updates erscheinen Bestandswerte sichtbar als Vorgaben.
 
 ## Profile

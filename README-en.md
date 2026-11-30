@@ -62,7 +62,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
 - `--help` follows the same product-language rule. Both `--language de --help` and `--help --language de` are supported. Installer help never derives its language from the help text of another CLI.
 - The Companion requires exactly one stable `<!-- version: X.Y.Z -->` marker in `.github/agents/squad.agent.md`, version 2.0.0 or later.
 - Before menus, it checks `gh`, host authentication, account, repository permissions, and read-only Project API access. The writable `project` scope is required even for dry-run without board sync.
-- Profile, language, branches, and the optional review baseline remain explicit. A baseline must resolve to a local commit.
+- Profile, language, branches, and the optional review start commit remain explicit. Leave the start commit empty: a review then covers only what the pull request changes compared to its target branch. A start commit, if set, must be a local commit and replaces that starting point.
 - TTY selection uses arrows or `j`/`k`, Enter, Escape, and `q`; numeric input is not a selection method.
 - Plans are concise: additions, merges, Project actions, no-ops, and totals. Raw JSON is opt-in through `--plan-json` or `--json-plan`.
 - Local conflicts stop before writes. The TTY explains each target in plain language and selects the recommended merge. Details are optional and bounded; CI supplies internal decisions with `--decisions`.

@@ -120,7 +120,7 @@
   "deployment_branch_count": "Anzahl der Deployment-Branches (1-3)",
   "deployment_branch_invalid": "Die Anzahl der Deployment-Branches muss 1, 2 oder 3 sein.",
   "deployment_branch_prompt": "Deployment-Branch {number}",
-  "review_baseline_prompt": "Review-Baseline-Commit (optional; leer übernimmt den gespeicherten Wert)",
+  "review_baseline_prompt": "Ab welchem Commit sollen Reviews Änderungen zählen? Normalerweise leer lassen: dann zählt, was der PR gegenüber seinem Ziel-Branch ändert (gespeicherter Wert bleibt erhalten).",
   "board_sync_prompt": "Optionale Project-Board-Synchronisierung aktivieren (j/N)",
   "project_type_required": "--project-type 001 ist für eine nicht-interaktive Erstinstallation erforderlich.",
   "conflict_invalid_recommendation": "Die Konfliktempfehlung ist ungültig.",
