@@ -35,12 +35,7 @@ test('0.13.1 plugin preflight exits 2 with safe update guidance', () => {
     ], { encoding: 'utf8' });
     const output = `${result.stdout}\n${result.stderr}`;
     assert.equal(result.status, 2);
-    assert.match(output, /minimum Squad version 2\.0\.0 is required; detected "0\.13\.1"/u);
-    assert.match(output, /squad upgrade --self/u);
-    assert.match(output, /sudo sh -c 'umask 022/u);
-    assert.match(output, /--allow-scripts=@bradygaster\/squad-cli,node-pty,koffi,protobufjs/u);
-    assert.match(output, /not by running Squad itself under sudo/u);
-    assert.match(output, /command -v squad/u);
+    assert.match(output, /needs Squad 2\.0\.0 or newer\. Detected:.*repository marker: 0\.13\.1 \(too old\)/u);
     assert.match(output, /squad upgrade/u);
     assert.doesNotMatch(output, /ghp_|github_pat_|Authorization\s*:\s*Bearer/iu);
   } finally {
@@ -364,11 +359,13 @@ for (const [label, source, detected] of [
     const before = readdirSync(root).sort();
     try {
       assert.equal(detectSquadVersion(root), detected);
-      assert.throws(() => assertSquadCompatibility(root), (error) =>
-        error.message.includes(`ERROR: squad-heroes minimum Squad version 2.0.0 is required; detected "${detected}".`) &&
-        error.message.includes('`squad upgrade --self`') &&
-        error.message.includes('--allow-scripts=@bradygaster/squad-cli,node-pty,koffi,protobufjs') &&
-        error.message.includes('not by running Squad itself under sudo') &&
+      assert.throws(() => assertSquadCompatibility(root, { spawn: cliSpawn('2.0.3') }), (error) =>
+        error.message.includes('repository marker:') &&
+        true &&
+        error.message.includes('run `squad upgrade` inside the target repository') &&
+        !error.message.includes('--self') &&
+        !error.message.includes('sudo') &&
+        error.details.repo === detected &&
         error.details.exitCode === 2
       );
       assert.deepEqual(readdirSync(root).sort(), before);
@@ -378,3 +375,49 @@ for (const [label, source, detected] of [
     }
   });
 }
+
+function cliSpawn(version) {
+  return () => (version
+    ? { status: 0, stdout: `${version}\n` }
+    : { status: null, error: Object.assign(new Error('spawn squad ENOENT'), { code: 'ENOENT' }) });
+}
+
+test('CLI missing or too old with valid repo marker is not probed unless requested', () => {
+  const root = fixture('2.0.1');
+  try {
+    assert.equal(assertSquadCompatibility(root, { spawn: cliSpawn(null) }), '2.0.1');
+    assert.throws(() => assertSquadCompatibility(root, { probeCli: true, spawn: cliSpawn('1.9.0') }), (error) =>
+      error.message.includes('Squad CLI: 1.9.0 (too old)') &&
+      error.message.includes('squad upgrade --self') &&
+      !error.message.includes('inside the target repository'));
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('repo marker missing with working CLI points to squad upgrade in the repo only', () => {
+  const root = fixture('invalid-placeholder');
+  write(root, '.github/agents/squad.agent.md', '# Squad\n');
+  try {
+    assert.throws(() => assertSquadCompatibility(root, { spawn: cliSpawn('2.0.3') }), (error) =>
+      error.message.includes('repository marker: missing') &&
+      error.message.includes('inside the target repository') &&
+      !error.message.includes('--self') && !error.message.includes('sudo'));
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('CLI missing and repo marker missing give both steps, CLI first (de)', () => {
+  const root = fixture('invalid-placeholder');
+  write(root, '.github/agents/squad.agent.md', '# Squad\n');
+  try {
+    assert.throws(() => assertSquadCompatibility(root, { language: 'de', spawn: cliSpawn(null) }), (error) =>
+      error.message.includes('Squad-CLI: nicht gefunden') &&
+      error.message.includes('Repo-Marker: fehlt') &&
+      error.message.indexOf('1. Die Squad-CLI') >= 0 &&
+      error.message.indexOf('2. Die Squad-Dateien') > error.message.indexOf('1. Die Squad-CLI'));
+  } finally {
+    cleanup(root);
+  }
+});

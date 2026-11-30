@@ -1251,7 +1251,7 @@ test('unsupported version changed between plan and write aborts before mutation'
   try {
     const plan = buildInstallPlan(root, options, injected);
     write(root, '.github/agents/squad.agent.md', '<!-- version: 0.13.1 -->\n');
-    assert.throws(() => applyPlan(root, plan, {}, injected), /Installation aborted before mutation/);
+    assert.throws(() => applyPlan(root, plan, {}, injected), /Nothing was changed/);
     assert.equal(existsSync(path.join(root, '.squad/heroes.json')), false);
   } finally {
     cleanup(root);

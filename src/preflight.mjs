@@ -48,14 +48,52 @@ export function detectSquadVersion(repoRoot) {
   return stableSemVer(value) ? value : 'invalid';
 }
 
-export function assertSquadCompatibility(repoRoot, options = {}) {
-  const detected = detectSquadVersion(repoRoot);
+export function detectSquadCli(options = {}) {
+  const runner = options.spawn ?? spawnSync;
+  let result;
+  try {
+    result = runner('squad', ['--version'], { encoding: 'utf8', env: options.env ?? process.env });
+  } catch {
+    return 'missing';
+  }
+  if (result?.error || result?.status !== 0) return 'missing';
+  const version = String(result.stdout ?? '').match(/\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?/u)?.[0];
+  return version ?? 'unreadable';
+}
+
+const squadVersionOk = (detected) => {
   const version = stableSemVer(detected);
-  if (version && compareVersions(version, stableSemVer(SQUAD_MIN_VERSION)) >= 0) return detected;
+  return Boolean(version) && compareVersions(version, stableSemVer(SQUAD_MIN_VERSION)) >= 0;
+};
+
+// The CLI is probed only when the repository marker is unusable, so a valid
+// marker never depends on `squad` being on the PATH.
+export function assertSquadCompatibility(repoRoot, options = {}) {
+  const repo = detectSquadVersion(repoRoot);
+  const repoOk = squadVersionOk(repo);
+  if (repoOk && !options.probeCli) return repo;
+  const cli = detectSquadCli(options);
+  const cliOk = squadVersionOk(cli);
+  if (repoOk && cliOk) return repo;
+  const lang = language(options);
+  const t = (id, values) => translate(lang, id, values).text;
+  const repoText = ['missing', 'invalid', 'multiple'].includes(repo)
+    ? t(`squad_marker_${repo}`)
+    : t('squad_version_old', { version: repo });
+  const cliText = ['missing', 'unreadable'].includes(cli)
+    ? t(`squad_cli_${cli}`)
+    : t(cliOk ? 'squad_cli_version' : 'squad_version_old', { version: cli });
+  const detected = [
+    t('squad_detected_cli', { value: cliText }),
+    t('squad_detected_repo', { value: repoText }),
+  ].join('; ');
+  const steps = [...(cliOk ? [] : [t('squad_step_cli')]), ...(repoOk ? [] : [t('squad_step_repo')])]
+    .map((step, index, all) => (all.length > 1 ? `${index + 1}. ${step}` : step))
+    .join('\n');
   throw new HeroesError(
     'squad_version',
-    translate(language(options), 'squad_incompatible', { detected }).text,
-    { detected, exitCode: INCOMPATIBLE_SQUAD_EXIT, localized: true }
+    t('squad_incompatible', { detected, steps }),
+    { detected: repo, cli, repo, exitCode: INCOMPATIBLE_SQUAD_EXIT, localized: true }
   );
 }
 

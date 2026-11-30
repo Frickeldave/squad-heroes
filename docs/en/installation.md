@@ -150,7 +150,15 @@ That replaces only the plugin distribution. Active Companion targets change only
 
 ## Repair the Squad launcher
 
-First run `squad upgrade --self` as the normal user. For `EACCES` or `EPERM` from a root-owned global npm package:
+The installer names what is missing (`Squad CLI: …; repository marker: …`) and prints only the needed step:
+
+| Detected | Step |
+| --- | --- |
+| Squad CLI missing or older than 2.0.0 | `squad upgrade --self` (below), restart the terminal |
+| CLI fine, repository marker missing or older than 2.0.0 (for example an emptied repository) | `squad upgrade` inside the target repository; no `--self`, no `sudo` |
+| Both | first the CLI, then the repository |
+
+The CLI is only probed when the repository marker is unusable. For the CLI case, run `squad upgrade --self` as the normal user. For `EACCES` or `EPERM` from a root-owned global npm package:
 
 ```bash
 sudo sh -c 'umask 022 && exec npm install -g --allow-scripts=@bradygaster/squad-cli,node-pty,koffi,protobufjs @bradygaster/squad-cli@latest'

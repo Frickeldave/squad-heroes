@@ -150,7 +150,15 @@ Das ersetzt nur die Plugin-Distribution. Aktive Companion-Ziele aktualisieren si
 
 ## Squad-Launcher reparieren
 
-Zuerst `squad upgrade --self` als normaler Benutzer ausführen. Bei `EACCES` oder `EPERM` eines root-eigenen globalen npm-Pakets:
+Der Installer nennt, was fehlt (`Squad-CLI: …; Repo-Marker: …`), und zeigt nur den nötigen Schritt:
+
+| Erkannt | Schritt |
+| --- | --- |
+| Squad-CLI fehlt oder älter als 2.0.0 | `squad upgrade --self` (unten), Terminal neu starten |
+| CLI ok, Repo-Marker fehlt oder älter als 2.0.0 (z. B. geleertes Repository) | `squad upgrade` im Ziel-Repository; kein `--self`, kein `sudo` |
+| Beides | zuerst die CLI, dann das Repository |
+
+Die CLI wird nur geprüft, wenn der Repo-Marker unbrauchbar ist. Für den CLI-Fall `squad upgrade --self` als normaler Benutzer ausführen. Bei `EACCES` oder `EPERM` eines root-eigenen globalen npm-Pakets:
 
 ```bash
 sudo sh -c 'umask 022 && exec npm install -g --allow-scripts=@bradygaster/squad-cli,node-pty,koffi,protobufjs @bradygaster/squad-cli@latest'
