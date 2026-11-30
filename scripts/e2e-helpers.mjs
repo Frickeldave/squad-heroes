@@ -72,7 +72,7 @@ export function parseArgs(argv) {
 
 export const HELP = `Verwendung: npm run e2e -- [Schalter]
 
-Spielt docs/de/testplan-snake.md gegen GitHub durch (legt ein privates Testrepo an und löscht es am Ende).
+Spielt docs/de/testplan-snake-automated.md (Gegenstück: testplan-snake-manuell.md) gegen GitHub durch (legt ein privates Testrepo an und löscht es am Ende).
 Läuft NICHT in npm run check und nicht in CI.
 
   --stage stubs|real|all   stubs: Flows mit deterministischem Copilot-Ersatz (Standard); real: echtes Modell ${MODEL}; all: beide nacheinander

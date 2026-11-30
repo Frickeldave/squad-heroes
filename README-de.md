@@ -106,8 +106,7 @@ cmp /pfad/zum/squad-heroes/dist/companion/scripts/install \
 - [Benutzerhandbuch](docs/de/benutzerhandbuch.md): Tagesablauf mit `start-reqeng`, `start-work`, `start-review`, Gates und FAQ
 - [Workflows](docs/de/workflows.md): CI, Release, Badges, ReqEng und Board-Sync
 - [Nicht-Ziele](docs/de/nicht-ziele.md)
-- [End-to-End-Testplan](docs/de/testplan-snake.md) und [Issue-Vorlage](docs/de/testplan-snake-issue.md)
-- [E2E-Test (npm run e2e)](docs/de/e2e-test.md)
+- [Manueller Testplan](docs/de/testplan-snake-manuell.md), [automatisierter Testplan](docs/de/testplan-snake-automated.md) (`npm run e2e`) und [Issue-Vorlage](docs/de/testplan-snake-issue.md)
 
 ## Entwicklung
 

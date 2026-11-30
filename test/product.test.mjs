@@ -104,8 +104,8 @@ test('documentation has parallel chapters and concise localized README entry poi
     ['benutzerhandbuch.md', 'user-guide.md'],
     ['recovery.md', 'recovery.md'],
     ['nicht-ziele.md', 'non-goals.md'],
-    ['testplan-snake.md', 'testplan-snake.md'],
-    ['e2e-test.md', 'e2e-test.md'],
+    ['testplan-snake-manuell.md', 'testplan-snake-manual.md'],
+    ['testplan-snake-automated.md', 'testplan-snake-automated.md'],
   ];
   for (const [de, en] of pairs) {
     const german = readFileSync(path.join(root, 'docs/de', de), 'utf8');
@@ -145,7 +145,7 @@ test('documentation has parallel chapters and concise localized README entry poi
 test('installation docs and test plans distinguish plugin and Companion dry-runs', () => {
   for (const language of ['de', 'en']) {
     const installation = readFileSync(path.join(root, 'docs', language, 'installation.md'), 'utf8');
-    const testplan = readFileSync(path.join(root, 'docs', language, 'testplan-snake.md'), 'utf8');
+    const testplan = readFileSync(path.join(root, 'docs', language, 'testplan-snake-' + (language === 'de' ? 'manuell' : 'manual') + '.md'), 'utf8');
     assert.match(installation, /squad plugin dry-run/u);
     assert.match(installation, /companion\/scripts\/install[\s\S]*--dry-run/u);
     assert.match(installation, /scripts\/start-work\.mjs/u);
@@ -163,11 +163,11 @@ test('documentation and runtime copy describe two separate installation phases',
     'docs/de/installation.md',
     'docs/de/recovery.md',
     'docs/de/sicherheit.md',
-    'docs/de/testplan-snake.md',
+    'docs/de/testplan-snake-manuell.md',
     'docs/en/installation.md',
     'docs/en/recovery.md',
     'docs/en/security.md',
-    'docs/en/testplan-snake.md',
+    'docs/en/testplan-snake-manual.md',
     'resources/messages.de.json',
     'resources/messages.en.json',
     'scripts/install.mjs',
@@ -187,8 +187,8 @@ test('documentation and runtime copy describe two separate installation phases',
 
 test('Snake runbooks stay executable and use supplied issue bodies', () => {
   const pairs = [
-    ['docs/de/testplan-snake.md', 'docs/de/testplan-snake-issue.md'],
-    ['docs/en/testplan-snake.md', 'docs/en/testplan-snake-issue.md'],
+    ['docs/de/testplan-snake-manuell.md', 'docs/de/testplan-snake-issue.md'],
+    ['docs/en/testplan-snake-manual.md', 'docs/en/testplan-snake-issue.md'],
   ];
   const expectedHeadings = 10;
   for (const [planFile, issueFile] of pairs) {

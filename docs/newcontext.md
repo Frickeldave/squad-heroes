@@ -1,0 +1,63 @@
+# Übergabe für eine neue Session (intern)
+
+Interne Übergabe, nicht in den READMEs verlinkt und nicht Teil der Paritätstests (nur deutsch). Stand: 2026-11-30.
+
+## Ziel und Kontext
+
+- Issue #329 in `adesso-dzadjhac/CRAFT-webshell`: Workflow überarbeiten, Skripte updaten, Add-ons ersetzen.
+- Draft-PR #333 → `dev`, Branch `feat/issue-329-workflow-uberarbeiten-scripte-updaten-addons-ers`, Worktree `/home/dakoenig/CRAFT-webshell_IS_329`.
+- Der Code liegt im separaten Repo `/home/dakoenig/squad-heroes` (Branch `main`). Nur lokale Commits, nicht gepusht; Push auf `Frickeldave/squad-heroes` ist nicht möglich (403).
+- Issue-Kommentar bisher: https://github.com/adesso-dzadjhac/CRAFT-webshell/issues/329#issuecomment-7278717512
+
+## Rollen und Regeln
+
+- Der Squad-Coordinator dispatcht, er implementiert nie selbst. Nick (`squad:nick`) schreibt Code, Maria die Doku.
+- Vor Abschluss einen Issue-Kommentar posten (Validierung und Ergebnis).
+- Vorrangordnung: `no_sync/supplierpulse` > `no_sync/issue-973.md` > Session-Entscheidungen.
+
+## Commits seit f47a285
+
+24fda23 (Start-Flows: Gates, Worktree, tmux), ad0452a (Sync nur bei Merge in den Integrations-Branch, GraphQL-Closing-Refs), 88ce7eb (lange de/en-Prompts, fixreviewcomments, gettimes, BLUEPRINT), 131cd5d (PR-Template, PR_REQUIREMENTS, Governance, 4 Skills, pr-target-guard, label-enforce), 7d049f7 (Doku: Benutzerhandbuch), 31b1793 (Doku: generische Plan-Zahlen), 860656b (go:yes-Gate, PR-Work-Gate, Reviewer-Hinweis, Board-Sync-Variable), ea3ee9f (Doku: Flag-Tabelle, go:yes, Variable), c197f9c (E2E-Script `npm run e2e`), plus der Doku-Commit „Testpläne: manuell/automatisiert“ (diese Datei).
+
+## Architektur-Eckdaten
+
+- 8 feste Status: Backlog, Needs Research, Ready to Implement, In Progress, In Review, Blocked, Done, Cancelled. Das Feld heißt immer `Status`.
+- Board-Status ist führend, Labels treiben ihn nie. `go:yes` ist die menschliche Freigabe und ein Gate (`start-work` prüft es immer, auch ohne Board; `heroes-configure` legt das Label an).
+- Automatisch schreibt nur: `start-reqeng` (→ Needs Research), `start-work` (→ In Progress) und der Sync (In Progress → In Review bei Merge in den Integrations-Branch). Done, Blocked und Cancelled sind menschlich.
+- Manuell im Project: sechs Built-in-Workflows deaktivieren, „Item added to project“ auf Set Status → Backlog stellen, Spalten Done/Cancelled ausblenden (nicht per API möglich).
+- Installer führend: keine Legacy-Migration, jeder Prompt hat einen Schalter, ein globaler Konfliktentscheid (merge/heroes/keep/cancel), Preflight vor der ersten Frage, kein Push.
+- `deploymentBranches[0]` ist der Integrations-Branch. Der Installer setzt die Repo-Variable `HEROES_BOARD_SYNC=enabled` (Admin-Recht nötig, `--no-board-sync-variable` überspringt).
+- Flows: `npm run start-reqeng|start-work|start-review IS<n>` (PR<n> nur als Alternative bei Review). Exit-Codes 0/1/2/64.
+- Squad-Version: der Repo-Marker in `.github/agents/squad.agent.md` zählt zuerst, die CLI wird nur bei Fehlen geprüft.
+
+## Build-Hygiene
+
+- `npm run check` (Manifest, validate-product, Tests, Manifest-Diff), `node scripts/validate-product.mjs`, `npm run manifest` bei Änderungen am Companion.
+- Bekannte umgebungsabhängige Tests: „non-TTY startup performs repository preflight before model flag validation“ und „release gate enforces exactly one label…“. Sie schlagen auch ohne eigene Änderungen fehl (gh-Umgebung).
+
+## gh-Accounts
+
+- `frickeldave-test`, `david-koenig_adessose`, `Frickeldave`. Wechsel: `gh auth switch -u NAME`.
+- Scopes `repo`, `project`, `workflow`, `delete_repo`; fehlend: `gh auth refresh -h github.com -s delete_repo`.
+
+## E2E-Stand
+
+- Das Script (c197f9c) ist noch nie live gelaufen. Ungetestet: Repo-/Project-/Issue-Anlage, Status-Assertions, Sync-Watch, echtes Aufräumen, Stage mit `mai-code-2`, Reviewer-/Einladungspfad, TTY-Pausen, Account-Wechsel.
+- Plan: erst `npm run e2e -- --preflight-only`, dann `--stage stubs`, Fehler gemeinsam beheben, dann real mit `mai-code-2`.
+- Self-Review ist nicht möglich (nur ein Account `Frickeldave`): Review per Kommentar, Merge manuell oder mit `--admin`.
+- Testpläne: [manuell](de/testplan-snake-manuell.md), [automatisiert](de/testplan-snake-automated.md), gemeinsame [Issue-Vorlage](de/testplan-snake-issue.md).
+
+## Offene Punkte
+
+- `HEROES_BOARD_SYNC` wird evtl. auch bei `deferred`/noch nicht existierendem Project gesetzt – prüfen.
+- Das E2E-Script ruft `start-review PR<n>` statt `IS<n>` auf und nutzt die deutsche Issue-Vorlage auch für englische Läufe.
+- Companion-Meldungen nur englisch. Start-Skripte nur über Gates/Helper getestet, TTY-Wizard ungetestet.
+- PR-Beschreibung #333 und Issue-Kommentar nach den letzten Commits aktualisieren.
+
+## Nächste Schritte
+
+- [ ] `npm run check` und `validate-product` prüfen, Umgebungsfehler von echten unterscheiden.
+- [ ] `npm run e2e -- --preflight-only`, dann `--stage stubs`; Fehler beheben (Nick).
+- [ ] Danach `--stage real` mit `mai-code-2`.
+- [ ] HEROES_BOARD_SYNC bei deferred-Project prüfen; E2E `start-review IS<n>` angleichen.
+- [ ] PR-Beschreibung #333 und Issue-Kommentar aktualisieren, dann Abschluss melden.

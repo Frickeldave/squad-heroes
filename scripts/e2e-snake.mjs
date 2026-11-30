@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Interactive end-to-end run of docs/de/testplan-snake.md against GitHub. Not part of `npm run check`.
+// Interactive end-to-end run of docs/de/testplan-snake-automated.md (manual counterpart: testplan-snake-manuell.md) against GitHub. Not part of `npm run check`.
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
