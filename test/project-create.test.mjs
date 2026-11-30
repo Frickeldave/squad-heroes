@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { applyPlan, buildInstallPlan, parseInstallArguments } from '../src/installer.mjs';
+import { applyPlan, buildInstallPlan, parseInstallArguments, printPlan } from '../src/installer.mjs';
 import { completeInteractiveOptions } from '../scripts/install.mjs';
-import { resolveProjectOwnerForCreate, validateProjectTitle } from '../src/preflight.mjs';
+import { detectBoardProjects, resolveProjectOwnerForCreate, validateProjectTitle } from '../src/preflight.mjs';
+import { DEFAULT_STATUS_OPTIONS } from '../src/config.mjs';
 import { cleanup, commandResult, fixture } from './helpers.mjs';
 
 const base = {
@@ -21,7 +22,6 @@ const base = {
   projectTitle: 'squad-heroes-snake',
   board: {
     statusField: 'Status',
-    statusMap: { 'go:yes': 'Ready', 'go:done': 'Done' },
   },
 };
 
@@ -31,9 +31,11 @@ function githubFixture({
   failCreate = false,
   failAfterCreate = false,
   missingAfterCreate = false,
+  fields = {},
 } = {}) {
   const calls = [];
   let created = false;
+  let configured = false;
   const spawn = (command, args, options = {}) => {
     calls.push({ command, args, options });
     if (args[0] === 'auth') return commandResult("- Token scopes: 'repo', 'project'\n");
@@ -47,7 +49,7 @@ function githubFixture({
       }));
     }
 
-    if (args[0] === 'project' && args[1] === 'view') return commandResult('{"number":42,"id":"P42"}\n');
+    if (args[0] === 'project' && args[1] === 'view') return commandResult(`{"number":${args[2] ?? 42},"id":"P${args[2] ?? 42}"}\n`);
     if (args[0] === 'api' && args[1] === 'graphql') {
       const text = args.join(' ');
       if (text.includes('isViewer')) {
@@ -75,9 +77,14 @@ function githubFixture({
       if (text.includes('linkProjectV2ToRepository')) return commandResult('{"data":{"linkProjectV2ToRepository":{"clientMutationId":"1"}}}\n');
       if (text.includes('updateProjectV2Field')) return commandResult('{"data":{"updateProjectV2Field":{"projectV2Field":{"id":"F1"}}}}\n');
     }
-    if (args[0] === 'project' && args[1] === 'field-list') return commandResult('{"fields":[]}\n');
+    if (args[0] === 'project' && args[1] === 'field-list') {
+      return commandResult(JSON.stringify({
+        fields: configured ? statusField(Object.values(DEFAULT_STATUS_OPTIONS)) : fields[args[2]] ?? [],
+      }));
+    }
     if (args[0] === 'project' && args[1] === 'field-create') {
       if (failAfterCreate) return { status: 1, stdout: '', stderr: 'schema unavailable' };
+      configured = true;
       return commandResult('{"id":"F1"}\n');
     }
     return commandResult();
@@ -193,10 +200,7 @@ test('explicit zero Project flags use safe schema defaults during dry-run', () =
     const result = applyPlan(root, plan, { dryRun: true }, gh);
     assert.equal(result.changed, 0);
     assert.equal(plan.config.extensions['board-sync'].statusField, 'Status');
-    assert.deepEqual(plan.config.extensions['board-sync'].statusMap, {
-      'go:yes': 'Ready',
-      'go:done': 'Done',
-    });
+    assert.deepEqual(plan.config.extensions['board-sync'].statusOptions, DEFAULT_STATUS_OPTIONS);
   } finally { cleanup(root); }
 });
 
@@ -206,7 +210,6 @@ test('zero Project interactive flow collects planned config without a token prom
   const asked = [];
   const answers = new Map([
     ['Project status field', 'Status'],
-    ['Project status map JSON', JSON.stringify(base.board.statusMap)],
   ]);
   try {
     const options = await completeInteractiveOptions({
@@ -366,7 +369,7 @@ test('noninteractive zero-Project mode requires unambiguous create flags', () =>
 
 test('Project commands never emit token values and explicit existing numbers keep working', () => {
   const root = fixture();
-  const gh = githubFixture({ projects: [{ number: 7, title: 'Existing' }] });
+  const gh = githubFixture({ projects: [{ number: 7, title: 'Existing' }], fields: { 7: statusField(Object.values(DEFAULT_STATUS_OPTIONS)) } });
   try {
     const options = { ...structuredClone(base), createProject: false, createProjectApproved: false, projectTitle: null, board: { ...base.board, number: 7 } };
     const plan = buildInstallPlan(root, options, gh);
@@ -374,5 +377,168 @@ test('Project commands never emit token values and explicit existing numbers kee
     assert.equal(plan.operations.some((op) => op.externalAction === 'create-project'), false);
     const serialized = JSON.stringify(gh.calls);
     assert.doesNotMatch(serialized, /GH_TOKEN|ghp_|token=/u);
+  } finally { cleanup(root); }
+});
+
+const statusField = (names) => [{
+  id: 'F1', name: 'Status', options: names.map((name, index) => ({ id: `O${index}`, name })),
+}];
+const targetNames = Object.values(DEFAULT_STATUS_OPTIONS);
+const detectionProjects = [
+  { number: 7, title: 'Exact' },
+  { number: 8, title: 'Partial' },
+  { number: 9, title: 'Unrelated' },
+];
+const detectionFields = {
+  7: statusField([...targetNames, 'Extra']),
+  8: statusField(['Todo', 'In Progress', 'Done']),
+  9: [{ id: 'F9', name: 'Priority', options: [{ id: 'P1', name: 'High' }] }],
+};
+const writes = (gh) => gh.calls.filter(({ args, options }) =>
+  /createProjectV2|updateProjectV2Field|linkProjectV2ToRepository/u.test(`${args.join(' ')} ${options?.input ?? ''}`) ||
+  (args[0] === 'project' && ['field-create', 'item-edit', 'item-add', 'create'].includes(args[1])));
+const wizardOptions = (extra = {}) => ({
+  ...structuredClone(base),
+  projectTitle: null,
+  createProject: false,
+  createProjectApproved: false,
+  board: {},
+  ...extra,
+});
+
+test('Project detection classifies exact, adaptable and unrelated Projects read-only', () => {
+  const gh = githubFixture({ projects: detectionProjects, fields: detectionFields });
+  const detected = detectBoardProjects('frickeldave-test/squad-heroes-snake', {
+    statusField: 'Status', statusOptions: DEFAULT_STATUS_OPTIONS,
+  }, { ...gh, projectCatalog: detectionProjects });
+  assert.deepEqual(detected.map(({ number, kind }) => [number, kind]), [[7, 'exact'], [8, 'adaptable'], [9, 'none']]);
+  assert.deepEqual(detected[0].extraOptions, ['Extra']);
+  assert.deepEqual(detected[1].missingOptions, ['Needs research', 'Ready to Implement', 'In Review', 'Blocked', 'Backlog']
+    .sort((a, b) => targetNames.indexOf(a) - targetNames.indexOf(b)));
+  assert.equal(writes(gh).length, 0);
+  assert.throws(() => detectBoardProjects('frickeldave-test/squad-heroes-snake', {
+    statusField: 'Status', statusOptions: DEFAULT_STATUS_OPTIONS,
+  }, { spawn: () => ({ error: { code: 'ENOENT' } }), projectCatalog: detectionProjects, language: 'en' }),
+  (error) => error.code === 'gh_cli_missing');
+});
+
+test('interactive detection offers an exactly matching Project and dry-run writes nothing', async () => {
+  const root = fixture();
+  const gh = githubFixture({ projects: detectionProjects.slice(0, 1), fields: detectionFields });
+  const asked = [];
+  try {
+    const options = await completeInteractiveOptions(wizardOptions({ dryRun: true }), null,
+      async (label, fallback) => {
+        asked.push(label);
+        return /^Project #7 "Exact"/u.test(label) ? 'y' : fallback;
+      }, async (_label, choices) => choices[0], gh);
+    assert.ok(asked.some((label) => /already matches/u.test(label)));
+    assert.equal(options.board.number, 7);
+    assert.equal(options.createProject, false);
+    assert.ok(!options.adaptProject);
+    const plan = buildInstallPlan(root, options, gh);
+    assert.equal(plan.projectState, 'EXISTING_PROJECT');
+    assert.equal(plan.projectAdaptRequired, false);
+    assert.equal(applyPlan(root, plan, { dryRun: true }, gh).changed, 0);
+    assert.equal(writes(gh).length, 0);
+  } finally { cleanup(root); }
+});
+
+test('interactive detection adapts a partial Project only after confirmation', async () => {
+  const root = fixture();
+  const gh = githubFixture({ projects: detectionProjects.slice(1, 2), fields: detectionFields });
+  try {
+    const declined = await completeInteractiveOptions(wizardOptions(), null,
+      async (label, fallback) => (/^Project #8/u.test(label) ? 'n' : fallback),
+      async (label, choices) => (/Create|create|Companion/u.test(choices[0]) ? choices[0] : choices[0]), gh)
+      .catch((error) => error);
+    assert.ok(declined.createProject === true || declined instanceof Error);
+    assert.equal(writes(gh).length, 0);
+
+    const options = await completeInteractiveOptions(wizardOptions({ dryRun: true }), null,
+      async (label, fallback) => (/^Project #8 "Partial"/u.test(label) ? 'y' : fallback),
+      async (_label, choices) => choices[0], gh);
+    assert.equal(options.board.number, 8);
+    assert.equal(options.adaptProject, true);
+    const plan = buildInstallPlan(root, options, gh);
+    assert.equal(plan.projectAdaptRequired, true);
+    assert.deepEqual(plan.projectSchema.missingOptions.includes('In Review'), true);
+    assert.equal(applyPlan(root, plan, { dryRun: true }, gh).changed, 0);
+    assert.equal(writes(gh).length, 0);
+
+    const real = { ...structuredClone(options), dryRun: false };
+    applyPlan(root, buildInstallPlan(root, real, gh), {}, gh);
+    assert.ok(writes(gh).some(({ options }) => String(options?.input).includes('updateProjectV2Field')));
+  } finally { cleanup(root); }
+});
+
+test('no matching Project offers creation that is planned but never executed in dry-run', async () => {
+  const root = fixture();
+  const gh = githubFixture({ projects: detectionProjects.slice(2), fields: detectionFields });
+  try {
+    const options = await completeInteractiveOptions(wizardOptions({ dryRun: true }), null,
+      async (label, fallback) => (/owner/u.test(label) && /squad-heroes-snake/u.test(label) ? 'y' : fallback),
+      async (_label, choices) => choices[0], gh);
+    assert.equal(options.createProject, true);
+    assert.equal(options.createProjectApproved, false);
+    const plan = buildInstallPlan(root, options, gh);
+    assert.equal(plan.projectState, 'PLANNED_CREATE');
+    assert.equal(applyPlan(root, plan, { dryRun: true }, gh).changed, 0);
+    assert.equal(writes(gh).length, 0);
+  } finally { cleanup(root); }
+});
+
+test('adapting an existing Project needs explicit approval outside dry-run', () => {
+  const root = fixture();
+  const gh = githubFixture({ projects: detectionProjects.slice(1, 2), fields: detectionFields });
+  const withNumber = (extra) => ({
+    ...structuredClone(base), createProject: false, createProjectApproved: false, projectTitle: null,
+    board: { number: 8 }, ...extra,
+  });
+  try {
+    assert.throws(() => buildInstallPlan(root, withNumber(), gh),
+      (error) => error.code === 'project_adapt_required' && /--adapt-project/u.test(error.message));
+    assert.equal(buildInstallPlan(root, withNumber({ dryRun: true }), gh).projectAdaptRequired, true);
+    assert.equal(writes(gh).length, 0);
+    const plan = buildInstallPlan(root, withNumber({ adaptProject: true }), gh);
+    assert.equal(plan.projectAdapt, true);
+  } finally { cleanup(root); }
+});
+
+test('status options are validated and the removed statusMap input is rejected', () => {
+  const root = fixture();
+  const gh = githubFixture({ projects: detectionProjects.slice(0, 1), fields: detectionFields });
+  const withBoard = (board) => ({
+    ...structuredClone(base), createProject: false, createProjectApproved: false, projectTitle: null, board,
+  });
+  try {
+    assert.throws(() => parseInstallArguments(['--project-status-map', 'map.json']),
+      /no longer supported.*--project-status-options/u);
+    assert.throws(() => buildInstallPlan(root, withBoard({ number: 7, statusMap: { 'go:yes': 'Ready' } }), gh),
+      /statusMap is no longer supported/u);
+    assert.throws(() => buildInstallPlan(root, withBoard({
+      number: 7, statusOptions: { ...DEFAULT_STATUS_OPTIONS, done: 'Backlog' },
+    }), gh), /unique/u);
+    const custom = { ...DEFAULT_STATUS_OPTIONS, inReview: 'Review' };
+    assert.deepEqual(
+      buildInstallPlan(root, { ...withBoard({ number: 7, statusOptions: custom }), dryRun: true }, gh)
+        .config.extensions['board-sync'].statusOptions,
+      custom
+    );
+  } finally { cleanup(root); }
+});
+
+test('board sync plan tells the user to disable the built-in Project workflows', () => {
+  const root = fixture();
+  const gh = githubFixture();
+  try {
+    for (const [language, pattern] of [['en', /Manual step.*"Item closed".*"Auto-close issue"/u], ['de', /Manueller Schritt.*„Item closed“.*„Auto-close issue“/u]]) {
+      const plan = buildInstallPlan(root, { ...structuredClone(base), language, dryRun: true }, gh);
+      let output = '';
+      const original = process.stdout.write;
+      process.stdout.write = (chunk) => { output += chunk; return true; };
+      try { printPlan(plan, language, { dryRun: true }); } finally { process.stdout.write = original; }
+      assert.match(output, pattern);
+    }
   } finally { cleanup(root); }
 });

@@ -15,11 +15,12 @@ import {
   assertSquadCompatibility,
   assertReviewBaseline,
   discoverModels,
+  detectBoardProjects,
   preflightGithubAccess,
   resolveBoardProject,
 } from '../src/preflight';
 import { resolveLanguage, translate } from '../src/messages';
-import { PROFILE_ID, PROFILE_NAME } from '../src/config';
+import { DEFAULT_STATUS_OPTIONS, PROFILE_ID, PROFILE_NAME, validateStatusOptions } from '../src/config';
 import { emitKeypressEvents } from 'node:readline';
 import {
   TerminalSession,
@@ -126,7 +127,7 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
 
   if (!options.boardSync && !options.boardSyncExplicit) {
     const current = existing?.extensions?.['board-sync'];
-    const enable = (await ask(wizardText(language, 'board_sync_prompt'), current ? 'y' : 'N')).toLowerCase();
+    const enable = (await ask(wizardText(language, 'board_sync_prompt'), current ? wizardText(language, 'affirmative_default_token') : 'N')).toLowerCase();
     options.boardSync = ['y', 'yes', 'j', 'ja'].includes(enable);
     options.boardSyncExplicit = true;
     assertNotInterrupted(terminal);
@@ -135,9 +136,78 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
     showInstallerSection(terminal, language, 'project');
     const current = existing?.extensions?.['board-sync'];
     const configuredNumber = options.board.number ?? current?.number;
+    options.board.statusField ??= await ask(
+      wizardText(language, 'project_status_field_prompt'),
+      current?.statusField ?? 'Status'
+    );
+    assertNotInterrupted(terminal);
+    if (!options.board.statusOptions) {
+      const answer = await ask(
+        wizardText(language, 'project_status_options_prompt'),
+        JSON.stringify(current?.statusOptions ?? DEFAULT_STATUS_OPTIONS)
+      );
+      try {
+        options.board.statusOptions = JSON.parse(answer);
+      } catch {
+        throw localizedFailure(wizardText(language, 'project_status_options_invalid'));
+      }
+      validateStatusOptions(options.board.statusOptions);
+    }
+    assertNotInterrupted(terminal);
     if (configuredNumber === undefined || configuredNumber === null || configuredNumber === '') {
-      const projects = repositoryAccess.projects;
-      if (projects.length === 0) {
+      const detected = detectBoardProjects(options.repository, options.board, {
+        ...injected,
+        language,
+        account: repositoryAccess.account,
+        projectCatalog: repositoryAccess.projects,
+      });
+      assertNotInterrupted(terminal);
+      const pickProject = async (candidates, labelId) => {
+        if (candidates.length === 1) return candidates[0];
+        const labels = candidates.map((project) => `${project.number} — ${project.title}`);
+        const selection = await choose(wizardText(language, labelId), labels, labels[0]);
+        assertNotInterrupted(terminal);
+        return candidates[labels.indexOf(selection)];
+      };
+      const affirmative = (answer) =>
+        ['y', 'yes', 'j', 'ja'].includes(String(answer).trim().toLowerCase());
+      const exact = detected.filter(({ kind }) => kind === 'exact');
+      const adaptable = detected.filter(({ kind }) => kind === 'adaptable');
+      let chosen = false;
+      if (exact.length > 0) {
+        const project = await pickProject(exact, 'project_detect_pick');
+        const answer = await ask(
+          translate(language, 'project_detect_exact', {
+            number: project.number,
+            title: project.title,
+          }).text,
+          wizardText(language, 'affirmative_default_token')
+        );
+        assertNotInterrupted(terminal);
+        if (affirmative(answer)) {
+          options.board.number = project.number;
+          chosen = true;
+        }
+      }
+      if (!chosen && adaptable.length > 0) {
+        const project = await pickProject(adaptable, 'project_detect_pick');
+        const answer = await ask(
+          translate(language, 'project_detect_adapt', {
+            number: project.number,
+            title: project.title,
+            missing: project.missingOptions.join(', '),
+          }).text,
+          'N'
+        );
+        assertNotInterrupted(terminal);
+        if (affirmative(answer)) {
+          options.board.number = project.number;
+          options.adaptProject = true;
+          chosen = true;
+        }
+      }
+      if (!chosen) {
+        process.stdout.write(`${wizardText(language, 'project_detect_none')}\n`);
         const createLabel = wizardText(language, 'github_project_create');
         const manualLabel = wizardText(language, 'github_project_manual');
         const cancelLabel = wizardText(language, 'github_project_cancel');
@@ -177,23 +247,12 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
             .replace('{title}', options.projectTitle),
           'N'
         );
-        if (!['y', 'yes', 'j', 'ja'].includes(String(ownerConfirmation).trim().toLowerCase())) {
+        if (!affirmative(ownerConfirmation)) {
           throw localizedFailure(wizardText(language, 'github_project_cancelled'));
         }
         options.createProject = true;
         options.createProjectApproved = false;
         options.renderedProjectApprovalRequired = true;
-      } else if (projects.length > 1) {
-        const labels = projects.map((project) =>
-          `${project.number} — ${project.title ?? project.name ?? 'Project'}`
-        );
-        const selection = await choose(
-        wizardText(language, 'github_project'),
-        labels,
-        labels[projects.findIndex(({ number }) => Number(number) === Number(current?.number))] ?? labels[0]
-        );
-        assertNotInterrupted(terminal);
-        options.board.number = Number(String(selection).split(/\s+—\s+/u, 1)[0]);
       }
     }
     if (!options.createProject) {
@@ -205,16 +264,6 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
         projectCatalog: repositoryAccess.projects,
       });
     }
-    options.board.statusField ??= await ask(
-      wizardText(language, 'project_status_field_prompt'),
-      current?.statusField ?? 'Status'
-    );
-    assertNotInterrupted(terminal);
-    options.board.statusMap ??= JSON.parse(await ask(
-      wizardText(language, 'project_status_map_prompt'),
-      JSON.stringify(current?.statusMap ?? { 'go:yes': 'Ready', 'go:done': 'Done' })
-    ));
-    assertNotInterrupted(terminal);
     // Project V2 is outside the repository-scoped GITHUB_TOKEN permission model.
     // A separately maintained Actions secret is wired by the workflow, not the
     // installer plan, so no token expression or value enters local state.

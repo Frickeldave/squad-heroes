@@ -87,7 +87,7 @@ Activation copies the bundled `.squad/heroes/001/` source into the consumer's `.
 
 ## Create a Project
 
-With no Projects, the wizard offers Companion creation, manual creation, or cancellation. It derives the owner from `--repository`. CI requires `--create-project` and `--project-title`; the external write occurs only without `--dry-run` after plan approval.
+The wizard first compares existing Projects with the Heroes status options and offers an exact or adaptable match; only without a match does it offer Companion creation, manual creation, or cancellation. It derives the owner from `--repository`. CI requires `--create-project` and `--project-title`; the external write occurs only without `--dry-run` after plan approval.
 
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install \

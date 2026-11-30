@@ -119,12 +119,12 @@ test('board workflow and script are absent without opt-in and complete when enab
       /ENOENT/u
     );
     const enabled = options({
+      adaptProject: true,
       boardSync: true,
       board: {
         owner: 'owner',
         number: '7',
         statusField: 'Status',
-        statusMap: { 'go:yes': 'Ready', 'go:done': 'Done' },
       },
     });
 

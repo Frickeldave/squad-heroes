@@ -674,7 +674,7 @@ export function configureBoardProject(repository, board, options = {}) {
   const owner = repositoryOwner(repository);
   const number = Number(board.number);
   const fieldName = String(board.statusField ?? '').trim();
-  const statuses = [...new Set(Object.values(board.statusMap ?? {}))];
+  const statuses = [...new Set(Object.values(board.statusOptions ?? {}))];
   if (!fieldName || statuses.length === 0 ||
       statuses.some((status) => typeof status !== 'string' || !status.trim())) {
     fail('project_schema', 'Project schema requires a non-empty status field and status option names.');
@@ -742,7 +742,7 @@ export function inspectBoardProjectSchema(repository, board, options = {}) {
   const owner = repositoryOwner(repository);
   const number = Number(board.number);
   const fieldName = String(board.statusField ?? '').trim();
-  const statuses = [...new Set(Object.values(board.statusMap ?? {}))];
+  const statuses = [...new Set(Object.values(board.statusOptions ?? {}))];
   if (!Number.isInteger(number) || number <= 0 || !fieldName ||
       statuses.length === 0 || statuses.some((status) => typeof status !== 'string' || !status.trim())) {
     fail('project_schema', 'Project schema requires an existing number, status field and status option names.');
@@ -767,7 +767,43 @@ export function inspectBoardProjectSchema(repository, board, options = {}) {
     fieldExists: Boolean(field),
     fieldId: field?.id ?? null,
     missingOptions: statuses.filter((status) => !present.has(status)),
+    extraOptions: [...present].filter((name) => !statuses.includes(name)),
   };
+}
+
+/**
+ * Read-only comparison of every Project of the owner with the Heroes status
+ * target. `exact`: field and all target options exist; `adaptable`: the field
+ * exists with a partial overlap (missing options can be added); `none`: no
+ * usable Status field. Unreadable Projects are skipped, never mutated.
+ */
+export function detectBoardProjects(repository, board, options = {}) {
+  const candidates = options.projectCatalog ?? listBoardProjects(repository, options);
+  const detected = [];
+  for (const project of candidates) {
+    const number = Number(project?.number);
+    if (!Number.isInteger(number) || number <= 0) continue;
+    let schema;
+    try {
+      schema = inspectBoardProjectSchema(repository, { ...board, number }, options);
+    } catch (error) {
+      if (!(error instanceof HeroesError) || ['gh_cli_missing', 'gh_project_scope'].includes(error.code)) throw error;
+      continue;
+    }
+    const target = new Set(Object.values(board.statusOptions ?? {}));
+    const overlap = target.size - schema.missingOptions.length;
+    const kind = !schema.fieldExists ? 'none'
+      : schema.missingOptions.length === 0 ? 'exact'
+        : overlap > 0 ? 'adaptable' : 'none';
+    detected.push({
+      number,
+      title: String(project.title ?? project.name ?? 'Project'),
+      kind,
+      missingOptions: schema.missingOptions,
+      extraOptions: schema.extraOptions,
+    });
+  }
+  return detected;
 }
 
 export function linkBoardProject(repository, project, options = {}) {

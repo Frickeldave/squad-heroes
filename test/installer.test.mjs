@@ -15,6 +15,16 @@ import {
   resolveBoardProject,
   VERIFIED_MODEL_FALLBACK,
 } from '../src/preflight.mjs';
+import { translate } from '../src/messages.mjs';
+import { DEFAULT_STATUS_OPTIONS } from '../src/config.mjs';
+
+const exactStatusFields = JSON.stringify({
+  fields: [{
+    id: 'F1',
+    name: 'Status',
+    options: Object.values(DEFAULT_STATUS_OPTIONS).map((name, index) => ({ id: `O${index}`, name })),
+  }],
+});
 import { parseJsonFile } from '../src/io.mjs';
 import {
   completeInteractiveOptions,
@@ -98,7 +108,6 @@ test('interactive Companion wizard collects required and opt-in configuration', 
     ['Review baseline commit (optional; blank keeps the configured value)', ''],
     ['Enable optional Project board sync (y/N)', 'y'],
     ['Project status field', 'Status'],
-    ['Project status map JSON', JSON.stringify({ 'go:yes': 'Ready', 'go:done': 'Done' })],
   ]);
   const asked = [];
   const selected = [];
@@ -135,6 +144,7 @@ test('interactive Companion wizard collects required and opt-in configuration', 
           projects: [{ number: 7, title: 'Snake' }, { number: 8, title: 'Roadmap' }],
         }));
       }
+      if (args[0] === 'project' && args[1] === 'field-list') return commandResult(exactStatusFields);
       if (args[0] === 'project' && args[1] === 'view') {
         return commandResult(JSON.stringify({ number: 7, title: 'Snake' }));
       }
@@ -156,7 +166,7 @@ test('interactive Companion wizard collects required and opt-in configuration', 
     owner: 'owner',
     number: 7,
     statusField: 'Status',
-    statusMap: { 'go:yes': 'Ready', 'go:done': 'Done' },
+    statusOptions: DEFAULT_STATUS_OPTIONS,
   });
   assert.deepEqual(selected.slice(0, 3).map(({ label }) => label), [
     'Project type',
@@ -175,7 +185,7 @@ test('interactive Companion wizard collects required and opt-in configuration', 
   ]);
   assert.ok(selected.slice(1, 4).every(({ choices }) => choices.every((choice) => VERIFIED_MODEL_FALLBACK.includes(choice))));
   assert.deepEqual(selected[4], {
-    label: 'GitHub Project',
+    label: 'Select a Project',
     choices: ['7 — Snake', '8 — Roadmap'],
     current: '7 — Snake',
   });
@@ -416,6 +426,22 @@ test('a second SIGINT forces exit 130 after terminal cleanup', async () => {
     activate: false,
   });
 
+  test('English welcome explains the plugin and installer steps', () => {
+    const output = { isTTY: true, columns: 120, writes: [], write(c) { this.writes.push(String(c)); return true; } };
+    const session = createTerminalSession({ input: pickerTerminal().input, output, registerSignals: false, activate: false });
+    showInstallerWelcome(session, 'en', { unicode: true, color: true });
+    const text = output.writes.join('');
+    assert.match(text, /Marketplace plugin/u);
+    assert.match(text, /Squad 2\.0\.0 or newer/u);
+    assert.match(text, /--dry-run changes nothing/u);
+    assert.match(text, /\.squad\/heroes\.json/u);
+  });
+
+  test('affirmative default token is localized', () => {
+    assert.equal(translate('de', 'affirmative_default_token').text, 'j');
+    assert.equal(translate('en', 'affirmative_default_token').text, 'y');
+  });
+
   test('welcome art renders once per TTY run and later sections stay text-only', () => {
     const make = ({ isTTY = true, columns = 80, unicode, color, env, language = 'de' } = {}) => {
       const output = {
@@ -435,18 +461,25 @@ test('a second SIGINT forces exit 130 after terminal cleanup', async () => {
       showInstallerSection(session, language, 'models');
       return { text: output.writes.join(''), writes: output.writes, session };
     };
-    const result = make({ unicode: true, color: true });
+    const result = make({ columns: 120, unicode: true, color: true });
     assert.equal(result.session.welcomeRendered, true);
-    assert.equal((result.text.match(/Squad Heroes/u) ?? []).length, 1);
+    assert.equal((result.text.match(/Squad Heroes Plugin/u) ?? []).length, 1);
     assert.match(result.text, /\x1B\[38;5;(?:245|252|255)m/u);
     assert.match(result.text, /\x1B\[38;5;(?:45|51)m/u);
+    assert.match(result.text, /TypeScript, Squad und GitHub/u);
+    assert.match(result.text, /Marketplace-Plugin/u);
+    assert.match(result.text, /Squad 2\.0\.0/u);
+    assert.match(result.text, /--dry-run ändert nichts/u);
+    assert.match(result.text, /\.squad\/heroes\.json/u);
+    assert.match(result.text, /Plan und Konflikte/u);
     const section = result.writes.at(-1);
     assert.doesNotMatch(section, /[▀▄█▓]|\x1B\[/u);
     assert.match(section, /Modelle/u);
     assert.equal(make({ isTTY: false }).text, '');
     const narrow = make({ columns: 28, unicode: true, color: true }).text;
-    assert.match(narrow, /[▀▄█▓]/u);
-    assert.doesNotMatch(narrow, /\x1B\[/u);
+    assert.match(narrow, /^Squad Heroes Plugin/u);
+    assert.doesNotMatch(narrow, /[▀▄█▓]|\x1B\[/u);
+    assert.match(narrow, /•/u);
     assert.ok(narrow.split('\n').every((line) => [...line].length <= 28));
     const tiny = make({ columns: 16, unicode: true, color: true }).text;
     assert.doesNotMatch(tiny, /[▀▄█▓]|\x1B\[/u);
@@ -455,18 +488,27 @@ test('a second SIGINT forces exit 130 after terminal cleanup', async () => {
       columns: 80,
       env: { TERM: 'xterm-256color', LANG: 'en_US.UTF-8', NO_COLOR: '' },
     }).text;
-    assert.match(noColor, /[▀▄█▓]/u);
-    assert.doesNotMatch(noColor, /\x1B\[/u);
-    assert.equal(noColor.split('\n').filter((line) => /[▀▄█▓]/u.test(line)).length, 12);
+    assert.match(noColor, /^Squad Heroes Plugin/u);
+    assert.match(noColor, /•/u);
+    assert.doesNotMatch(noColor, /[▀▄█▓]|\x1B\[/u);
     const dumb = make({
       columns: 80,
       env: { TERM: 'dumb', LANG: 'en_US.UTF-8' },
     }).text;
-    assert.match(dumb, /#{5,}/u);
+    assert.match(dumb, /^Squad Heroes Plugin/u);
+    assert.match(dumb, /^- /mu);
     assert.doesNotMatch(dumb, /[▀▄█▓]|\x1B\[/u);
     const localized = make({ language: 'de', unicode: false, color: false }).text;
-    assert.match(localized, /ausgewählten/u);
-    assert.match(localized, /Projekttyp/u);
+    assert.match(localized, /Marketplace-Plugin/u);
+    assert.match(localized, /Squad 2\.0\.0\+/u);
+    assert.match(localized, /GitHub-Rechte/u);
+    assert.match(localized, /Plan\/Konflikte/u);
+    assert.match(localized, /--dry-run ändert nichts/u);
+    const english = make({ columns: 120, language: 'en', unicode: true, color: true }).text;
+    assert.match(english, /Squad add-on/u);
+    assert.match(english, /default models/u);
+    assert.match(english, /Project board sync/u);
+    assert.doesNotMatch(localized, /Welcome|Versioned|selected type|default models|Review flows|target repository|Dry run|Next:/u);
     const combined = `${result.text}${narrow}${tiny}${noColor}${dumb}${localized}`.toLowerCase();
     assert.doesNotMatch(combined, /cpu|memory|disk|hostname|platform|release|arch/u);
   });
@@ -649,6 +691,7 @@ test('board project resolution derives owner and handles one, many, zero and ina
     if (args[0] === 'project' && args[1] === 'list') {
       return commandResult(JSON.stringify({ projects }));
     }
+    if (args[0] === 'project' && args[1] === 'field-list') return commandResult(exactStatusFields);
     if (args[0] === 'project' && args[1] === 'view') {
       return viewStatus === 0
         ? commandResult(JSON.stringify({ number: Number(args[2]) }))
@@ -686,11 +729,10 @@ test('multiple discovered Projects are selected only through the interactive pic
     boardSync: true,
     board: {
       statusField: 'Status',
-      statusMap: { 'go:yes': 'Ready' },
     },
   }, null, async (label, fallback) => fallback, async (label, choices, current) => {
     selections.push({ label, choices, current });
-    return label === 'GitHub Project' ? choices[1] : current;
+    return label === 'Select a Project' ? choices[1] : current;
   }, {
     spawn(command, args) {
         if (args[0] === 'auth') return commandResult("- Token scopes: 'repo', 'project'\n");
@@ -704,6 +746,7 @@ test('multiple discovered Projects are selected only through the interactive pic
           projects: [{ number: 1, title: 'Roadmap' }, { number: 2, title: 'Delivery' }],
         }));
       }
+      if (args[0] === 'project' && args[1] === 'field-list') return commandResult(exactStatusFields);
       if (args[0] === 'project' && args[1] === 'view') {
         return commandResult(JSON.stringify({ number: 2, title: 'Delivery' }));
       }
@@ -721,12 +764,12 @@ test('dry-run board opt-in uses only read checks and writes no active targets', 
     const calls = [];
     const boardOptions = {
       ...options,
+      dryRun: true,
       boardSync: true,
       board: {
         owner: 'owner',
         number: 7,
         statusField: 'Status',
-        statusMap: { 'go:yes': 'Ready', 'go:done': 'Done' },
       },
     };
     const injected = {
@@ -774,7 +817,7 @@ test('Project access failure blocks board installation before its first write', 
     assert.throws(() => buildInstallPlan(root, {
       ...options,
       boardSync: true,
-      board: { number: 9, statusField: 'Status', statusMap: { 'go:yes': 'Ready' } },
+      board: { number: 9, statusField: 'Status' },
     }, {
       spawn(command, args) {
         if (args[0] === 'auth') return commandResult("- Token scopes: 'repo', 'project'\n");
@@ -832,11 +875,11 @@ test('mutating board installation rechecks Project access immediately before wri
   try {
     const plan = buildInstallPlan(root, {
       ...options,
+      adaptProject: true,
       boardSync: true,
       board: {
         number: 9,
         statusField: 'Status',
-        statusMap: { 'go:yes': 'Ready' },
       },
     }, gate);
     denyProject = true;
@@ -860,6 +903,7 @@ test('Project board activation verifies write rights before any file mutation', 
         return commandResult('{"pull":true,"push":true}\n');
       }
       if (args[0] === 'project' && args[1] === 'list') return commandResult('{"projects":[]}\n');
+      if (args[0] === 'project' && args[1] === 'field-list') return commandResult(exactStatusFields);
       if (args[0] === 'project' && args[1] === 'view') {
         return commandResult('{"number":9,"owner":{"type":"Organization"}}\n');
       }
@@ -879,7 +923,6 @@ test('Project board activation verifies write rights before any file mutation', 
       board: {
         number: 9,
         statusField: 'Status',
-        statusMap: { 'go:yes': 'Ready' },
       },
     }, gate), (error) => {
       assert.match(error.message, /403/iu);
@@ -1038,6 +1081,7 @@ test('interactive picker resolves fresh markerless team and routing, then safely
         if (args[0] === 'project' && args[1] === 'list') {
           return commandResult('{"projects":[{"number":3,"title":"Heroes","owner":{"type":"User"}}]}\n');
         }
+        if (args[0] === 'project' && args[1] === 'field-list') return commandResult(exactStatusFields);
         if (args[0] === 'project' && args[1] === 'view') {
           return commandResult('{"number":3,"title":"Heroes"}\n');
         }
@@ -1068,7 +1112,6 @@ test('interactive picker resolves fresh markerless team and routing, then safely
         owner: 'owner',
         number: 3,
         statusField: 'Status',
-        statusMap: { 'go:yes': 'Ready', 'go:done': 'Done' },
       },
     };
     const first = buildInstallPlan(root, boardOptions, boardInjected);

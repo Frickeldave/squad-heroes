@@ -14,10 +14,12 @@ import {
 } from './preflight';
 import {
   buildHeroesConfig,
+  DEFAULT_STATUS_OPTIONS,
   migrateHeroesConfig,
   PROFILE_ID,
   PROFILE_NAME,
   validateHeroesConfig,
+  validateStatusOptions,
 } from './config';
 import { classifyOperation, assertPlanSafe, summarizePlan, recoveryBaselines } from './plan';
 import { parseJsonFile, readUtf8, assertSafeTarget } from './io';
@@ -58,6 +60,7 @@ export function parseInstallArguments(argv) {
     board: {},
     createProject: false,
     createProjectApproved: false,
+    adaptProject: false,
     projectTitle: null,
     repository: null,
     expectedAccount: null,
@@ -92,7 +95,11 @@ export function parseInstallArguments(argv) {
     }
     else if (arg === '--project-title') options.projectTitle = argv[++index];
     else if (arg === '--project-status-field') options.board.statusField = argv[++index];
-    else if (arg === '--project-status-map') options.board.statusMap = parseJsonFile(argv[++index]);
+    else if (arg === '--project-status-map') {
+      fail('argument', '--project-status-map is no longer supported: the Project board status is leading and labels never drive status. Use --project-status-options FILE (JSON with the status option names) instead.');
+    }
+    else if (arg === '--project-status-options') options.board.statusOptions = parseJsonFile(argv[++index]);
+    else if (arg === '--adapt-project') options.adaptProject = true;
     else if (arg === '--project-secret') fail('argument', '--project-secret is no longer supported; workflows use the fixed Actions secret HEROES_PROJECT_TOKEN');
     else if (arg === '--review-baseline') options.reviewBaseline = argv[++index];
     else if (arg === '--repository') options.repository = argv[++index];
@@ -157,7 +164,8 @@ function operationsFromCatalog(repoRoot, config, baselines = {}) {
       projectOwner: config.extensions?.['board-sync']?.owner ?? '',
       projectNumber: config.extensions?.['board-sync']?.number ?? '',
       projectStatusField: config.extensions?.['board-sync']?.statusField ?? '',
-      projectStatusMap: JSON.stringify(config.extensions?.['board-sync']?.statusMap ?? {}),
+      projectStatusInProgress: config.extensions?.['board-sync']?.statusOptions.inProgress ?? '',
+      projectStatusInReview: config.extensions?.['board-sync']?.statusOptions.inReview ?? '',
     });
     assertNotInterrupted();
     if (target.includes('{{agent}}')) {
@@ -282,17 +290,19 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
   let projectState = null;
   let verifiedProject = null;
   let projectSchema = null;
+  let projectAdapt = false;
   if (options.boardSync) {
     const existingBoard = existing?.extensions?.['board-sync'];
     options.board.statusField ??= existingBoard?.statusField ?? 'Status';
-    options.board.statusMap ??= existingBoard?.statusMap ?? {
-      'go:yes': 'Ready',
-      'go:done': 'Done',
-    };
+    if (Object.hasOwn(options.board, 'statusMap')) {
+      fail('extension_status_map_removed', 'statusMap is no longer supported: the Project board status is leading. Pass statusOptions instead.');
+    }
+    options.board.statusOptions ??= existingBoard?.statusOptions ?? { ...DEFAULT_STATUS_OPTIONS };
+    validateStatusOptions(options.board.statusOptions);
     const configuredNumber = options.board.number ?? existingBoard?.number;
     if (
       (configuredNumber === undefined || configuredNumber === null || configuredNumber === '') &&
-      access.projects.length === 0
+      (access.projects.length === 0 || options.createProject)
     ) {
       const terminal = injected.terminalSession;
       assertNotInterrupted(terminal);
@@ -366,13 +376,21 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
       projectSchema = inspectBoardProjectSchema(accessRepository, {
         ...resolved,
         statusField: options.board.statusField,
-        statusMap: options.board.statusMap,
+        statusOptions: options.board.statusOptions,
       }, {
         ...injected,
         language,
         account: access.account,
       });
       options.board = { ...resolved, number: verifiedProject.number };
+      projectAdapt = !projectSchema.fieldExists || projectSchema.missingOptions.length > 0;
+      if (projectAdapt && !options.adaptProject && !options.dryRun) {
+        fail('project_adapt_required', translate(language, 'project_adapt_required', {
+          number: verifiedProject.number,
+          field: options.board.statusField,
+          missing: projectSchema.missingOptions.join(', ') || options.board.statusField,
+        }).text, { localized: true });
+      }
       projectState = 'EXISTING_PROJECT';
     }
   }
@@ -492,7 +510,10 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           owner: config.extensions['board-sync'].owner,
           number: projectCreation ? '{{PROJECT_NUMBER}}' : config.extensions['board-sync'].number,
           field: config.extensions['board-sync'].statusField,
-          options: [...new Set(Object.values(config.extensions['board-sync'].statusMap))],
+          options: [...new Set(Object.values(config.extensions['board-sync'].statusOptions))],
+          approval: projectAdapt
+            ? (options.adaptProject ? 'explicit' : 'required')
+            : 'not-needed',
           ...(projectSchema ? { currentSchema: projectSchema } : {}),
         },
       },
@@ -537,6 +558,8 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
     projectState,
     verifiedProject,
     projectSchema,
+    projectAdapt: projectAdapt && options.adaptProject === true,
+    projectAdaptRequired: projectAdapt,
   };
 }
 
@@ -562,6 +585,13 @@ export function applyPlan(
   if (verify || dryRun) return { changed: 0, plan: summarizePlan(plan.operations) };
   if (plan.projectCreate && plan.projectCreate.approved !== true) {
     fail('project_create_approval', 'Project creation is visible and irreversible-ish. Review and explicitly approve the rendered plan before apply.');
+  }
+  if (plan.projectAdaptRequired && plan.projectAdapt !== true) {
+    fail('project_adapt_required', translate(plan.config.language, 'project_adapt_required', {
+      number: plan.config.extensions['board-sync'].number,
+      field: plan.config.extensions['board-sync'].statusField,
+      missing: plan.projectSchema?.missingOptions?.join(', ') ?? '',
+    }).text, { localized: true });
   }
   assertSquadCompatibility(repoRoot, { language: plan.config.language });
   const access = plan.config.repository
@@ -718,7 +748,13 @@ function projectActionText(operation, language) {
     const project = details.state === 'EXISTING_PROJECT'
       ? `${translate(language, 'github_project').text} #${details.number}`
       : translate(language, 'plan_project_after_create').text;
-    return translate(language, 'plan_project_schema', { field: details.field, project }).text;
+    const adapt = details.currentSchema && (!details.currentSchema.fieldExists ||
+      details.currentSchema.missingOptions.length > 0)
+      ? ` ${translate(language, 'plan_project_adapt', {
+          missing: details.currentSchema.missingOptions.join(', ') || details.field,
+        }).text}`
+      : '';
+    return `${translate(language, 'plan_project_schema', { field: details.field, project }).text}${adapt}`;
   }
   if (operation.externalAction === 'link-repository') {
     const project = details.state === 'EXISTING_PROJECT'
@@ -792,6 +828,11 @@ export function printPlan(plan, language = 'en', { dryRun = false } = {}) {
       project: project.length,
       conflicts: plan.conflicts.length,
     }).text);
+  }
+  const board = plan.config.extensions?.['board-sync'];
+  if (board) {
+    for (const operation of project) lines.push(projectActionText(operation, language));
+    lines.push(translate(language, 'board_builtin_workflows_hint').text);
   }
   process.stdout.write(`${lines.join('\n')}\n`);
 }

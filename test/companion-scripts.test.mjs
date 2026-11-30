@@ -96,23 +96,29 @@ test('materialized companion rejects 0.13.1 with exit 2 and update guidance', ()
   }
 });
 
-test('board sync isolates Project token from repository issue reads', () => {
+function runSync({ items, event, dryRun = false, viewerCanUpdate = true, branches = ['dev'] }) {
   const root = installed();
   try {
-    const gh = path.join(root, 'bin/gh');
-    const log = path.join(root, 'gh.log');
-    write(root, 'bin/gh', `#!/bin/sh
-printf '%s|%s\\n' "$*" "$GH_TOKEN" >> "$GH_LOG"
-case "$*" in
-  *"project view"*) printf '%s\\n' '{"number":7,"id":"P7"}' ;;
-  *"project field-list"*) printf '%s\\n' '{"fields":[{"id":"F1","name":"Status","options":[{"id":"O1","name":"Ready"},{"id":"O2","name":"Done"}]}]}' ;;
-  *"api repos/"*) printf '%s\\n' '[]' ;;
-  *) exit 0 ;;
-esac
+    write(root, 'event.json', JSON.stringify(event));
+    write(root, 'items.json', JSON.stringify({ items }));
+    write(root, 'bin/gh', `#!/usr/bin/env node
+import fs from 'node:fs';
+const args = process.argv.slice(2);
+fs.appendFileSync(process.env.GH_LOG, args.join(' ') + '|' + process.env.GH_TOKEN + '\\n');
+const text = args.join(' ');
+if (text.includes('ProjectV2Owner')) {
+  console.log(JSON.stringify({ data: { repositoryOwner: { projectV2: { id: 'P7', viewerCanUpdate: ${viewerCanUpdate} } } } }));
+} else if (text.startsWith('project field-list')) {
+  console.log(JSON.stringify({ fields: [{ id: 'F1', name: 'Status', options: [{ id: 'O3', name: 'In Progress' }, { id: 'O4', name: 'In Review' }] }] }));
+} else if (text.startsWith('project item-list')) {
+  console.log(fs.readFileSync('items.json', 'utf8'));
+}
 `);
+    const gh = path.join(root, 'bin/gh');
     chmodSync(gh, 0o755);
+    const log = path.join(root, 'gh.log');
     const script = path.resolve(product, '.squad/heroes/companion/scripts/sync-project-board.mjs');
-    const result = spawnSync(process.execPath, [script, '--dry-run', '--initial-sync'], {
+    const result = spawnSync(process.execPath, [script, ...(dryRun ? ['--dry-run'] : [])], {
       cwd: root,
       encoding: 'utf8',
       env: {
@@ -122,21 +128,70 @@ esac
         GH_REPOSITORY_TOKEN: 'repository-token',
         GH_PROJECT_TOKEN: 'project-only-token',
         GITHUB_REPOSITORY: 'owner/repository',
+        GITHUB_EVENT_NAME: 'pull_request_target',
+        GITHUB_EVENT_PATH: path.join(root, 'event.json'),
         HEROES_PROJECT_OWNER: 'owner',
         HEROES_PROJECT_NUMBER: '7',
         HEROES_PROJECT_STATUS_FIELD: 'Status',
-        HEROES_PROJECT_STATUS_MAP: JSON.stringify({ 'go:yes': 'Ready', 'go:done': 'Done' }),
+        HEROES_PROJECT_STATUS_IN_PROGRESS: 'In Progress',
+        HEROES_PROJECT_STATUS_IN_REVIEW: 'In Review',
+        HEROES_SYNC_BASE_BRANCHES: JSON.stringify(branches),
       },
     });
-    assert.equal(result.status, 0, result.stderr);
-    const calls = readFileSync(log, 'utf8');
-    assert.match(calls, /api repos\/owner\/repository\/issues[^|]*\|repository-token/u);
-    assert.match(calls, /project view[^|]*\|project-only-token/u);
-    assert.match(calls, /project field-list[^|]*\|project-only-token/u);
-    assert.doesNotMatch(calls, /api repos\/[^\n]*project-only-token/u);
+    let calls = '';
+    try { calls = readFileSync(log, 'utf8'); } catch { /* no gh call */ }
+    return { result, calls };
   } finally {
     cleanup(root);
   }
+}
+
+const merged = (body, base = 'dev') => ({
+  action: 'closed',
+  pull_request: { number: 5, merged: true, merged_at: '2026-01-01T00:00:00Z', base: { ref: base }, body },
+});
+const item = (number, status, id = `I${number}`) => ({
+  id, status, content: { number, repository: 'owner/repository' },
+});
+
+test('board sync moves only In Progress closing-reference issues to In Review', () => {
+  const { result, calls } = runSync({
+    event: merged('Closes #1, fixes #2 and resolves #3. Refs #4. Closes other/repo#9'),
+    items: [item(1, 'In Progress'), item(2, 'Ready to Implement'), item(3, 'Blocked'), item(4, 'In Progress'), item(9, 'In Progress')],
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const edits = calls.split('\n').filter((line) => line.startsWith('project item-edit'));
+  assert.equal(edits.length, 1);
+  assert.match(edits[0], /--id I1 --project-id P7 --field-id F1 --single-select-option-id O4\|project-only-token/u);
+  assert.match(result.stdout, /#2 stays at Ready to Implement/u);
+  assert.match(result.stdout, /#3 stays at Blocked/u);
+  assert.doesNotMatch(calls, /api repos\/[^\n]*project-only-token/u);
+});
+
+test('board sync dry-run, unmerged, other-base and reference-less pull requests write nothing', () => {
+  const items = [item(1, 'In Progress')];
+  const dry = runSync({ event: merged('Closes #1'), items, dryRun: true });
+  assert.equal(dry.result.status, 0, dry.result.stderr);
+  assert.match(dry.result.stdout, /would move #1/u);
+  assert.doesNotMatch(dry.calls, /item-edit/u);
+  for (const event of [
+    { action: 'closed', pull_request: { number: 5, merged: false, base: { ref: 'dev' }, body: 'Closes #1' } },
+    merged('Closes #1', 'feature'),
+    merged('Refs #1'),
+  ]) {
+    const { result, calls } = runSync({ event, items });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(calls, '');
+  }
+});
+
+test('board sync verifies writable Project access before any item write', () => {
+  const { result, calls } = runSync({
+    event: merged('Closes #1'), items: [item(1, 'In Progress')], viewerCanUpdate: false,
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /not writable/u);
+  assert.doesNotMatch(calls, /item-edit|item-list/u);
 });
 
 test('configure command accepts partial User and Organization GraphQL owner errors only', () => {

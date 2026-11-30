@@ -6,7 +6,7 @@ The companion distributes five strictly separate consumer templates:
 - `heroes-configure.yml`: roster labels and optional initial Project schema.
 - `heroes-release-label.yml`: read-only label/version gate.
 - `heroes-update-badges.yml`: one README marker block with bot/skip/stale guards.
-- `heroes-sync-project-board.yml`: optional lifecycle sync after full opt-in.
+- `heroes-sync-project-board.yml`: optional, after full opt-in. The only automatic board write on a merged pull request into a deployment branch: each closing-reference issue (`Closes`/`Fixes`/`Resolves #n`) moves from `In Progress` to `In Review`. Other statuses, labels and unmerged pull requests are never touched; `workflow_dispatch` re-evaluates one merged pull request and defaults to dry-run. Writable `project` access is verified before the first write.
 
 All use `ubuntu-latest` and least privilege. Owner, repository, Project, runner,
 statuses, branches, badge sources and release line are not defaults.

@@ -6,7 +6,7 @@ Der Companion verteilt fünf strikt getrennte Consumer-Vorlagen:
 - `heroes-configure.yml`: Roster-Labels und optionales initiales Project-Schema.
 - `heroes-release-label.yml`: read-only Label-/Versions-Gate.
 - `heroes-update-badges.yml`: einzelner README-Markerblock, Bot-/Skip-/Stale-Schutz.
-- `heroes-sync-project-board.yml`: optionaler Lifecycle-Sync nach vollständigem Opt-in.
+- `heroes-sync-project-board.yml`: optional, nach vollständigem Opt-in. Einziger automatischer Board-Write bei einem gemergten Pull Request in einen Deployment-Branch: Jedes Issue mit schließender Referenz (`Closes`/`Fixes`/`Resolves #n`) wechselt von `In Progress` nach `In Review`. Andere Status, Labels und nicht gemergte Pull Requests bleiben unberührt; `workflow_dispatch` bewertet einen gemergten Pull Request erneut und ist standardmäßig Dry-run. Schreibfähiger `project`-Zugriff wird vor dem ersten Write geprüft.
 
 Alle Vorlagen laufen auf `ubuntu-latest` mit Minimalpermissions. Owner,
 Repository, Project, Runner, Status, Branches, Badge-Quellen und Release-Linie

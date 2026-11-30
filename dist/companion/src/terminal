@@ -218,6 +218,23 @@ function wrapText(text, width) {
   return lines;
 }
 
+function wrapWelcomeText(text, width, supportsUnicode) {
+  const bullet = supportsUnicode ? '•' : '-';
+  return String(text)
+    .replaceAll('•', bullet)
+    .split('\n')
+    .flatMap((sourceLine) => {
+      const match = sourceLine.match(/^(\s*(?:[•-]\s+)?)(.*)$/u);
+      const prefix = match[1];
+      const content = match[2];
+      const wrapped = wrapText(content, Math.max(1, width - prefix.length));
+      if (wrapped.length === 0) return [''];
+      return wrapped.map((line, index) =>
+        `${index === 0 ? prefix : ' '.repeat(prefix.length)}${line}`
+      );
+    });
+}
+
 function unicodeSupported(env = process.env) {
   return env.TERM !== 'dumb' && !/ascii/iu.test(String(env.LC_CTYPE ?? env.LANG ?? ''));
 }
@@ -288,29 +305,19 @@ export function showInstallerWelcome(session, language, { unicode, color, env = 
     : 80;
   const supportsUnicode = unicode ?? unicodeSupported(env);
   const supportsColor = color ?? colorSupported(env);
-  const useColorArt = supportsUnicode && supportsColor && width >= WELCOME_ART_ROWS[0].length + 24;
-  const intro = translate(language, 'welcome_intro').text;
-  const art = width < COMPACT_WELCOME_ART_ROWS[0].length
-    ? []
-    : useColorArt
-      ? renderWelcomeArt()
-      : supportsUnicode
-        ? renderWelcomeArt(COMPACT_WELCOME_ART_ROWS, { monochrome: true })
-        : renderAsciiWelcomeArt();
-  const artWidth = useColorArt ? WELCOME_ART_ROWS[0].length : COMPACT_WELCOME_ART_ROWS[0].length;
+  const artWidth = WELCOME_ART_ROWS[0].length;
   const availableForRight = width - artWidth - 3;
-  const wideEnough = availableForRight >= 20;
+  const useColorArt = supportsUnicode && supportsColor && availableForRight >= 80;
 
-  if (!wideEnough) {
-    session.output.write(`${[
-      ...art,
-      ...(art.length > 0 ? [''] : []),
-      ...wrapText(intro, Math.max(1, width)),
-    ].join('\n')}\n\n`);
+  if (!useColorArt) {
+    const intro = translate(language, 'welcome_compact').text;
+    session.output.write(`${wrapWelcomeText(intro, Math.max(1, width), supportsUnicode).join('\n')}\n\n`);
     return true;
   }
 
-  const rightLines = wrapText(intro, Math.max(20, availableForRight));
+  const intro = translate(language, 'welcome_intro').text;
+  const art = renderWelcomeArt();
+  const rightLines = wrapWelcomeText(intro, availableForRight, supportsUnicode);
   const topOffset = Math.max(0, Math.floor((art.length - rightLines.length) / 2));
   const lines = Array.from(
     { length: Math.max(art.length, rightLines.length) },

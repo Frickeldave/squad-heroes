@@ -2,18 +2,17 @@
 name: Heroes optional project sync
 
 on:
-  issues:
-    types: [opened, edited, reopened, closed, labeled, unlabeled]
-  pull_request:
-    types: [opened, edited, reopened, closed, labeled, unlabeled]
+  pull_request_target:
+    types: [closed]
   workflow_dispatch:
     inputs:
+      pull_request:
+        description: Merged pull request number to evaluate
+        type: string
+        required: true
       dry_run:
         type: boolean
         default: true
-      initial_sync:
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -23,26 +22,27 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    if: ${{ vars.HEROES_BOARD_SYNC == 'enabled' }}
+    if: ${{ vars.HEROES_BOARD_SYNC == 'enabled' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && contains(fromJSON('{{branches}}'), github.event.pull_request.base.ref))) }}
     steps:
       - uses: actions/checkout@v4
-      - name: Validate complete opt-in before project access
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Move merged In Progress issues to In Review
         env:
           GH_REPOSITORY_TOKEN: ${{ github.token }}
           GH_PROJECT_TOKEN: ${{ secrets.HEROES_PROJECT_TOKEN }}
           HEROES_PROJECT_OWNER: "{{projectOwner}}"
           HEROES_PROJECT_NUMBER: "{{projectNumber}}"
           HEROES_PROJECT_STATUS_FIELD: "{{projectStatusField}}"
-          HEROES_PROJECT_STATUS_MAP: '{{projectStatusMap}}'
+          HEROES_PROJECT_STATUS_IN_PROGRESS: "{{projectStatusInProgress}}"
+          HEROES_PROJECT_STATUS_IN_REVIEW: "{{projectStatusInReview}}"
+          HEROES_SYNC_BASE_BRANCHES: '{{branches}}'
+          HEROES_PR_NUMBER: ${{ inputs.pull_request }}
         run: |
           test -n "$GH_REPOSITORY_TOKEN"
           test -n "$GH_PROJECT_TOKEN"
-          test "{{projectOwner}}" = "{{projectOwner}}"
-          test "{{projectNumber}}" = "{{projectNumber}}"
-          test "{{projectStatusField}}" = "{{projectStatusField}}"
-          test '{{projectStatusMap}}' != '{}'
           args=""
-          if [ "${{ inputs.initial_sync || false }}" = "true" ]; then args="$args --initial-sync"; fi
           if [ "${{ inputs.dry_run || false }}" = "true" ]; then args="$args --dry-run"; fi
           node scripts/sync-project-board.mjs $args
 # <!-- squad-heroes:workflow:heroes-sync-project-board:end -->
