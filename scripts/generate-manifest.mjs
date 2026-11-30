@@ -53,7 +53,9 @@ function copyHeroes() {
     if (relative === 'manifest.json' || relative === 'companion-targets.json') continue;
     const installedRelative = relative.endsWith('.mjs') ? relative.slice(0, -4) : relative;
     const target = path.join(distributionRoot, '.squad/heroes', installedRelative);
-    const transform = relative.endsWith('.mjs') ? extensionlessModules : (content) => content;
+    const transform = relative.endsWith('.mjs') && !relative.startsWith('companion/')
+      ? extensionlessModules
+      : (content) => content;
     copyFile(path.join(sourceRoot, relative), target, transform);
   }
   const installedCatalog = path.join(distributionRoot, '.squad/heroes/companion-targets.json');

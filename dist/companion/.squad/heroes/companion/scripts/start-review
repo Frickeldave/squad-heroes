@@ -2,10 +2,10 @@
 import {
   baselineOverride, composeFlowPrompt, fetchIssueForPrompt, launchFlow, loadConfig, parseFlowOptions, printHelp,
   requireSquad2, resolveModel, resolveReviewPr, runFlow, verifyAuth,
-} from './heroes-flow-shared';
-import { defaultGh, validateReviewStartGate } from './heroes-flow-gates';
-import * as workspace from './heroes-flow-workspace';
-import { resolvePrompt } from './resolve-heroes-prompt';
+} from './heroes-flow-shared.mjs';
+import { defaultGh, validateReviewStartGate } from './heroes-flow-gates.mjs';
+import * as workspace from './heroes-flow-workspace.mjs';
+import { resolvePrompt } from './resolve-heroes-prompt.mjs';
 
 await runFlow(async () => {
   const options = parseFlowOptions(process.argv.slice(2));

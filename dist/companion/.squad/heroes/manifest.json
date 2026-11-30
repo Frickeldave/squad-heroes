@@ -288,21 +288,21 @@
       "source": ".squad/heroes/companion/scripts/start-reqeng",
       "target": ".squad/heroes/companion/scripts/start-reqeng",
       "owner": "companion",
-      "sha256": "8e33aab5d333515dfc4780b3773ced20b444b998386ffdaa50b9e537b037fbf3"
+      "sha256": "7d8cc2080f9648c4afe62b90687f0b1104141e4adf99d39bbb2efe51a10090ef"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-review",
       "source": ".squad/heroes/companion/scripts/start-review",
       "target": ".squad/heroes/companion/scripts/start-review",
       "owner": "companion",
-      "sha256": "af76cd3edbeb6b12f3e4ce4c706eced8e37ce8c98a6b1a1bd02bf1351e7e2e82"
+      "sha256": "dceb86167f7d29196e23aff4b7578036ada67f1ecec80ac7b52cd3d1f19b8871"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-work",
       "source": ".squad/heroes/companion/scripts/start-work",
       "target": ".squad/heroes/companion/scripts/start-work",
       "owner": "companion",
-      "sha256": "43d229acc69a100e041ace38e108eb6f68332216eafd7c5a050befa926861fb3"
+      "sha256": "367e82d6a000197e1831af4daa6feabad5f8d441aeec40f954455c69270b7bad"
     },
     {
       "id": ".squad:heroes:companion:scripts:sync-project-board",

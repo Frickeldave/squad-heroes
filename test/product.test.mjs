@@ -51,6 +51,16 @@ test('companion targets are explicit, unique and board sync is separately gated'
   assert.equal(sync.extension, 'board-sync');
 });
 
+test('distributed companion launchers keep resolvable .mjs imports', () => {
+  for (const launcher of ['start-reqeng', 'start-work', 'start-review']) {
+    const source = readFileSync(
+      path.join(root, 'dist/companion/.squad/heroes/companion/scripts', launcher),
+      'utf8'
+    );
+    assert.match(source, /from '\.\/heroes-flow-shared\.mjs'/u, launcher);
+  }
+});
+
 test('obsolete passive skill is absent from source, distribution and generated metadata', () => {
   const removedSkill = ['squad-heroes', 'flow', 'safety'].join('-');
   const profile = parseJsonFile(path.join(root, '.squad/heroes/001/profile.json'));
