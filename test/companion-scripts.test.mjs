@@ -132,8 +132,6 @@ if (text.includes('ProjectV2Owner')) {
         GITHUB_EVENT_PATH: path.join(root, 'event.json'),
         HEROES_PROJECT_OWNER: 'owner',
         HEROES_PROJECT_NUMBER: '7',
-        HEROES_PROJECT_STATUS_IN_PROGRESS: 'In Progress',
-        HEROES_PROJECT_STATUS_IN_REVIEW: 'In Review',
         HEROES_SYNC_BASE_BRANCHES: JSON.stringify(branches),
       },
     });
@@ -237,7 +235,7 @@ if (args[0] === 'auth') {
 } else if (args[0] === 'project' && args[1] === 'view') {
   console.log('{"id":"PVT_fixture","number":3}');
 } else if (args[0] === 'project' && args[1] === 'field-list') {
-  console.log('{"fields":[{"id":"F1","name":"Status","options":[{"name":"Ready"},{"name":"Done"}]}]}');
+  console.log('{"fields":[{"id":"F1","name":"Status","options":[{"name":"Backlog"},{"name":"Needs research"},{"name":"Ready to Implement"},{"name":"In Progress"},{"name":"In Review"},{"name":"Blocked"},{"name":"Done"}]}]}');
 }
 `);
     chmodSync(gh, 0o755);
@@ -255,7 +253,6 @@ if (args[0] === 'auth') {
           HEROES_CONFIGURE_PROJECT: 'true',
           HEROES_PROJECT_OWNER: 'frickeldave-test',
           HEROES_PROJECT_NUMBER: '3',
-          HEROES_PROJECT_STATUS_MAP: JSON.stringify({ 'go:yes': 'Ready', 'go:done': 'Done' }),
         },
       });
       if (kind === 'missing' || kind === 'auth-error') {
@@ -351,7 +348,6 @@ test('release gate enforces exactly one label and validates a greater positive v
           HEROES_CONFIGURE_PROJECT: 'true',
           HEROES_PROJECT_OWNER: 'owner',
           HEROES_PROJECT_NUMBER: '7',
-          HEROES_PROJECT_STATUS_MAP: JSON.stringify({ 'go:yes': 'Ready', 'go:done': 'Done' }),
         };
         const result = spawnSync(process.execPath, ['scripts/heroes-configure.mjs'], {
           cwd: root,
@@ -361,7 +357,7 @@ test('release gate enforces exactly one label and validates a greater positive v
         assert.equal(result.status, 0, result.stderr);
         const writes = readFileSync(log, 'utf8');
         assert.match(writes, /project field-create 7/u);
-        assert.match(writes, /--single-select-options Ready,Done/u);
+        assert.match(writes, /--single-select-options Backlog,Needs research,Ready to Implement,In Progress,In Review,Blocked,Done/u);
         assert.match(writes, /project field-create[^|]*\|project-only-token/u);
       } finally {
         cleanup(root);

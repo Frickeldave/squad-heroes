@@ -137,14 +137,11 @@ function projectConfiguration() {
   const required = [
     'HEROES_PROJECT_OWNER',
     'HEROES_PROJECT_NUMBER',
-    'HEROES_PROJECT_STATUS_MAP',
   ];
   if (required.some((name) => !process.env[name])) throw new Error('complete project configuration is required');
-  const statuses = JSON.parse(process.env.HEROES_PROJECT_STATUS_MAP);
-  const values = [...new Set(Object.values(statuses))];
-  if (values.length === 0 || values.some((value) => typeof value !== 'string' || !value)) {
-    throw new Error('project status mapping must contain non-empty status names');
-  }
+  const values = [
+    'Backlog', 'Needs research', 'Ready to Implement', 'In Progress', 'In Review', 'Blocked', 'Done',
+  ];
   requireProjectScope();
   requireProjectWriteAccess();
   return { values };

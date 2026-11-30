@@ -5,7 +5,7 @@ import path from 'node:path';
 import { applyPlan, buildInstallPlan, parseInstallArguments, printPlan } from '../src/installer.mjs';
 import { completeInteractiveOptions } from '../scripts/install.mjs';
 import { detectBoardProjects, resolveProjectOwnerForCreate, validateProjectTitle } from '../src/preflight.mjs';
-import { DEFAULT_STATUS_OPTIONS } from '../src/config.mjs';
+import { STATUS_OPTION_NAMES } from '../src/config.mjs';
 import { cleanup, commandResult, fixture } from './helpers.mjs';
 
 const base = {
@@ -78,7 +78,7 @@ function githubFixture({
     }
     if (args[0] === 'project' && args[1] === 'field-list') {
       return commandResult(JSON.stringify({
-        fields: configured ? statusField(Object.values(DEFAULT_STATUS_OPTIONS)) : fields[args[2]] ?? [],
+        fields: configured ? statusField(STATUS_OPTION_NAMES) : fields[args[2]] ?? [],
       }));
     }
     if (args[0] === 'project' && args[1] === 'field-create') {
@@ -199,7 +199,7 @@ test('explicit zero Project flags use safe schema defaults during dry-run', () =
     const result = applyPlan(root, plan, { dryRun: true }, gh);
     assert.equal(result.changed, 0);
     assert.equal(Object.hasOwn(plan.config.extensions['board-sync'], 'statusField'), false);
-    assert.deepEqual(plan.config.extensions['board-sync'].statusOptions, DEFAULT_STATUS_OPTIONS);
+    assert.equal(Object.hasOwn(plan.config.extensions['board-sync'], 'statusOptions'), false);
   } finally { cleanup(root); }
 });
 
@@ -368,7 +368,7 @@ test('noninteractive zero-Project mode requires unambiguous create flags', () =>
 
 test('Project commands never emit token values and explicit existing numbers keep working', () => {
   const root = fixture();
-  const gh = githubFixture({ projects: [{ number: 7, title: 'Existing' }], fields: { 7: statusField(Object.values(DEFAULT_STATUS_OPTIONS)) } });
+  const gh = githubFixture({ projects: [{ number: 7, title: 'Existing' }], fields: { 7: statusField(STATUS_OPTION_NAMES) } });
   try {
     const options = { ...structuredClone(base), createProject: false, createProjectApproved: false, projectTitle: null, board: { ...base.board, number: 7 } };
     const plan = buildInstallPlan(root, options, gh);
@@ -382,7 +382,7 @@ test('Project commands never emit token values and explicit existing numbers kee
 const statusField = (names) => [{
   id: 'F1', name: 'Status', options: names.map((name, index) => ({ id: `O${index}`, name })),
 }];
-const targetNames = Object.values(DEFAULT_STATUS_OPTIONS);
+const targetNames = STATUS_OPTION_NAMES;
 const detectionProjects = [
   { number: 7, title: 'Exact' },
   { number: 8, title: 'Partial' },
@@ -408,7 +408,6 @@ const wizardOptions = (extra = {}) => ({
 test('Project detection classifies exact, adaptable and Status-less Projects read-only', () => {
   const gh = githubFixture({ projects: detectionProjects, fields: detectionFields });
   const detected = detectBoardProjects('frickeldave-test/squad-heroes-snake', {
-    statusOptions: DEFAULT_STATUS_OPTIONS,
   }, { ...gh, projectCatalog: detectionProjects });
   assert.deepEqual(detected.map(({ number, kind }) => [number, kind]), [[7, 'exact'], [8, 'adaptable'], [9, 'adaptable']]);
   assert.deepEqual(detected[0].extraOptions, ['Extra']);
@@ -417,7 +416,6 @@ test('Project detection classifies exact, adaptable and Status-less Projects rea
   assert.equal(detected[2].missingOptions.length, targetNames.length);
   assert.equal(writes(gh).length, 0);
   assert.throws(() => detectBoardProjects('frickeldave-test/squad-heroes-snake', {
-    statusOptions: DEFAULT_STATUS_OPTIONS,
   }, { spawn: () => ({ error: { code: 'ENOENT' } }), projectCatalog: detectionProjects, language: 'en' }),
   (error) => error.code === 'gh_cli_missing');
 });
@@ -505,7 +503,7 @@ test('adapting an existing Project needs explicit approval outside dry-run', () 
   } finally { cleanup(root); }
 });
 
-test('status options are validated and the removed statusMap input is rejected', () => {
+test('the removed statusMap input is rejected', () => {
   const root = fixture();
   const gh = githubFixture({ projects: detectionProjects.slice(0, 1), fields: detectionFields });
   const withBoard = (board) => ({
@@ -513,18 +511,10 @@ test('status options are validated and the removed statusMap input is rejected',
   });
   try {
     assert.throws(() => parseInstallArguments(['--project-status-map', 'map.json']),
-      /no longer supported.*--project-status-options/u);
+      /no longer supported/u);
+    assert.throws(() => parseInstallArguments(['--project-status-options', 'o.json']), /no longer supported/u);
     assert.throws(() => buildInstallPlan(root, withBoard({ number: 7, statusMap: { 'go:yes': 'Ready' } }), gh),
       /statusMap is no longer supported/u);
-    assert.throws(() => buildInstallPlan(root, withBoard({
-      number: 7, statusOptions: { ...DEFAULT_STATUS_OPTIONS, done: 'Backlog' },
-    }), gh), /unique/u);
-    const custom = { ...DEFAULT_STATUS_OPTIONS, inReview: 'Review' };
-    assert.deepEqual(
-      buildInstallPlan(root, { ...withBoard({ number: 7, statusOptions: custom }), dryRun: true }, gh)
-        .config.extensions['board-sync'].statusOptions,
-      custom
-    );
   } finally { cleanup(root); }
 });
 

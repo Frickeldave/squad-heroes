@@ -13,12 +13,9 @@ export const AGENTS = Object.freeze([
   ['natasha', 'Frontend Engineer', 'Frontend Engineer'],
   ['nick', 'DevOps Specialist', 'DevOps Specialist'],
 ]);
-export const BOARD_SYNC_SCHEMA_VERSION = 3;
+export const BOARD_SYNC_SCHEMA_VERSION = 4;
 export const STATUS_FIELD_NAME = 'Status';
-export const STATUS_OPTION_ROLES = Object.freeze([
-  'backlog', 'needsResearch', 'readyToImplement', 'inProgress', 'inReview', 'blocked', 'done',
-]);
-export const DEFAULT_STATUS_OPTIONS = Object.freeze({
+export const STATUS_OPTIONS = Object.freeze({
   backlog: 'Backlog',
   needsResearch: 'Needs research',
   readyToImplement: 'Ready to Implement',
@@ -27,6 +24,7 @@ export const DEFAULT_STATUS_OPTIONS = Object.freeze({
   blocked: 'Blocked',
   done: 'Done',
 });
+export const STATUS_OPTION_NAMES = Object.freeze(Object.values(STATUS_OPTIONS));
 export const FLOWS = Object.freeze(['reqeng', 'work', 'review']);
 const ALLOWED_TOP_LEVEL = new Set([
   'schemaVersion', 'product', 'profile', 'deploymentBranches', 'language', 'modelDefaults',
@@ -88,6 +86,9 @@ export function validateHeroesConfig(config, { allowProjectPlaceholder = false }
     if (Object.hasOwn(extension, 'statusMap')) {
       fail('extension_status_map_removed', 'board-sync statusMap (label-to-status mapping) is no longer supported: the Project board status is leading and labels never drive status. Remove extensions.board-sync from .squad/heroes.json (or disable it) and re-run the installer to configure statusOptions.');
     }
+    if (Object.hasOwn(extension, 'statusOptions')) {
+      fail('extension_status_options_removed', 'board-sync statusOptions is no longer configurable: the seven status option names are fixed by the installer. Remove extensions.board-sync from .squad/heroes.json and re-run the installer.');
+    }
     if (Object.hasOwn(extension, 'statusField')) {
       fail('extension_status_field_removed', 'board-sync statusField is no longer configurable: the Project status field is always named "Status". Remove extensions.board-sync from .squad/heroes.json and re-run the installer.');
     }
@@ -95,7 +96,7 @@ export function validateHeroesConfig(config, { allowProjectPlaceholder = false }
       fail('extension', `board-sync extension schemaVersion must be ${BOARD_SYNC_SCHEMA_VERSION}`);
     }
     const keys = Object.keys(extension).sort().join(',');
-    if (keys !== 'enabled,number,owner,schemaVersion,statusOptions') {
+    if (keys !== 'enabled,number,owner,schemaVersion') {
       fail('extension', 'board-sync extension must have the complete closed schema');
     }
     if (!/^[A-Za-z0-9_.-]+$/u.test(extension.owner ?? '') ||
@@ -104,27 +105,8 @@ export function validateHeroesConfig(config, { allowProjectPlaceholder = false }
         ) && !(allowProjectPlaceholder && extension.number === '{{PROJECT_NUMBER}}'))) {
       fail('extension', 'board-sync extension is incomplete');
     }
-    validateStatusOptions(extension.statusOptions);
   }
   return config;
-}
-
-export function validateStatusOptions(options) {
-  if (!options || typeof options !== 'object' || Array.isArray(options) ||
-      Object.keys(options).sort().join(',') !== STATUS_OPTION_ROLES.slice().sort().join(',')) {
-    fail('status_options', `statusOptions must contain exactly: ${STATUS_OPTION_ROLES.join(', ')}`);
-  }
-  const names = [];
-  for (const role of STATUS_OPTION_ROLES) {
-    const name = options[role];
-    if (typeof name !== 'string' || !name.trim() || name !== name.trim() || name.length > 50 ||
-        /[\u0000-\u001f\u007f,]/u.test(name)) {
-      fail('status_options', `statusOptions.${role} must be a trimmed option name of 1-50 characters without commas or control characters`);
-    }
-    names.push(name.toLowerCase());
-  }
-  if (new Set(names).size !== names.length) fail('status_options', 'statusOptions names must be unique');
-  return options;
 }
 
 export function validateDeploymentBranches(branches) {
@@ -155,7 +137,7 @@ export function buildHeroesConfig({
   allowProjectPlaceholder = false,
 }) {
   if (boardSync && Object.hasOwn(board, 'statusMap')) {
-    fail('extension_status_map_removed', 'statusMap is no longer supported; configure statusOptions instead.');
+    fail('extension_status_map_removed', 'statusMap is no longer supported; the status labels are not configurable.');
   }
   const config = {
     schemaVersion: 1,
@@ -175,7 +157,6 @@ export function buildHeroesConfig({
         number: allowProjectPlaceholder && board.number === '{{PROJECT_NUMBER}}'
           ? '{{PROJECT_NUMBER}}'
           : Number(board.number),
-        statusOptions: board.statusOptions,
       },
     } : {},
     ...(reviewBaseline ? { reviewBaseline } : {}),

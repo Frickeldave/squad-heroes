@@ -16,13 +16,13 @@ import {
   VERIFIED_MODEL_FALLBACK,
 } from '../src/preflight.mjs';
 import { translate } from '../src/messages.mjs';
-import { DEFAULT_STATUS_OPTIONS } from '../src/config.mjs';
+import { STATUS_OPTION_NAMES } from '../src/config.mjs';
 
 const exactStatusFields = JSON.stringify({
   fields: [{
     id: 'F1',
     name: 'Status',
-    options: Object.values(DEFAULT_STATUS_OPTIONS).map((name, index) => ({ id: `O${index}`, name })),
+    options: STATUS_OPTION_NAMES.map((name, index) => ({ id: `O${index}`, name })),
   }],
 });
 import { parseJsonFile } from '../src/io.mjs';
@@ -165,7 +165,6 @@ test('interactive Companion wizard collects required and opt-in configuration', 
   assert.deepEqual(completed.board, {
     owner: 'owner',
     number: 7,
-    statusOptions: DEFAULT_STATUS_OPTIONS,
   });
   assert.deepEqual(selected.slice(0, 3).map(({ label }) => label), [
     'Project type',

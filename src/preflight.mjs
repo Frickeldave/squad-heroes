@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { HeroesError, INCOMPATIBLE_SQUAD_EXIT, fail } from './errors.mjs';
-import { STATUS_FIELD_NAME } from './config.mjs';
+import { STATUS_FIELD_NAME, STATUS_OPTION_NAMES } from './config.mjs';
 import { readUtf8 } from './io.mjs';
 import { resolveLanguage, translate } from './messages.mjs';
 import { InterruptedError, assertNotInterrupted, activeTerminalSession } from './terminal.mjs';
@@ -675,11 +675,7 @@ export function configureBoardProject(repository, board, options = {}) {
   const owner = repositoryOwner(repository);
   const number = Number(board.number);
   const fieldName = STATUS_FIELD_NAME;
-  const statuses = [...new Set(Object.values(board.statusOptions ?? {}))];
-  if (statuses.length === 0 ||
-      statuses.some((status) => typeof status !== 'string' || !status.trim())) {
-    fail('project_schema', 'Project schema requires a status option names.');
-  }
+  const statuses = [...STATUS_OPTION_NAMES];
   const listed = run('gh', [
     'project', 'field-list', String(number), '--owner', owner, '--format', 'json',
   ], options);
@@ -743,10 +739,9 @@ export function inspectBoardProjectSchema(repository, board, options = {}) {
   const owner = repositoryOwner(repository);
   const number = Number(board.number);
   const fieldName = STATUS_FIELD_NAME;
-  const statuses = [...new Set(Object.values(board.statusOptions ?? {}))];
-  if (!Number.isInteger(number) || number <= 0 ||
-      statuses.length === 0 || statuses.some((status) => typeof status !== 'string' || !status.trim())) {
-    fail('project_schema', 'Project schema requires an existing number and status option names.');
+  const statuses = [...STATUS_OPTION_NAMES];
+  if (!Number.isInteger(number) || number <= 0) {
+    fail('project_schema', 'Project schema requires an existing Project number.');
   }
   const listed = run('gh', [
     'project', 'field-list', String(number), '--owner', owner, '--format', 'json',

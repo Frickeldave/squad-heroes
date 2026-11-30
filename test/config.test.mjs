@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_STATUS_OPTIONS,
+  STATUS_OPTION_NAMES,
+  STATUS_OPTIONS,
   buildHeroesConfig,
   migrateHeroesConfig,
   validateDeploymentBranches,
@@ -58,7 +60,7 @@ test('accepts exactly one to three distinct branch refs without normalization', 
   assert.throws(() => validateDeploymentBranches(['bad..branch']), /Invalid/);
 });
 
-test('board state with statusOptions remains valid after Project number resolution', () => {
+test('board state remains valid after Project number resolution', () => {
   const config = buildHeroesConfig({
     repository: 'frickeldave-test/squad-heroes-snake',
     language: 'en',
@@ -68,7 +70,6 @@ test('board state with statusOptions remains valid after Project number resoluti
     board: {
       owner: 'frickeldave-test',
       number: 42,
-      statusOptions: DEFAULT_STATUS_OPTIONS,
     },
   });
   assert.equal(validateHeroesConfig(config).extensions['board-sync'].number, 42);
@@ -91,29 +92,29 @@ test('legacy statusMap board state is rejected with a clear diagnostic', () => {
   assert.throws(() => buildHeroesConfig({
     repository: 'owner/repository', language: 'en', branches: ['main'], boardSync: true,
     modelDefaults: { reqeng: 'a', work: 'b', review: 'c' },
-    board: { owner: 'owner', number: 7, statusMap: {}, statusOptions: DEFAULT_STATUS_OPTIONS },
+    board: { owner: 'owner', number: 7, statusMap: {} },
   }), /statusMap/u);
 });
 
 test('a configurable statusField is rejected: the field name is fixed', () => {
-  const board = { schemaVersion: 3, enabled: true, owner: 'owner', number: 7, statusField: 'Stage', statusOptions: DEFAULT_STATUS_OPTIONS };
+  const board = { schemaVersion: 4, enabled: true, owner: 'owner', number: 7, statusField: 'Stage' };
   assert.throws(() => validateHeroesConfig({ ...valid(), extensions: { 'board-sync': board } }),
     (error) => error.code === 'extension_status_field_removed');
 });
 
-test('statusOptions must be the complete, unique, trimmed role set', () => {
-  const base = valid();
-  const withOptions = (statusOptions) => ({
-    ...base,
-    extensions: { 'board-sync': {
-      schemaVersion: 3, enabled: true, owner: 'owner', number: 7, statusOptions,
-    } },
-  });
-  assert.doesNotThrow(() => validateHeroesConfig(withOptions({ ...DEFAULT_STATUS_OPTIONS, done: 'Erledigt' })));
-  const { done, ...missing } = DEFAULT_STATUS_OPTIONS;
-  assert.throws(() => validateHeroesConfig(withOptions(missing)), /exactly/u);
-  assert.throws(() => validateHeroesConfig(withOptions({ ...DEFAULT_STATUS_OPTIONS, extra: 'x' })), /exactly/u);
-  assert.throws(() => validateHeroesConfig(withOptions({ ...DEFAULT_STATUS_OPTIONS, done: 'backlog' })), /unique/u);
-  assert.throws(() => validateHeroesConfig(withOptions({ ...DEFAULT_STATUS_OPTIONS, done: ' Done' })), /trimmed/u);
-  assert.throws(() => validateHeroesConfig(withOptions({ ...DEFAULT_STATUS_OPTIONS, done: 'A,B' })), /commas/u);
+test('companion scripts embed the same fixed status names as the installer constant', () => {
+  const dir = new URL('../.squad/heroes/companion/scripts/', import.meta.url);
+  const sync = readFileSync(new URL('sync-project-board.mjs', dir), 'utf8');
+  const configure = readFileSync(new URL('heroes-configure.mjs', dir), 'utf8');
+  assert.ok(sync.includes(`const sourceStatus = '${STATUS_OPTIONS.inProgress}'`));
+  assert.ok(sync.includes(`const targetStatus = '${STATUS_OPTIONS.inReview}'`));
+  for (const name of STATUS_OPTION_NAMES) assert.ok(configure.includes(`'${name}'`), name);
+});
+
+test('configurable statusOptions are rejected: the seven option names are fixed', () => {
+  const board = { schemaVersion: 4, enabled: true, owner: 'owner', number: 7, statusOptions: STATUS_OPTIONS };
+  assert.throws(() => validateHeroesConfig({ ...valid(), extensions: { 'board-sync': board } }),
+    (error) => error.code === 'extension_status_options_removed');
+  assert.deepEqual([...STATUS_OPTION_NAMES],
+    ['Backlog', 'Needs research', 'Ready to Implement', 'In Progress', 'In Review', 'Blocked', 'Done']);
 });

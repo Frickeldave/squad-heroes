@@ -14,13 +14,12 @@ import {
 } from './preflight';
 import {
   buildHeroesConfig,
-  DEFAULT_STATUS_OPTIONS,
+  STATUS_OPTION_NAMES,
   STATUS_FIELD_NAME,
   migrateHeroesConfig,
   PROFILE_ID,
   PROFILE_NAME,
   validateHeroesConfig,
-  validateStatusOptions,
 } from './config';
 import { classifyOperation, assertPlanSafe, summarizePlan, recoveryBaselines } from './plan';
 import { parseJsonFile, readUtf8, assertSafeTarget } from './io';
@@ -96,9 +95,9 @@ export function parseInstallArguments(argv) {
     }
     else if (arg === '--project-title') options.projectTitle = argv[++index];
     else if (arg === '--project-status-map') {
-      fail('argument', '--project-status-map is no longer supported: the Project board status is leading and labels never drive status. Use --project-status-options FILE (JSON with the status option names) instead.');
+      fail('argument', '--project-status-map is no longer supported: the Project board status is leading and labels never drive status. The status option names are fixed.');
     }
-    else if (arg === '--project-status-options') options.board.statusOptions = parseJsonFile(argv[++index]);
+    else if (arg === '--project-status-options') fail('argument', '--project-status-options is no longer supported: the status option names are fixed by the installer.');
     else if (arg === '--adapt-project') options.adaptProject = true;
     else if (arg === '--project-secret') fail('argument', '--project-secret is no longer supported; workflows use the fixed Actions secret HEROES_PROJECT_TOKEN');
     else if (arg === '--review-baseline') options.reviewBaseline = argv[++index];
@@ -163,8 +162,6 @@ function operationsFromCatalog(repoRoot, config, baselines = {}) {
       reviewModel: config.modelDefaults.review,
       projectOwner: config.extensions?.['board-sync']?.owner ?? '',
       projectNumber: config.extensions?.['board-sync']?.number ?? '',
-      projectStatusInProgress: config.extensions?.['board-sync']?.statusOptions.inProgress ?? '',
-      projectStatusInReview: config.extensions?.['board-sync']?.statusOptions.inReview ?? '',
     });
     assertNotInterrupted();
     if (target.includes('{{agent}}')) {
@@ -293,10 +290,8 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
   if (options.boardSync) {
     const existingBoard = existing?.extensions?.['board-sync'];
     if (Object.hasOwn(options.board, 'statusMap')) {
-      fail('extension_status_map_removed', 'statusMap is no longer supported: the Project board status is leading. Pass statusOptions instead.');
+      fail('extension_status_map_removed', 'statusMap is no longer supported: the Project board status is leading. ');
     }
-    options.board.statusOptions ??= existingBoard?.statusOptions ?? { ...DEFAULT_STATUS_OPTIONS };
-    validateStatusOptions(options.board.statusOptions);
     const configuredNumber = options.board.number ?? existingBoard?.number;
     if (
       (configuredNumber === undefined || configuredNumber === null || configuredNumber === '') &&
@@ -373,7 +368,6 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
       });
       projectSchema = inspectBoardProjectSchema(accessRepository, {
         ...resolved,
-        statusOptions: options.board.statusOptions,
       }, {
         ...injected,
         language,
@@ -507,7 +501,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           owner: config.extensions['board-sync'].owner,
           number: projectCreation ? '{{PROJECT_NUMBER}}' : config.extensions['board-sync'].number,
           field: STATUS_FIELD_NAME,
-          options: [...new Set(Object.values(config.extensions['board-sync'].statusOptions))],
+          options: [...STATUS_OPTION_NAMES],
           approval: projectAdapt
             ? (options.adaptProject ? 'explicit' : 'required')
             : 'not-needed',

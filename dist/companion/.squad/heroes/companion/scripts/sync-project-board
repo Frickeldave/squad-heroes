@@ -10,8 +10,8 @@ const dryRun = process.argv.includes('--dry-run');
 const owner = process.env.HEROES_PROJECT_OWNER;
 const number = process.env.HEROES_PROJECT_NUMBER;
 const field = 'Status';
-const sourceStatus = process.env.HEROES_PROJECT_STATUS_IN_PROGRESS;
-const targetStatus = process.env.HEROES_PROJECT_STATUS_IN_REVIEW;
+const sourceStatus = 'In Progress';
+const targetStatus = 'In Review';
 const repository = process.env.GITHUB_REPOSITORY;
 const baseBranches = JSON.parse(process.env.HEROES_SYNC_BASE_BRANCHES ?? '[]');
 if (!owner || !number || !field || !sourceStatus || !targetStatus || !repository || baseBranches.length === 0) {
