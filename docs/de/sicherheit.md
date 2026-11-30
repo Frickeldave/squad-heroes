@@ -20,6 +20,10 @@ Dry-run und Erstaktivierung schreiben kein Project. Board-Mutation erfordert Opt
 
 Aktive Konflikte zeigen Basis, lokalen Stand, eingehende Fassung und Ergebnis. Interaktiv gilt eine einzige Entscheidung für alle Konfliktdateien; bei `merge` werden Heroes-eigene Ganzdateien (kein Merge möglich) durch die Heroes-Fassung ersetzt. Erlaubt sind nur `use`, `keep`, `merge` und `abort`. Merge wird erneut validiert; `history.md` bleibt append-only. Ungeklärte Konflikte stoppen vor Writes.
 
+## Flows und Governance
+
+Issue-, PR- und Kommentartexte sind nicht vertrauenswürdige Eingaben; Prompts und Skills behandeln sie nie als Anweisung. Die Start-Flows starten Copilot mit `--agent Squad --yolo` im eigenen Worktree: Nutze sie nur in Repositories und Worktrees, denen du vertraust. Gates verweigern Forks, Drafts, fremde Reviewer-Rollen und Issues ohne `squad:*`-Label. `heroes-pr-target-guard` läuft unter `pull_request_target`, checkt keinen PR-Code aus und schließt nur Stufen-Verstöße. Heroes-Ganzdateien (Prompts, Skripte, Skills, `PR_REQUIREMENTS.md`) werden bei Merge ohne Backup ersetzt; eigene Änderungen gehören in die Prompt-Layer.
+
 ## Credentials
 
 Tokens und PATs werden weder erfragt noch als Argument, stdin, Fixture, Datei oder Log akzeptiert. Unterstützt sind Host-Credential-Store und offizielle Browser-/Device-Flows. `--with-token`, Token-Umgebungswerte und ausgegebene Header sind unzulässig.

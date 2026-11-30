@@ -103,6 +103,7 @@ cmp /path/to/squad-heroes/dist/companion/scripts/install \
 - [Configuration](docs/en/configuration.md): state, models, prompt layers, and branches
 - [Security](docs/en/security.md): ownership, permissions, and credentials
 - [Recovery](docs/en/recovery.md): conflicts, common errors, and resume steps
+- [User guide](docs/en/user-guide.md): daily workflow with `start-reqeng`, `start-work`, `start-review`, gates, and FAQ
 - [Workflows](docs/en/workflows.md): CI, release, badges, ReqEng, and board sync
 - [Non-goals](docs/en/non-goals.md)
 - [End-to-end test plan](docs/en/testplan-snake.md) and [issue template](docs/en/testplan-snake-issue.md)

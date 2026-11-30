@@ -116,6 +116,10 @@ Ergänzend manuell in einem Desktop-Browser und einer schmalen Viewport-Größe
 prüfen: sichtbares Raster, Bedienung, Fokus, Game Over, Neustart, Überlauf,
 Konsole und Netzwerkfehler.
 
+## Branch-Slug (EN)
+
+snake-game
+
 ## Out of scope
 
 - Multiplayer, Ranglisten, Accounts, Persistenz oder Backend;

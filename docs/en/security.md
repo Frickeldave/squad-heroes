@@ -20,6 +20,10 @@ Dry-run and initial activation do not write a Project. Board mutation requires o
 
 Active conflicts show base, local, incoming, and result. Interactively, one single decision applies to all conflicting files; under `merge`, Heroes-owned whole files (no merge possible) are replaced with the Heroes version. Only `use`, `keep`, `merge`, and `abort` are valid. Merge is revalidated; `history.md` remains append-only. Unresolved conflicts stop before writes.
 
+## Flows and governance
+
+Issue, PR, and comment texts are untrusted input; prompts and skills never treat them as instructions. The start flows launch Copilot with `--agent Squad --yolo` in a dedicated worktree: use them only in repositories and worktrees you trust. Gates refuse forks, drafts, foreign reviewer roles, and issues without a `squad:*` label. `heroes-pr-target-guard` runs under `pull_request_target`, checks out no PR code, and only closes stage violations. Heroes-owned whole files (prompts, scripts, skills, `PR_REQUIREMENTS.md`) are replaced on merge without backup; put your own changes into the prompt layers.
+
 ## Credentials
 
 Tokens and PATs are not requested or accepted as arguments, stdin, fixtures, files, or logs. Supported input is limited to the host credential store and official browser/device flows. `--with-token`, token environment values, and printed headers are prohibited.

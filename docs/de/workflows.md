@@ -1,12 +1,14 @@
 # Workflows und Automatisierung
 
-Der Companion verteilt fünf strikt getrennte Consumer-Vorlagen:
+Der Companion verteilt sieben strikt getrennte Consumer-Vorlagen (Marker-Abschnitte in `.github/workflows/`):
 
-- `heroes-ci.yml`: durch Branch-Strategie gerenderte CI.
-- `heroes-configure.yml`: Roster-Labels und optionales initiales Project-Schema.
+- `heroes-ci.yml`: durch Branch-Strategie gerenderte CI. Der Job `pr-check` verlangt in der PR-Beschreibung eine Closing-Reference (`Closes #n`); `validate` führt `npm ci`, optional `lint`, `format:check`, `typecheck`, dann `npm test` und optional `build` aus.
+- `heroes-pr-target-guard.yml`: ein PR in eine spätere Deployment-Stufe wird nur aus dem vorherigen Stufen-Branch akzeptiert, sonst wird er geschlossen und kommentiert. Bei einem einzigen Deployment-Branch gilt keine Einschränkung.
+- `heroes-label-enforce.yml`: höchstens ein Label je Familie (`go:`, `type:`, `priority:`) an Issue oder PR; schreibt nie einen Status.
+- `heroes-configure.yml`: Roster-Labels (`squad:<member>`, `squad`, `release:yes`, `release:no`) und optionales initiales Project-Schema.
 - `heroes-release-label.yml`: read-only Label-/Versions-Gate.
 - `heroes-update-badges.yml`: einzelner README-Markerblock, Bot-/Skip-/Stale-Schutz.
-- `heroes-sync-project-board.yml`: optional, nach vollständigem Opt-in. Einziger automatischer Board-Write bei einem gemergten Pull Request in einen Deployment-Branch: Jedes Issue mit schließender Referenz (`Closes`/`Fixes`/`Resolves #n`) wechselt von `In Progress` nach `In Review`. Andere Status, Labels und nicht gemergte Pull Requests bleiben unberührt; `workflow_dispatch` bewertet einen gemergten Pull Request erneut und ist standardmäßig Dry-run. Schreibfähiger `project`-Zugriff wird vor dem ersten Write geprüft.
+- `heroes-sync-project-board.yml`: optional, nach vollständigem Opt-in. Einziger automatischer Board-Write der Workflows: Bei einem gemergten Pull Request in den **Integrations-Branch** (`deploymentBranches[0]`) wechselt jedes Issue, das GitHub als Closing-Reference (GraphQL `closingIssuesReferences`) auflöst, von `In Progress` nach `In Review`. Andere Status, Labels, nicht gemergte PRs und Merges in andere Branches bleiben unberührt; `workflow_dispatch` bewertet einen gemergten PR erneut und ist standardmäßig Dry-run. Schreibfähiger `project`-Zugriff wird vor dem ersten Write geprüft.
 
 Alle Vorlagen laufen auf `ubuntu-latest` mit Minimalpermissions. Owner,
 Repository, Project, Runner, Status, Branches, Badge-Quellen und Release-Linie
@@ -31,6 +33,10 @@ genau einen Block zwischen `<!-- squad:reqeng-questions -->` und
 `<!-- /squad:reqeng-questions -->`, wartet mit offenen Blocking-Fragen und
 wertet gesammelte Antworten nur gegen aktuell angezeigte Optionen aus.
 
+## Aktive Ergänzungen im Consumer
+
+Neben Workflows und Skripten installiert der Companion `.github/PULL_REQUEST_TEMPLATE.md` und `.github/copilot-instructions.md` (je als Marker-Abschnitt), `.github/PR_REQUIREMENTS.md`, die Prompts `startreqeng`, `startwork`, `startreview`, `fixreviewcomments`, `gettimes` und `BLUEPRINT.md` unter `.github/prompts/`, die Prompt-Layer (`addon.config.json`, `addon-layers/`), vier Skills unter `.github/skills/` (`tmux-session-management`, `worktree-naming-conventions`, `intent-extraction-grilling`, `pr-screenshots`), `.husky/pre-push` und die `npm run`-Einträge in `package.json`.
+
 ## Flows starten
 
 ```bash
@@ -40,4 +46,4 @@ npm run start-review IS329     # sucht den offenen PR, der Issue 329 schließt
 npm run start-review PR412     # Alternative: kein oder mehrere PRs bzw. keine Closing-Reference
 ```
 
-Die Referenz ist positional: `IS329`, `IS_329` oder nur `329` (Issue) ist die Hauptform für alle drei Flows; `start-review IS329` sucht den offenen Pull Request, der das Issue per Closing-Reference (`Closes #329`) schließt. `PR412` / `PR_412` (Pull Request) gibt es nur für Review, als Alternative, wenn es keinen oder mehrere solche PRs gibt oder keine Closing-Reference existiert. `--issue N` und `--pr N` bleiben als Alternative; unbekannte, doppelte oder widersprüchliche Referenzen werden abgelehnt. `npm` verschluckt Flags, deshalb nach `--` angeben: `npm run start-work -- --model gpt-6.1-terra IS329`. `npm run start-work -- --help` zeigt alle Optionen.
+Die Referenz ist positional: `IS329`, `IS_329` oder nur `329` (Issue) ist die Hauptform für alle drei Flows; `start-review IS329` sucht den offenen Pull Request, der das Issue per Closing-Reference (`Closes #329`) schließt. `PR412` / `PR_412` (Pull Request) ist für Review gedacht, als Alternative, wenn es keinen oder mehrere solche PRs gibt oder keine Closing-Reference existiert. `--issue N` und `--pr N` bleiben als Alternative; unbekannte, doppelte oder widersprüchliche Referenzen werden abgelehnt. `npm` verschluckt Flags, deshalb nach `--` angeben: `npm run start-work -- --model gpt-6.1-terra IS329`. `npm run start-work -- --help` zeigt alle Optionen. Gates, Status-Schreibvorgänge, Worktrees, Namen und Fehlermeldungen beschreibt das [Benutzerhandbuch](benutzerhandbuch.md). Status-Schreibvorgänge der Flows: `start-work` setzt `Ready to Implement` → `In Progress`, `start-reqeng` setzt `Ready to Implement` → `Needs Research`; `start-review` schreibt nie.

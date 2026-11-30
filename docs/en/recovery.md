@@ -104,3 +104,7 @@ squad --version
 ```
 
 Only then run `squad upgrade` in the consumer. Do not use recursive `chmod` or `sudo squad`.
+
+## Start flows
+
+Gate failures (exit 1) name the cause; see the [user guide](user-guide.md#gates-and-typical-errors) for fixes. If the tmux session `IS<n>`/`PR<n>` already exists, resume with `tmux attach -t IS<n>` or use `--notmux`. An existing worktree `<repo>_IS_<n>` is reused (status `In Progress`); local changes in the review worktree abort the flow: commit first, or run `git worktree remove` after checking.

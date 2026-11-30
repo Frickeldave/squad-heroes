@@ -77,6 +77,8 @@ npm run start-reqeng IS{snake-issue}
 npm run start-work IS{snake-issue}
 ```
 
+Gates: Issue hat ein `squad:<member>`-Label, du bist alleinige:r Assignee, Status `Ready to Implement` (nach ReqEng), im Issue steht ein `Branch-Slug (EN)`-Feld und ein Mensch hat `go:yes` gesetzt. Für Review: Der PR ist nicht mehr Draft, und ein zweiter Account (nicht der Autor, als Reviewer angefragt über die Tabelle „## Human Members“ in `.squad/team.md`) startet `start-review`.
+
 Erwartet: ReqEng-Fragen sind beantwortet und `go:yes` ist gesetzt; Work legt Branch und Worktree an. Issue auf `In Progress` ziehen, implementieren und PR mit `Closes #{snake-issue}` erstellen, dann:
 
 ```bash

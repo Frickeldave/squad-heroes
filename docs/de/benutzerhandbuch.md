@@ -1,0 +1,148 @@
+# Benutzerhandbuch
+
+Für Entwickler:innen, die Squad Heroes in einem Projekt nutzen. Die Installation beschreibt [Installation](installation.md), Details zu Einstellungen [Konfiguration](konfiguration.md).
+
+## Überblick und Konzepte
+
+Heroes führt ein Issue in drei Flows von der Idee bis zum Merge. Jeder Flow ist ein Befehl, der Gates prüft, einen eigenen Worktree und (wenn verfügbar) eine tmux-Sitzung anlegt und dort Copilot mit dem Squad-Agenten startet.
+
+| Flow | Befehl | Ergebnis |
+| --- | --- | --- |
+| ReqEng | `npm run start-reqeng IS<n>` | geklärtes, testbares Issue mit Branch-Slug und Empfehlung zur Freigabe |
+| Work | `npm run start-work IS<n>` | Umsetzung auf `squad/<n>-<slug>` mit Draft-PR |
+| Review | `npm run start-review IS<n>` | Review-Befunde zu genau einem PR |
+
+Rollen (Profil 001): Tony (Lead Architekt), Pepper (Requirement Engineer), Bruce (Backend), Clint (Tester), Maria (Dokumentation), Natasha (Frontend), Nick (DevOps). Das Routing steht in `.squad/routing.md`.
+
+**Der Status im Project-Board ist führend**, zusammen mit `go:yes` als menschlicher Freigabe der Spezifikation. Labels steuern den Status nie. Das Feld heißt `Status` und hat acht feste Optionen:
+
+| Status | Wer setzt ihn |
+| --- | --- |
+| `Backlog` | Built-in-Workflow „Item added to project“ |
+| `Needs Research` | Mensch; `start-reqeng` setzt `Ready to Implement` hierauf zurück |
+| `Ready to Implement` | Mensch, zusammen mit `go:yes` |
+| `In Progress` | `start-work` (von `Ready to Implement`) |
+| `In Review` | Sync-Workflow nach Merge in den Integrations-Branch (von `In Progress`) |
+| `Blocked`, `Done`, `Cancelled` | nur Menschen |
+
+Ist Board-Sync bei der Installation aus, entfallen alle Status-Gates und Status-Schreibvorgänge; die übrigen Gates gelten weiter.
+
+## Voraussetzungen und Schnellstart
+
+- Heroes ist installiert (`.squad/heroes.json` und `scripts/start-*.mjs` existieren); die `npm run start-*`-Skripte stehen in `package.json`.
+- Squad 2.0.0+ im Repository (`.github/agents/squad.agent.md`) und authentifiziertes `gh` mit Push-Recht. Für Status-Schreibvorgänge zusätzlich der Scope `project`: `gh auth refresh -s project`.
+- `copilot` CLI mit Zugriff auf die in `.squad/heroes.json` gesetzten Modelle.
+- `tmux` ist optional. Ohne tmux (oder mit `--notmux`, oder innerhalb von tmux) läuft Copilot im Vordergrund.
+- Einmalig nach der Installation: die manuellen Project-Einstellungen aus dem TODO-Block des Installers (siehe unten).
+
+Schnellstart für ein neues Issue `#42`:
+
+```bash
+npm run start-reqeng IS42      # Anforderungen klären
+# Mensch: Status "Ready to Implement" setzen, go:yes vergeben, squad:<member>-Label setzen
+npm run start-work IS42        # umsetzen
+npm run start-review IS42      # reviewen (durch eine andere Person)
+```
+
+## Tagesablauf Schritt für Schritt
+
+1. **Issue anlegen.** Es landet per „Item added to project“ auf `Backlog`. Das Issue-Feld `Branch-Slug (EN)` (Überschrift oder Zeile `Branch-Slug (EN): export-button`, kleingeschrieben mit Bindestrichen) legt den Branch-Namen fest; ohne Feld nutzt der Flow `--slug` oder einen Vorschlag aus dem Titel.
+2. **Anforderungen klären.** Ein Mensch setzt den Status auf `Needs Research`, dann `npm run start-reqeng IS42`. Der Flow macht dich zur einzigen Assignee, legt den Worktree an und stellt einen vollständigen Fragenblock. Antworte im Issue.
+3. **Freigabe (Mensch).** Status auf `Ready to Implement`, Label `go:yes`, Label `squad:<member>` für den Verantwortlichen.
+4. **Umsetzen.** `npm run start-work IS42`. Der Flow prüft die Gates, legt Branch `squad/42-<slug>`, Worktree und Draft-PR mit `Closes #42` an, bittet die menschlichen Mitglieder aus `.squad/team.md` (Tabelle `## Human Members`, letzte Spalte GitHub-Login) um Review und setzt den Status auf `In Progress`. Ein erneuter Aufruf setzt die Arbeit am vorhandenen Branch fort (Status bleibt `In Progress`).
+5. **PR fertigstellen.** Checks grün, Template (`.github/PULL_REQUEST_TEMPLATE.md`) und `.github/PR_REQUIREMENTS.md` erfüllt, PR von Draft auf „Ready for review“ setzen.
+6. **Review.** Eine andere Person (nicht die PR-Autorin), die als Reviewer angefragt ist oder schon reviewt hat, startet `npm run start-review IS42`. Das findet den einen offenen PR, der Issue 42 schließt. `PR<n>` als Alternative: `npm run start-review PR17`.
+7. **Merge** in den Integrations-Branch (erster Deployment-Branch). Der Sync-Workflow setzt `In Progress` → `In Review`.
+8. **Abschluss (Mensch).** `Done`, `Blocked` oder `Cancelled` setzt ein Mensch.
+
+Review-Befunde nachbearbeiten und Zeiten auswerten: Prompts `fixreviewcomments` und `gettimes` unter `.github/prompts/` (im Copilot-Chat als `/fixreviewcomments` und `/gettimes`).
+
+## Flags und Referenzen
+
+Die Referenz ist positional: `IS42`, `IS_42` oder `42` (Issue; Hauptform für alle Flows), `PR17` / `PR_17` (Pull Request, vor allem für Review). `--issue N` und `--pr N` gehen ebenfalls. Flags stehen nach `--`, sonst schluckt sie npm:
+
+```bash
+npm run start-work -- --plan IS42
+npm run start-review -- --baseline <sha> IS42
+```
+
+| Flag | Wirkung |
+| --- | --- |
+| `--plan` | Trockenlauf: nur lesende Gates und Plan; kein Status, Branch, Worktree, PR oder Start |
+| `--noprompt` | ohne zusätzlichen Prompt (nicht mit `--prompt`) |
+| `--prompt TEXT` | hängt Text an den Flow-Prompt an |
+| `--model ID` | Modell für diesen Lauf (`auto` ist nicht erlaubt; Vorgabe: `modelDefaults` aus `.squad/heroes.json`) |
+| `--notmux` | kein tmux, Start im Vordergrund |
+| `--slug SLUG` | Branch-Slug für einen neuen Issue-Branch |
+| `--baseline SHA` | nur Review: expliziter Startpunkt |
+| `--help`, `-h` | Hilfe |
+
+Exit-Codes: `0` ok, `1` Gate- oder Laufzeitfehler, `2` Squad-Versionsproblem, `64` Aufruffehler (unbekanntes Flag, leerer Wert, widersprüchliche Referenzen).
+
+## Gates und typische Fehler
+
+| Meldung (Auszug) | Ursache und Lösung |
+| --- | --- |
+| `board status is "X", but starting requires "Ready to Implement"` | Status von Hand setzen; Labels ersetzen ihn nicht. Bei `Needs Research` zuerst `start-reqeng`. |
+| `is "Blocked"; refusing setup` | Mensch löst die Blockade und setzt den Status neu. |
+| `needs a squad:<member> label` | Verantwortliche Person per `squad:<member>`-Label benennen. |
+| `the executor (…) must be the sole assignee` | Dir allein zuweisen (`start-reqeng` macht das automatisch). |
+| `is not on Project …` / `has no readable Status` | Issue zum Project hinzufügen und Status setzen. |
+| `GitHub Projects write access (the project scope) is missing` | `gh auth refresh -s project`, Flow wiederholen. |
+| `needs a branch slug` | `Branch-Slug (EN): …` ins Issue schreiben oder `--slug` angeben. |
+| `tmux session "IS42" already exists` | `tmux attach -t IS42` oder `--notmux`. |
+| `Branch … is checked out in …, but the canonical path … is occupied` | Belegten Pfad prüfen und selbst auflösen; Heroes erzwingt nichts. |
+| `PR #n is still a draft` / `is a fork PR` | Erst „Ready for review“ setzen; Fork-PRs sind nicht unterstützt. |
+| `must link exactly one issue that matches its head branch` | Branch `squad/<n>-<slug>` und genau ein `Closes #<n>` im PR. |
+| `the executor … is the PR author` / `neither a requested reviewer` | Review startet nur, wer nicht Autor ist und angefragt ist oder schon reviewt hat. |
+| `must be "In Progress" for a review` | Das verknüpfte Issue steht nicht auf `In Progress`. |
+| `issue n must have exactly one open PR that closes it` | `PR<n>` verwenden. |
+| `no explicit valid model` / `model is not available` | Gültige Modell-ID mit `--model` angeben; `copilot config model ID` muss funktionieren. |
+| `squad-heroes needs Squad 2.0.0 or newer` (Exit 2) | Siehe Troubleshooting. |
+
+## Namenskonventionen
+
+| Objekt | Form | Beispiel |
+| --- | --- | --- |
+| Branch | `squad/<n>-<slug>` | `squad/42-export-button` |
+| Issue-Worktree | `<repo>_IS_<n>` neben dem Haupt-Checkout | `app_IS_42` |
+| Review-Worktree | `<repo>_PR_<n>` | `app_PR_17` |
+| tmux-Sitzung | `IS<n>` / `PR<n>` | `IS42` |
+
+Die Worktrees stehen neben dem Haupt-Checkout, nie darin. Reviews prüfen den exakten PR-Head; ein lokal geänderter Review-Worktree wird nicht überschrieben.
+
+## Labels
+
+- `squad:<member>`: verantwortliches Teammitglied (Pflicht für `start-work`); `squad`: Triage-Eingang.
+- `go:yes`: menschliche Freigabe der Spezifikation.
+- `release:yes` / `release:no`: Release-Gate; genau eines je Release-PR.
+- Pro Familie (`go:`, `type:`, `priority:`) ist höchstens ein Label erlaubt; der Workflow „Heroes label exclusivity“ prüft das.
+
+## Review-Baseline
+
+Ein Review umfasst nur, was der PR gegenüber seinem Ziel hinzufügt. Startpunkt in dieser Reihenfolge: `--baseline SHA`, dann `reviewBaseline` aus `.squad/heroes.json`, dann der Merge-Base von PR-Basis und Head. Jeder Wert muss ein lokaler Commit sein.
+
+## Manuelle Project-Einstellungen
+
+GitHub erlaubt diese Schritte nicht per API; der Installer listet sie als TODO-Block. Im Project unter Settings > Workflows:
+
+1. Sechs Built-in-Workflows **deaktivieren**: „Item closed“, „Item reopened“, „Pull request merged“, „Code review approved“, „Code changes requested“, „Auto-close issue“. Sie würden den führenden Status überschreiben.
+2. „Item added to project“ **aktiv lassen** und das Ziel auf `Set Status → Backlog` setzen; ohne Ziel schlägt der Workflow fehl.
+3. In der Board-Ansicht die Spalten `Done` und `Cancelled` ausblenden.
+4. Das Repository-Secret `HEROES_PROJECT_TOKEN` setzen (PAT mit `project`) und die Variable `HEROES_BOARD_SYNC=enabled`, sonst läuft der Sync nicht.
+
+## Troubleshooting
+
+- **Squad-Version, CLI vs. Repo.** Der Flow prüft den Marker `<!-- version: X.Y.Z -->` in `.github/agents/squad.agent.md`. Ist er zu alt oder fehlt er, wird zusätzlich die CLI geprüft und der Fehler nennt beide Stände. Ist die CLI alt: `squad upgrade --self` als normaler Benutzer (nie `sudo squad`). Ist das Repository alt: `squad upgrade` im Repository.
+- **Konflikte bei Neuinstallation.** Der Installer fragt einmal für alle Konfliktdateien. „Zusammenführen“ ersetzt nur Heroes-Abschnitte (Marker) in geteilten Dateien wie `.squad/team.md`, `README.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/copilot-instructions.md` und den Workflows; Heroes-eigene Ganzdateien (Prompts, Skripte, Skills, `PR_REQUIREMENTS.md`) werden durch die Heroes-Fassung ersetzt, ohne Backup. Eigene Anpassungen daher in `.github/prompts/addon-layers/` ablegen.
+- **Update/Neuinstallation.** `squad plugin install` neu ausführen, dann den Installer erneut starten (zuerst `--dry-run`). Eine alte `.squad/heroes.json` aus einem früheren Stand vorher löschen.
+- Weitere Fehlerbilder: [Recovery](recovery.md).
+
+## FAQ
+
+- **Darf ich Labels statt Status nutzen?** Nein. Der Board-Status ist führend.
+- **Wer setzt `In Progress`?** `start-work` (von `Ready to Implement`), nicht das Board.
+- **Warum schlägt mein Review fehl, obwohl der PR fertig ist?** Meist fehlt die Reviewer-Anfrage, oder das Issue steht nicht auf `In Progress`.
+- **Kann ich ohne tmux arbeiten?** Ja, mit `--notmux`.
+- **Was passiert bei einem Merge in einen späteren Deployment-Branch?** Nichts am Status; nur Merges in den Integrations-Branch lösen den Sync aus. Der Workflow „Heroes PR target guard“ schließt PRs, die nicht aus der vorherigen Stufe kommen.
+- **Kann ich die Prompts anpassen?** Nur über `.github/prompts/addon-layers/` (in `addon.config.json` gelistet); Basis-Gates bleiben bestehen.

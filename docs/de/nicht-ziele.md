@@ -12,3 +12,6 @@
 - Commit/Push/Deploy durch `versionbump`.
 - Stilles Overwrite, Profilwechsel, History-Umsortierung oder globales Rollback.
 - Zusätzliche Betriebssysteme oder Paketmanager über Linux/Node.js/npm hinaus.
+- Automatisches Setzen von `Done`, `Blocked` oder `Cancelled`; Labels als Statusquelle.
+- Status-Sync für Fork-PRs, Cross-Repo-Issues oder Merges außerhalb des Integrations-Branches.
+- Push, Merge oder Approval durch Installer und Flows (`start-review` schreibt nichts).

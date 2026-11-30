@@ -44,9 +44,9 @@ node .squad/templates/squad-heroes/companion/scripts/install \
 Der separate **Companion-Aktivierungsplan** ist eine kompakte Zusammenfassung statt eines rohen JSON-Dumps. Er gruppiert neue Dateien, vorhandene Dateien zum Zusammenführen, Project-Aktionen, unveränderte Dateien und Gesamtsummen:
 
 ```text
-Plan: 82 neu, 2 zusammenführen, 0 unverändert, 0 Project-Aktionen, 0 Konflikte; Project-Status: aus.
+Plan: <N> neu, 2 zusammenführen, 0 unverändert, 0 Project-Aktionen, 0 Konflikte; Project-Status: aus.
 Beispiele: scripts/start-work.mjs, .github/workflows/heroes-ci.yml, .github/prompts/startwork.prompt.md.
-Dry-run: 82 neu, 2 zusammenführen, 0 unverändert, 0 Project-Aktionen, 0 Konflikte; keine Änderungen.
+Dry-run: <N> neu, 2 zusammenführen, 0 unverändert, 0 Project-Aktionen, 0 Konflikte; keine Änderungen.
 ```
 
 Die normale Ausgabe zeigt höchstens drei repräsentative Pfade und niemals die vollständige Ziel-Liste. `--plan-json plan.json` enthält weiterhin jeden technischen Eintrag; dieser Detailmodus muss ausdrücklich gewählt werden.

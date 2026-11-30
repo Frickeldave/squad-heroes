@@ -106,6 +106,10 @@ Also manually verify a desktop browser and a narrow viewport: visible board,
 controls, focus, game over, restart, overflow, console output, and failed
 network requests.
 
+## Branch-Slug (EN)
+
+snake-game
+
 ## Out of scope
 
 - Multiplayer, leaderboards, accounts, persistence, or a backend;

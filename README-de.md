@@ -103,6 +103,7 @@ cmp /pfad/zum/squad-heroes/dist/companion/scripts/install \
 - [Konfiguration](docs/de/konfiguration.md): State, Modelle, Prompt-Layer und Branches
 - [Sicherheit](docs/de/sicherheit.md): Ownership, Berechtigungen und Credentials
 - [Recovery](docs/de/recovery.md): Konflikte, typische Fehler und Wiederaufnahme
+- [Benutzerhandbuch](docs/de/benutzerhandbuch.md): Tagesablauf mit `start-reqeng`, `start-work`, `start-review`, Gates und FAQ
 - [Workflows](docs/de/workflows.md): CI, Release, Badges, ReqEng und Board-Sync
 - [Nicht-Ziele](docs/de/nicht-ziele.md)
 - [End-to-End-Testplan](docs/de/testplan-snake.md) und [Issue-Vorlage](docs/de/testplan-snake-issue.md)

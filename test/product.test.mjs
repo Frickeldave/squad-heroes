@@ -101,6 +101,7 @@ test('documentation has parallel chapters and concise localized README entry poi
     ['konfiguration.md', 'configuration.md'],
     ['sicherheit.md', 'security.md'],
     ['workflows.md', 'workflows.md'],
+    ['benutzerhandbuch.md', 'user-guide.md'],
     ['recovery.md', 'recovery.md'],
     ['nicht-ziele.md', 'non-goals.md'],
     ['testplan-snake.md', 'testplan-snake.md'],

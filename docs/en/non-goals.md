@@ -12,3 +12,6 @@
 - Commit/push/deploy from `versionbump`.
 - Silent overwrite, profile migration, history reordering or global rollback.
 - Operating systems or package managers beyond Linux/Node.js/npm.
+- Automatically setting `Done`, `Blocked`, or `Cancelled`; labels as a status source.
+- Status sync for fork PRs, cross-repo issues, or merges outside the integration branch.
+- Push, merge, or approval by the installer and flows (`start-review` writes nothing).

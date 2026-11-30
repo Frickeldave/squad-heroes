@@ -104,3 +104,7 @@ squad --version
 ```
 
 Danach erst im Consumer `squad upgrade` ausführen. Kein rekursives `chmod`, kein `sudo squad`.
+
+## Start-Flows
+
+Gate-Fehler (Exit 1) nennen die Ursache; Behebung siehe [Benutzerhandbuch](benutzerhandbuch.md#gates-und-typische-fehler). Existiert die tmux-Sitzung `IS<n>`/`PR<n>` bereits, mit `tmux attach -t IS<n>` fortsetzen oder `--notmux` nutzen. Ein vorhandener Worktree `<repo>_IS_<n>` wird weiterverwendet (Status `In Progress`); bei lokalen Änderungen im Review-Worktree bricht der Flow ab: erst committen oder `git worktree remove` nach Prüfung.
