@@ -36,7 +36,8 @@ wertet gesammelte Antworten nur gegen aktuell angezeigte Optionen aus.
 ```bash
 npm run start-reqeng IS329
 npm run start-work IS329
-npm run start-review PR412     # oder IS329, wenn genau ein offener PR das Issue 329 schließt
+npm run start-review IS329     # sucht den offenen PR, der Issue 329 schließt
+npm run start-review PR412     # Alternative: kein oder mehrere PRs bzw. keine Closing-Reference
 ```
 
-Die Referenz ist positional: `IS329`, `IS_329` oder nur `329` (Issue), `PR412` / `PR_412` (Pull Request, nur Review). `--issue N` und `--pr N` bleiben als Alternative; unbekannte, doppelte oder widersprüchliche Referenzen werden abgelehnt. `npm` verschluckt Flags, deshalb nach `--` angeben: `npm run start-work -- --model gpt-6.1-terra IS329`. `npm run start-work -- --help` zeigt alle Optionen.
+Die Referenz ist positional: `IS329`, `IS_329` oder nur `329` (Issue) ist die Hauptform für alle drei Flows; `start-review IS329` sucht den offenen Pull Request, der das Issue per Closing-Reference (`Closes #329`) schließt. `PR412` / `PR_412` (Pull Request) gibt es nur für Review, als Alternative, wenn es keinen oder mehrere solche PRs gibt oder keine Closing-Reference existiert. `--issue N` und `--pr N` bleiben als Alternative; unbekannte, doppelte oder widersprüchliche Referenzen werden abgelehnt. `npm` verschluckt Flags, deshalb nach `--` angeben: `npm run start-work -- --model gpt-6.1-terra IS329`. `npm run start-work -- --help` zeigt alle Optionen.

@@ -207,7 +207,7 @@ test('Snake runbooks stay executable and use supplied issue bodies', () => {
     assert.ok((issue.match(/^## /gmu) ?? []).length >= expectedHeadings);
     assert.match(plan, /npm run start-reqeng IS\{snake-issue\}/u);
     assert.match(plan, /npm run start-work IS\{snake-issue\}/u);
-    assert.match(plan, /npm run start-review PR\{snake-pr\}/u);
+    assert.match(plan, /npm run start-review IS\{snake-issue\}/u);
     assert.match(plan, /Closes #\{snake-issue\}/u);
     assert.doesNotMatch(issue, /\/commit\/|\/pull\/|git (?:log|show)/iu);
   }

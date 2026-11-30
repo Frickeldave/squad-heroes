@@ -81,11 +81,11 @@ Expected: ReqEng questions are answered and `go:yes` is set; Work creates a bran
 
 ```bash
 gh pr checks {snake-pr} --watch --fail-fast
-npm run start-review PR{snake-pr}
+npm run start-review IS{snake-issue}
 gh pr merge {snake-pr} --squash
 ```
 
-Expected: checks green, review without open findings, merge succeeds.
+Expected: checks green; `start-review IS…` finds the PR through `Closes #{snake-issue}` (alternative: `PR{snake-pr}`), review without open findings, merge succeeds.
 
 ## Verify the board status
 

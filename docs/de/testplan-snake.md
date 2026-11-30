@@ -81,11 +81,11 @@ Erwartet: ReqEng-Fragen sind beantwortet und `go:yes` ist gesetzt; Work legt Bra
 
 ```bash
 gh pr checks {snake-pr} --watch --fail-fast
-npm run start-review PR{snake-pr}
+npm run start-review IS{snake-issue}
 gh pr merge {snake-pr} --squash
 ```
 
-Erwartet: Checks grün, Review ohne offene Findings, Merge gelingt.
+Erwartet: Checks grün; `start-review IS…` findet die PR über `Closes #{snake-issue}` (Alternative: `PR{snake-pr}`), Review ohne offene Findings, Merge gelingt.
 
 ## Board-Status prüfen
 
