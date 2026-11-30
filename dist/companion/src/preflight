@@ -178,7 +178,8 @@ function diagnostic(options, id, values) {
 
 function safeGhAccount(value) {
   const login = String(value ?? '').trim();
-  return /^(?!-)[A-Za-z0-9-]{1,39}$/u.test(login) ? login : null;
+  const publicLogin = /^[A-Za-z0-9-]+(?:_[A-Za-z0-9-]+)?$/u;
+  return login.length <= 39 && publicLogin.test(login) ? login : null;
 }
 
 function parseAuthScopes(output, account) {

@@ -173,6 +173,21 @@ test('GitHub preflight uses one permissions check and returns booleans only', ()
   }]);
 });
 
+test('GitHub preflight accepts enterprise-managed logins with underscores', () => {
+  const fixture = ghFixture({ status: 0, stdout: '{"pull":true,"push":true}' }, {
+    account: { status: 0, stdout: 'david-koenig_adessose\n', stderr: '' },
+    auth: {
+      status: 0,
+      stdout: "Logged in to github.com account david-koenig_adessose\n- Token scopes: 'repo', 'project'\n",
+      stderr: '',
+    },
+  });
+
+  const authentication = assertGithubAuthentication({ spawn: fixture.spawn });
+  assert.equal(authentication.account, 'david-koenig_adessose');
+  assert.deepEqual(authentication.scopes, ['repo', 'project']);
+});
+
 test('GitHub Project preflight requires the exact project scope after repository access', () => {
   const readOnly = ghFixture(
     { status: 0, stdout: '{"pull":true,"push":true}' },
