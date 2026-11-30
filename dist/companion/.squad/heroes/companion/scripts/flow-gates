@@ -150,6 +150,9 @@ export function validateWorkStartGate({ gh = defaultGh, config, issue, resume = 
   if (!facts.labelNames.some((name) => name.startsWith('squad:'))) {
     throw new Error(`Issue #${issue} is not ready: it needs a squad:<member> label that names the responsible member.`);
   }
+  if (!facts.labelNames.includes('go:yes')) {
+    throw new Error(`Issue #${issue} is not approved: the label go:yes (the human specification approval) is missing.`);
+  }
   const me = login ?? currentLogin(gh);
   if (facts.assigneeLogins.length !== 1 || facts.assigneeLogins[0] !== me) {
     throw new Error(`Issue #${issue} is not ready: the executor (${me}) must be the sole assignee; current assignees: [${facts.assigneeLogins.join(', ') || 'none'}].`);

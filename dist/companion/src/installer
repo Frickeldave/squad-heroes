@@ -11,6 +11,9 @@ import {
   enabledProjectWorkflows,
   schemaNeedsAdapt,
   linkBoardProject,
+  setBoardSyncVariable,
+  BOARD_SYNC_VARIABLE,
+  BOARD_SYNC_VALUE,
   preflightGithubAccess,
   resolveBoardProject,
   resolveProjectOwnerForCreate,
@@ -64,6 +67,7 @@ export function parseInstallArguments(argv) {
     planJsonPath: null,
     boardSync: false,
     boardSyncExplicit: false,
+    boardSyncVariable: true,
     board: {},
     createProject: false,
     createProjectApproved: false,
@@ -94,6 +98,8 @@ export function parseInstallArguments(argv) {
       options.boardSync = false;
       options.boardSyncExplicit = true;
     }
+    else if (arg === '--board-sync-variable') options.boardSyncVariable = true;
+    else if (arg === '--no-board-sync-variable') options.boardSyncVariable = false;
     else if (arg === '--project-owner') options.board.owner = argv[++index];
     else if (arg === '--project-number') options.board.number = argv[++index];
     else if (arg === '--create-project') {
@@ -541,6 +547,23 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
         },
       }
     );
+    if (options.boardSyncVariable !== false) {
+      operations.push({
+        id: 'board-sync-variable',
+        target: `github-variable:${config.repository}/${BOARD_SYNC_VARIABLE}`,
+        rendered: '',
+        owner: 'github',
+        mode: 'external',
+        externalAction: 'set-repository-variable',
+        actionDetails: {
+          state: projectState,
+          deferred: projectState === 'PLANNED_CREATE',
+          repository: config.repository,
+          name: BOARD_SYNC_VARIABLE,
+          value: BOARD_SYNC_VALUE,
+        },
+      });
+    }
   }
   const planned = operations.map((entry) => classifyOperation(repoRoot, entry, decisions));
   const fingerprint = createHash('sha256')
@@ -715,7 +738,10 @@ export function applyPlan(
       assertNotInterrupted(terminal);
     }
   }
-  assertNotInterrupted(terminal);
+  if (plan.operations.some(({ id }) => id === 'board-sync-variable')) {
+    setBoardSyncVariable(plan.config.repository, { ...injected, language: plan.config.language });
+    assertNotInterrupted(terminal);
+  }
   let changed = 0;
   for (const operation of [...plan.operations.filter(({ id }) => id !== 'heroes-state'),
                            ...plan.operations.filter(({ id }) => id === 'heroes-state')]) {
@@ -861,6 +887,9 @@ function projectActionText(operation, language) {
       repository: details.repository,
       project,
     }).text;
+  }
+  if (operation.externalAction === 'set-repository-variable') {
+    return translate(language, 'plan_board_variable', { name: details.name, value: details.value, repository: details.repository }).text;
   }
   return translate(language, 'plan_project_existing').text;
 }

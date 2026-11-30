@@ -12,7 +12,7 @@ const shared = await import(new URL('../.squad/heroes/companion/scripts/flow-sha
 const config = { repository: 'o/r', extensions: { 'board-sync': { enabled: true, owner: 'o', number: 3 } } };
 const ok = (value) => ({ status: 0, stdout: typeof value === 'string' ? value : JSON.stringify(value), stderr: '' });
 
-function fakeGh({ state = 'OPEN', labels = ['squad:nick'], assignees = ['me'], status = 'Ready to Implement', items = 1 } = {}) {
+function fakeGh({ state = 'OPEN', labels = ['squad:nick', 'go:yes'], assignees = ['me'], status = 'Ready to Implement', items = 1 } = {}) {
   const calls = [];
   const gh = (args) => {
     calls.push(args.join(' '));
@@ -51,7 +51,9 @@ test('work gate refuses wrong status, Blocked, labels, assignees, closed issues 
   assert.throws(run({ status: 'Needs Research' }), /start-reqeng/u);
   assert.throws(run({ status: 'In Progress' }), /requires "Ready to Implement"/u);
   assert.throws(run({ status: 'Blocked' }, { resume: true }), /Blocked/u);
-  assert.throws(run({ labels: ['bug'] }), /squad:<member>/u);
+  assert.throws(run({ labels: ['bug', 'go:yes'] }), /squad:<member>/u);
+  assert.throws(run({ labels: ['squad:nick'] }), /go:yes/u);
+  assert.throws(run({ labels: ['squad:nick', 'go:needs-research'], status: 'In Progress' }, { resume: true }), /go:yes/u);
   assert.throws(run({ assignees: ['me', 'you'] }), /sole assignee/u);
   assert.throws(run({ state: 'CLOSED' }), /not OPEN/u);
   assert.throws(run({ items: 0 }), /not on Project/u);

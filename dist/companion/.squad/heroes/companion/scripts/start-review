@@ -9,7 +9,7 @@ import { resolvePrompt } from './resolve-heroes-prompt';
 
 await runFlow(async () => {
   const options = parseFlowOptions(process.argv.slice(2));
-  if (options.help) return printHelp('Usage: npm run start-review PR<n> | IS<n>   (flags need "--": npm run start-review -- --model ID PR<n>)');
+  if (options.help) return printHelp('Usage: npm run start-review IS<n> | PR<n>   (flags need "--": npm run start-review -- --model ID IS<n>)');
   requireSquad2();
   const config = loadConfig();
   verifyAuth(config.repository);

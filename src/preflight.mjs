@@ -139,6 +139,9 @@ export function assertStartupChecks(repoRoot, options = {}) {
   return { authentication };
 }
 
+export const BOARD_SYNC_VARIABLE = 'HEROES_BOARD_SYNC';
+export const BOARD_SYNC_VALUE = 'enabled';
+
 function run(command, args, options = {}) {
   const terminal = options.terminalSession ?? activeTerminalSession();
   assertNotInterrupted(terminal);
@@ -1036,6 +1039,19 @@ export function enabledProjectWorkflows(repository, number, options = {}) {
   } catch {
     return null;
   }
+}
+
+export function setBoardSyncVariable(repository, options = {}) {
+  const result = run('gh', ['variable', 'set', BOARD_SYNC_VARIABLE, '--body', BOARD_SYNC_VALUE, '--repo', repository], options);
+  if (result.status !== 0) {
+    assertGhInstalled(result, options);
+    stop('project', options, 'board_variable_failed', {
+      name: BOARD_SYNC_VARIABLE,
+      repository,
+      reason: safeStatusSummary(result),
+    });
+  }
+  return { name: BOARD_SYNC_VARIABLE, value: BOARD_SYNC_VALUE };
 }
 
 export function linkBoardProject(repository, project, options = {}) {

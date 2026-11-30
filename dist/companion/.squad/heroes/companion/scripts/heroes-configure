@@ -163,6 +163,7 @@ const labels = [
     description: `Assigned to Squad member ${slug}`,
   })),
   { name: 'squad', color: '5319e7', description: 'Squad triage inbox' },
+  { name: 'go:yes', color: '0e8a16', description: 'Specification approved by a human; start-work may run' },
   { name: 'release:yes', color: '0e8a16', description: 'Versioned release' },
   { name: 'release:no', color: '6a737d', description: 'No release version change' },
 ];

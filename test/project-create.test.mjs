@@ -163,7 +163,7 @@ test('zero Project dry-run plans explicit create and all follow-up operations wi
     assert.equal(plan.projectCreate.title, 'squad-heroes-snake');
     assert.equal(plan.projectCreate.ownerType, 'User');
     assert.deepEqual(plan.operations.filter((op) => op.mode === 'external').map((op) => op.externalAction), [
-      'create-project', 'configure-project-schema', 'link-repository',
+      'create-project', 'configure-project-schema', 'link-repository', 'set-repository-variable',
     ]);
     assert.match(JSON.stringify(result.plan), /\{\{PROJECT_NUMBER\}\}/u);
     assert.equal(existsSync(path.join(root, '.squad/heroes.json')), false);

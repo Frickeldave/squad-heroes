@@ -176,14 +176,14 @@
       "source": ".squad/heroes/companion/copilot-instructions.de.md",
       "target": ".squad/heroes/companion/copilot-instructions.de.md",
       "owner": "companion",
-      "sha256": "0e36ec1e7fc3458e3c1864bd54d6edd01286a602fdf9cf413923978125815223"
+      "sha256": "b72518c5cf15c0812ac9ed4be2c1762153564791914adabd4c1d8de799b418e5"
     },
     {
       "id": ".squad:heroes:companion:copilot-instructions.en.md",
       "source": ".squad/heroes/companion/copilot-instructions.en.md",
       "target": ".squad/heroes/companion/copilot-instructions.en.md",
       "owner": "companion",
-      "sha256": "095ebfd17ce1197e802bd965c935003bcc10e71e639043d172ad51f4ee0bd43a"
+      "sha256": "139fc05a1439976798044e7d5b934e619a11ad1dbd8717563e5a0563a133e9a2"
     },
     {
       "id": ".squad:heroes:companion:husky-pre-push",
@@ -246,7 +246,7 @@
       "source": ".squad/heroes/companion/scripts/flow-gates.mjs",
       "target": ".squad/heroes/companion/scripts/flow-gates.mjs",
       "owner": "companion",
-      "sha256": "9742d09c6646817b4a3815232e7f099d8a1f66bcd3670badc5dfc6b32472767c"
+      "sha256": "87ada15ac9728768f5198699387daeec7c86ea5323d457d0ad7ae28f114f04c0"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-shared.mjs",
@@ -267,7 +267,7 @@
       "source": ".squad/heroes/companion/scripts/heroes-configure.mjs",
       "target": ".squad/heroes/companion/scripts/heroes-configure.mjs",
       "owner": "companion",
-      "sha256": "019bee295c302665a892dcc6a38fa93306328d323a06c4f630a7b924fb0a2933"
+      "sha256": "9705a3a184b400f2152ba266a6d3554f2e32d92eb323a1e614e8dbac93af9ed4"
     },
     {
       "id": ".squad:heroes:companion:scripts:reqeng-block.mjs",
@@ -295,14 +295,14 @@
       "source": ".squad/heroes/companion/scripts/start-review.mjs",
       "target": ".squad/heroes/companion/scripts/start-review.mjs",
       "owner": "companion",
-      "sha256": "099d19a1db97f3332de7dff94d7d34f8ad5e7f8b23d107d0ff85d271338ae238"
+      "sha256": "dceb86167f7d29196e23aff4b7578036ada67f1ecec80ac7b52cd3d1f19b8871"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-work.mjs",
       "source": ".squad/heroes/companion/scripts/start-work.mjs",
       "target": ".squad/heroes/companion/scripts/start-work.mjs",
       "owner": "companion",
-      "sha256": "f7318297309a3e027bdc74c29d22919d39d91af361940027ce3986d5aa0852bb"
+      "sha256": "367e82d6a000197e1831af4daa6feabad5f8d441aeec40f954455c69270b7bad"
     },
     {
       "id": ".squad:heroes:companion:scripts:sync-project-board.mjs",

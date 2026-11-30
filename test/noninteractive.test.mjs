@@ -158,3 +158,36 @@ test('planned Project creation survives conflict re-planning and stores the real
     assert.deepEqual(JSON.parse(readFileSync(state, 'utf8')).options, [...STATUS_OPTION_NAMES]);
   } finally { cleanup(root); }
 });
+
+test('board sync sets the repository variable HEROES_BOARD_SYNC; dry-run, opt-out and flag do not', () => {
+  const { root, run, state } = workspace();
+  const variableCalls = () => readFileSync(path.join(root, 'gh.log'), 'utf8').split('\n')
+    .filter((line) => line.includes('"variable"'));
+  try {
+    writeFileSync(state, JSON.stringify({ options: [...STATUS_OPTION_NAMES] }));
+    const dry = run(...board, '--conflict-policy', 'merge', '--dry-run');
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /HEROES_BOARD_SYNC=enabled/u);
+    assert.equal(variableCalls().length, 0);
+
+    const real = run(...board, '--conflict-policy', 'merge', '--yes');
+    assert.equal(real.status, 0, real.stderr);
+    const calls = variableCalls();
+    assert.equal(calls.length, 1);
+    assert.deepEqual(JSON.parse(calls[0]).args, ['variable', 'set', 'HEROES_BOARD_SYNC', '--body', 'enabled', '--repo', 'frickeldave-test/snake']);
+
+    const optOutFlag = run(...board, '--no-board-sync-variable', '--conflict-policy', 'merge', '--yes');
+    assert.equal(optOutFlag.status, 0, optOutFlag.stderr);
+    assert.equal(variableCalls().length, 1);
+    assert.doesNotMatch(optOutFlag.stdout, /HEROES_BOARD_SYNC/u);
+  } finally { cleanup(root); }
+});
+
+test('without board sync no repository variable is touched', () => {
+  const { root, run } = workspace();
+  try {
+    const result = run('--no-board-sync', '--conflict-policy', 'merge', '--yes');
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(readFileSync(path.join(root, 'gh.log'), 'utf8'), /"variable"/u);
+  } finally { cleanup(root); }
+});

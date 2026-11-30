@@ -29,6 +29,7 @@ await runFlow(async () => {
     kind = 'pr';
     number = options.refs.pr;
     issue = branch.match(/^(?:squad\/|feat\/issue-)([1-9]\d*)-/u)?.[1] ?? null;
+    if (!issue) throw new Error(`PR #${options.refs.pr} (branch ${branch}) is not linked to an issue; the work gate cannot run. Start from IS<n> instead.`);
   } else {
     number = issue;
   }
@@ -39,9 +40,7 @@ await runFlow(async () => {
   const existing = branch
     ? workspace.listWorktrees(workspace.defaultRun, mainPath).some((entry) => entry.branch === branch)
     : workspace.listWorktrees(workspace.defaultRun, mainPath).some((entry) => workspace.isIssueBranchName(issue, entry.branch ?? ''));
-  const gate = kind === 'issue'
-    ? validateWorkStartGate({ gh, config, issue, resume: existing, login })
-    : null;
+  const gate = validateWorkStartGate({ gh, config, issue, resume: existing, login });
   if (gate?.write) ensureProjectWriteAccess(gh);
 
   const data = issue ? fetchIssueForPrompt(config, issue) : null;
@@ -64,7 +63,9 @@ await runFlow(async () => {
   workspace.syncWithBase({ path: prepared.path, base });
   if (kind === 'issue') {
     const draft = workspace.ensureDraftPr({ path: prepared.path, issue, title: data.title, branch, base });
-    if (draft.number) workspace.requestReviewers({ path: prepared.path, pr: draft.number, reviewers: workspace.readTeamReviewers(mainPath), author: login });
+    const reviewers = workspace.readTeamReviewers(mainPath);
+    if (!reviewers.length) log('No reviewers requested: .squad/team.md has no "## Human Members" table with GitHub logins.');
+    if (draft.number && reviewers.length) workspace.requestReviewers({ path: prepared.path, pr: draft.number, reviewers, author: login });
   }
   if (gate?.write) {
     writeIssueStatus(gh, gate.item, gate.write);

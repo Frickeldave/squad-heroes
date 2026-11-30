@@ -4,7 +4,7 @@
 - **Squad first**: start every task through the Squad coordinator and the routing in `.squad/routing.md`.
 - **Issue and worktree gate**: work happens for exactly one issue, in its own worktree
   (`<repo>_IS_<n>`, tmux session `IS<n>`), on the branch `squad/<n>-<slug>`. Never work in the main checkout.
-- **Start flows**: `npm run start-reqeng IS<n>`, `npm run start-work IS<n>`, `npm run start-review PR<n>`.
+- **Start flows**: `npm run start-reqeng IS<n>`, `npm run start-work IS<n>`, `npm run start-review IS<n>` (or `PR<n>`).
   Flags need `--`: `npm run start-work -- --model <id> IS<n>`.
 - **Status model**: the Project board status is leading (together with the human approval `go:yes`).
   Statuses: Backlog, Needs Research, Ready to Implement, In Progress, In Review, Blocked, Done, Cancelled.
