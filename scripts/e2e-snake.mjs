@@ -1,0 +1,442 @@
+#!/usr/bin/env node
+// Interactive end-to-end run of docs/de/testplan-snake.md against GitHub. Not part of `npm run check`.
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
+import path from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { fileURLToPath } from 'node:url';
+import {
+  BUILTIN_WORKFLOWS, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, UsageError, defaultRun, guardCleanupTarget,
+  parseArgs, preflightPassed, redact, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
+  teamMemberSlug, timestampName,
+} from './e2e-helpers.mjs';
+
+const heroesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const cwd = process.cwd();
+const logDir = path.join(cwd, 'e2e-logs');
+const workRoot = path.join(cwd, 'e2e-work');
+const STATUSES = ['Backlog', 'Needs Research', 'Ready to Implement', 'In Progress', 'In Review', 'Blocked', 'Done', 'Cancelled'];
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+class PhaseError extends Error {}
+let logFile = null;
+const say = (line = '') => {
+  console.log(line);
+  if (logFile) appendFileSync(logFile, `${redact(line)}\n`);
+};
+
+function main_run(ctx, command, args, options = {}) {
+  say(`  $ ${[command, ...args].join(' ')}`);
+  const result = defaultRun(command, args, { cwd: ctx.repoDir ?? cwd, ...options });
+  if (logFile) appendFileSync(logFile, `${redact(result.stdout)}${redact(result.stderr)}`);
+  return result;
+}
+
+function must(ctx, command, args, options = {}) {
+  const result = main_run(ctx, command, args, options);
+  if (result.status !== 0) throw new PhaseError(`${command} ${args.slice(0, 3).join(' ')} schlug fehl (Exit ${result.status}): ${redact(result.stderr || result.stdout).trim().split('\n').slice(-3).join(' | ')}`);
+  return result;
+}
+
+const statePath = (name) => path.join(logDir, `state-${name}.json`);
+const saveState = (state) => { mkdirSync(logDir, { recursive: true }); writeFileSync(statePath(state.name), `${JSON.stringify(state, null, 2)}\n`); };
+
+async function confirm(ctx, text, flag = '--yes-manual') {
+  say(`\n? ${text}`);
+  if (ctx.options.assumeManual) { say(`  (angenommen: ${flag})`); return true; }
+  if (!process.stdin.isTTY) throw new PhaseError(`Rückfrage ohne TTY: "${text}" – Schalter ${flag} setzen.`);
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = (await rl.question('  [j/N] ')).trim().toLowerCase();
+    return answer === 'j' || answer === 'y';
+  } finally { rl.close(); }
+}
+
+// Pauses for a human step, then verifies it through `check` where the API allows.
+async function manual(ctx, title, steps, check) {
+  say(`\n▶ MANUELL: ${title}`);
+  for (const step of steps) say(`   - ${step}`);
+  for (;;) {
+    if (!await confirm(ctx, 'Erledigt?')) throw new PhaseError(`Manueller Schritt nicht bestätigt: ${title}`);
+    const problem = check ? await check() : null;
+    if (!problem) return;
+    say(`  ✘ Prüfung: ${problem}`);
+    if (ctx.options.assumeManual) throw new PhaseError(`${title}: ${problem}`);
+  }
+}
+
+function ghJson(ctx, args) {
+  return JSON.parse(must(ctx, 'gh', args).stdout || '{}');
+}
+
+function projectInfo(ctx) {
+  const view = ghJson(ctx, ['project', 'view', String(ctx.state.project), '--owner', ctx.owner, '--format', 'json']);
+  const fields = ghJson(ctx, ['project', 'field-list', String(ctx.state.project), '--owner', ctx.owner, '--format', 'json']).fields;
+  const status = fields.find((field) => field.name === 'Status');
+  if (!status) throw new PhaseError('Das Project hat kein Feld "Status".');
+  return { id: view.id, url: view.url, fieldId: status.id, options: Object.fromEntries(status.options.map((option) => [option.name, option.id])) };
+}
+
+function readStatus(ctx) {
+  const response = JSON.parse(main_run(ctx, 'gh', ['api', 'graphql', '-f', `query=${ISSUE_STATUS_QUERY}`, '-F', `owner=${ctx.owner}`, '-F', `repo=${ctx.state.name}`, '-F', `number=${ctx.state.issue}`]).stdout || '{}');
+  return statusFromIssueQuery(response, ctx.state.project);
+}
+
+async function assertStatus(ctx, expected, { wait = 0 } = {}) {
+  const deadline = Date.now() + wait;
+  let found = readStatus(ctx);
+  while (found.status !== expected && Date.now() < deadline) { await sleep(5000); found = readStatus(ctx); }
+  if (found.status !== expected) throw new PhaseError(`Board-Status ist "${found.status ?? 'leer'}", erwartet "${expected}".`);
+  say(`  ✔ Board-Status = ${expected}`);
+}
+
+function setStatus(ctx, name) {
+  const info = projectInfo(ctx);
+  const { item } = readStatus(ctx);
+  if (!item) throw new PhaseError('Das Issue ist nicht im Project.');
+  must(ctx, 'gh', ['project', 'item-edit', '--id', item, '--project-id', info.id, '--field-id', info.fieldId, '--single-select-option-id', info.options[name]]);
+  say(`  (Mensch-Schritt per API) Status → ${name}`);
+}
+
+function stubEnv(ctx, flow, extra = {}) {
+  return {
+    ...process.env,
+    PATH: `${path.join(ctx.workdir, 'stub-bin')}${path.delimiter}${process.env.PATH}`,
+    E2E_STUB_FLOW: flow, E2E_STUB_ISSUE: String(ctx.state.issue ?? ''), E2E_STUB_PR: String(ctx.state.pr ?? ''),
+    ...extra,
+  };
+}
+
+// Runs a start-* flow. stubs: deterministic copilot stand-in; real: the model with a timeout and a fallback question.
+async function runFlow(ctx, flow, ref, { env } = {}) {
+  const script = { reqeng: 'start-reqeng', work: 'start-work', review: 'start-review' }[flow];
+  const base = ['run', script, '--', '--notmux'];
+  const real = ctx.stage === 'real';
+  const args = [...base, ...(real ? ['--model', MODEL] : ['--noprompt']), ref];
+  const result = main_run(ctx, 'npm', args, {
+    env: { ...(real ? process.env : stubEnv(ctx, flow)), ...env },
+    timeout: real ? ctx.options.timeoutMinutes * 60_000 : 600_000,
+  });
+  if (result.status === 0) return;
+  if (!real) throw new PhaseError(`${script} schlug fehl (Exit ${result.status}): ${redact(result.stderr).trim().split('\n').slice(-3).join(' | ')}`);
+  say(`  ✘ ${script} mit ${MODEL} fehlgeschlagen oder Zeitlimit (${ctx.options.timeoutMinutes} min).`);
+  if (!await confirm(ctx, `Mit dem deterministischen Stub-Ersatz für ${script} fortfahren?`)) throw new PhaseError(`${script} mit ${MODEL} fehlgeschlagen.`);
+  must(ctx, 'npm', [...base, '--noprompt', ref], { env: { ...stubEnv(ctx, flow), ...env } });
+}
+
+const slug = (ctx) => `${ctx.owner}/${ctx.state.name}`;
+
+const phases = {
+  async repo(ctx) {
+    mkdirSync(ctx.workdir, { recursive: true });
+    ctx.state.workdir = ctx.workdir;
+    saveState(ctx.state);
+    must({ ...ctx, repoDir: ctx.workdir }, 'gh', ['repo', 'create', slug(ctx), '--private', '--clone']);
+    ctx.state.repoCreated = true;
+    saveState(ctx.state);
+    const name = main_run(ctx, 'git', ['config', 'user.email']).stdout.trim();
+    if (!name) {
+      must(ctx, 'git', ['config', 'user.email', `${ctx.owner}@users.noreply.github.com`]);
+      must(ctx, 'git', ['config', 'user.name', ctx.owner]);
+    }
+    mkdirSync(path.join(ctx.workdir, 'stub-bin'), { recursive: true });
+    const stub = path.join(ctx.workdir, 'stub-bin', 'copilot');
+    copyFileSync(path.join(heroesDir, 'scripts/e2e-stub-copilot.mjs'), stub);
+    chmodSync(stub, 0o755);
+  },
+  async squad(ctx) {
+    must(ctx, 'squad', ['init']);
+    must(ctx, 'squad', ['upgrade']);
+    const agent = path.join(ctx.repoDir, '.github/agents/squad.agent.md');
+    const markers = existsSync(agent) ? readFileSync(agent, 'utf8').match(/<!-- version:\s*\d+\.\d+\.\d+[^>]*-->/gu) ?? [] : [];
+    if (markers.length !== 1) throw new PhaseError(`Erwartet genau einen Squad-Versionsmarker, gefunden: ${markers.length}.`);
+  },
+  async plugin(ctx) {
+    must(ctx, 'squad', ['plugin', 'validate', heroesDir]);
+    must(ctx, 'squad', ['plugin', 'dry-run', heroesDir]);
+    must(ctx, 'squad', ['plugin', 'install', heroesDir]);
+    must(ctx, 'squad', ['plugin', 'enable', 'squad-heroes']);
+    must(ctx, 'squad', ['plugin', 'verify']);
+  },
+  async companion(ctx) {
+    const flags = [
+      '--target', ctx.repoDir, '--repository', slug(ctx), '--project-type', '001', '--language', 'de',
+      '--deployment-branches', '1', '--deployment-branch-1', 'main',
+      '--model-reqeng', MODEL, '--model-work', 'claude-sonnet-5.5', '--model-review', 'gpt-6.1-terra',
+      '--board-sync', '--create-project', '--project-title', ctx.state.name, '--conflict-policy', 'merge', '--yes',
+    ];
+    const installer = path.join(ctx.repoDir, '.squad/templates/squad-heroes/companion/scripts/install');
+    must(ctx, 'node', [installer, ...flags, '--dry-run']);
+    if (existsSync(path.join(ctx.repoDir, '.squad/heroes.json'))) throw new PhaseError('Der Dry-run hat .squad/heroes.json geschrieben.');
+    must(ctx, 'node', [installer, ...flags]);
+    const config = JSON.parse(readFileSync(path.join(ctx.repoDir, '.squad/heroes.json'), 'utf8'));
+    ctx.state.project = Number(config.extensions?.['board-sync']?.number);
+    if (!Number.isInteger(ctx.state.project) || ctx.state.project < 1) throw new PhaseError('heroes.json enthält keine echte Project-Nummer.');
+    saveState(ctx.state);
+  },
+  async push(ctx) {
+    for (const file of ['scripts/start-work.mjs', '.github/workflows/heroes-ci.yml', '.github/workflows/heroes-sync-project-board.yml', '.squad/heroes.json']) {
+      if (!existsSync(path.join(ctx.repoDir, file))) throw new PhaseError(`Datei fehlt nach der Installation: ${file}`);
+    }
+    must(ctx, 'git', ['add', '-A']);
+    must(ctx, 'git', ['commit', '-m', 'Install squad-heroes']);
+    must(ctx, 'git', ['push', '-u', 'origin', 'HEAD:main']);
+    if (!await confirm(ctx, `Das Token des aktiven gh-Accounts (${ctx.owner}) als Repository-Secret HEROES_PROJECT_TOKEN im Testrepo setzen? (Das Repo wird am Ende gelöscht.)`)) {
+      throw new PhaseError('Ohne HEROES_PROJECT_TOKEN kann der Sync-Workflow nicht prüfen.');
+    }
+    const token = must(ctx, 'gh', ['auth', 'token']).stdout.trim();
+    must(ctx, 'gh', ['secret', 'set', 'HEROES_PROJECT_TOKEN', '--repo', slug(ctx)], { input: token });
+    const team = existsSync(path.join(ctx.repoDir, '.squad/team.md')) ? readFileSync(path.join(ctx.repoDir, '.squad/team.md'), 'utf8') : '';
+    ctx.state.member = teamMemberSlug(team);
+    for (const [name, color] of [['squad', '5319e7'], [`squad:${ctx.state.member}`, '0366d6'], ['go:yes', '0e8a16']]) {
+      must(ctx, 'gh', ['label', 'create', name, '--repo', slug(ctx), '--color', color, '--force']);
+    }
+    saveState(ctx.state);
+  },
+  async 'project-manual'(ctx) {
+    const info = projectInfo(ctx);
+    ctx.state.projectUrl = info.url;
+    saveState(ctx.state);
+    await manual(ctx, 'Project-Workflows einstellen', [
+      `Öffne ${info.url} → Einstellungen (…) → Workflows.`,
+      `Deaktiviere: ${BUILTIN_WORKFLOWS.map((name) => `"${name}"`).join(', ')}.`,
+      '"Item added to project": aktiviert lassen, Ziel „Set Status → Backlog“ einstellen.',
+      'Spalten „Done“ und „Cancelled“ in der Board-Ansicht ausblenden (optional).',
+    ]);
+  },
+  async issue(ctx) {
+    const body = path.join(heroesDir, 'docs/de/testplan-snake-issue.md');
+    const url = must(ctx, 'gh', ['issue', 'create', '--repo', slug(ctx), '--title', 'Browserbasiertes Snake-Spiel implementieren',
+      '--body-file', body, '--label', 'squad', '--label', `squad:${ctx.state.member}`, '--assignee', '@me']).stdout.trim();
+    ctx.state.issue = Number(url.match(/\/issues\/(\d+)/u)?.[1]);
+    if (!ctx.state.issue) throw new PhaseError(`Issue-Nummer nicht lesbar: ${url}`);
+    saveState(ctx.state);
+    must(ctx, 'gh', ['project', 'item-add', String(ctx.state.project), '--owner', ctx.owner, '--url', url]);
+    try { await assertStatus(ctx, 'Backlog', { wait: 30_000 }); } catch (error) {
+      say(`  ! ${error.message} "Item added to project" setzt Backlog offenbar nicht – Fallback: per API setzen.`);
+      setStatus(ctx, 'Backlog');
+      await assertStatus(ctx, 'Backlog');
+    }
+  },
+  async reqeng(ctx) {
+    setStatus(ctx, 'Needs Research');
+    await assertStatus(ctx, 'Needs Research');
+    await runFlow(ctx, 'reqeng', `IS${ctx.state.issue}`);
+    await assertStatus(ctx, 'Needs Research');
+  },
+  async approve(ctx) {
+    must(ctx, 'gh', ['issue', 'edit', String(ctx.state.issue), '--repo', slug(ctx), '--add-label', 'go:yes']);
+    setStatus(ctx, 'Ready to Implement');
+    await assertStatus(ctx, 'Ready to Implement');
+  },
+  async work(ctx) {
+    await runFlow(ctx, 'work', `IS${ctx.state.issue}`);
+    await assertStatus(ctx, 'In Progress');
+    const prs = ghJson(ctx, ['pr', 'list', '--repo', slug(ctx), '--state', 'open', '--json', 'number,headRefName']);
+    if (!prs.length) throw new PhaseError('Kein offener PR zum Issue gefunden.');
+    ctx.state.pr = prs[0].number;
+    ctx.state.branch = prs[0].headRefName;
+    ctx.state.worktree = path.join(ctx.workdir, `${ctx.state.name}_IS_${ctx.state.issue}`);
+    saveState(ctx.state);
+    const tree = existsSync(ctx.state.worktree) ? ctx.state.worktree : ctx.repoDir;
+    for (const file of ['src/snake.mjs', 'src/snake.test.mjs']) {
+      if (!existsSync(path.join(tree, file))) throw new PhaseError(`Snake-Datei fehlt im Worktree: ${file}`);
+    }
+    must({ ...ctx, repoDir: tree }, 'npm', ['test']);
+  },
+  async pr(ctx) {
+    main_run(ctx, 'gh', ['pr', 'ready', String(ctx.state.pr), '--repo', slug(ctx)]);
+    const checks = main_run(ctx, 'gh', ['pr', 'checks', String(ctx.state.pr), '--repo', slug(ctx), '--watch', '--fail-fast'], { timeout: 20 * 60_000 });
+    if (checks.status !== 0 && !/no checks reported/iu.test(checks.stderr + checks.stdout)) throw new PhaseError('CI-Checks des PR sind nicht grün.');
+  },
+  async review(ctx) {
+    const reviewer = ctx.options.reviewerAccount;
+    if (!reviewer) {
+      must(ctx, 'gh', ['pr', 'review', String(ctx.state.pr), '--repo', slug(ctx), '--comment', '--body', 'E2E-Review (Kommentar): keine Findings.']);
+      say('  ! start-review übersprungen: ohne zweiten Account darf der PR-Autor das Review nicht starten (--reviewer-account).');
+      ctx.state.reviewSkipped = true;
+      return;
+    }
+    must(ctx, 'gh', ['api', '-X', 'PUT', `repos/${slug(ctx)}/collaborators/${reviewer}`, '-f', 'permission=push']);
+    await manual(ctx, `Einladung für ${reviewer} annehmen`, [`${reviewer} nimmt die Einladung zu ${slug(ctx)} an: https://github.com/${slug(ctx)}/invitations`], () => {
+      const permission = main_run(ctx, 'gh', ['api', `repos/${slug(ctx)}/collaborators/${reviewer}/permission`, '--jq', '.permission']);
+      return permission.status === 0 && /write|admin/u.test(permission.stdout) ? null : 'Die Einladung ist noch nicht angenommen.';
+    });
+    const token = must(ctx, 'gh', ['auth', 'token', '-u', reviewer]).stdout.trim();
+    must(ctx, 'gh', ['pr', 'edit', String(ctx.state.pr), '--repo', slug(ctx), '--add-reviewer', reviewer]);
+    await runFlow(ctx, 'review', `PR${ctx.state.pr}`, { env: { GH_TOKEN: token } });
+    must(ctx, 'gh', ['pr', 'review', String(ctx.state.pr), '--repo', slug(ctx), '--approve'], { env: { ...process.env, GH_TOKEN: token } });
+  },
+  async merge(ctx) {
+    const args = ['pr', 'merge', String(ctx.state.pr), '--repo', slug(ctx), '--squash', ...(ctx.options.admin ? ['--admin'] : [])];
+    ctx.state.mergeStartedAt = new Date().toISOString();
+    saveState(ctx.state);
+    const merged = main_run(ctx, 'gh', args);
+    if (merged.status !== 0) {
+      await manual(ctx, 'PR manuell mergen', [`Merge (Squash) in ${slug(ctx)}: https://github.com/${slug(ctx)}/pull/${ctx.state.pr}`], () => {
+        const view = main_run(ctx, 'gh', ['pr', 'view', String(ctx.state.pr), '--repo', slug(ctx), '--json', 'state', '--jq', '.state']);
+        return view.stdout.trim() === 'MERGED' ? null : 'Der PR ist noch nicht gemergt.';
+      });
+    }
+    const state = main_run(ctx, 'gh', ['pr', 'view', String(ctx.state.pr), '--repo', slug(ctx), '--json', 'state', '--jq', '.state']).stdout.trim();
+    if (state !== 'MERGED') throw new PhaseError(`PR-Status ist ${state}, erwartet MERGED.`);
+  },
+  async sync(ctx) {
+    const since = ctx.state.mergeStartedAt ?? new Date(0).toISOString();
+    let run = null;
+    for (let attempt = 0; attempt < 18 && !run; attempt += 1) {
+      const list = JSON.parse(main_run(ctx, 'gh', ['run', 'list', '--repo', slug(ctx), '--workflow', 'heroes-sync-project-board.yml', '--limit', '5', '--json', 'databaseId,createdAt,status']).stdout || '[]');
+      run = list.find((entry) => entry.createdAt >= since);
+      if (!run) await sleep(5000);
+    }
+    if (!run) {
+      throw new PhaseError('Kein Lauf von heroes-sync-project-board.yml gefunden. Prüfe Repository-Variable HEROES_BOARD_SYNC=enabled und das Secret HEROES_PROJECT_TOKEN.');
+    }
+    const watched = main_run(ctx, 'gh', ['run', 'watch', String(run.databaseId), '--repo', slug(ctx), '--exit-status'], { timeout: 15 * 60_000 });
+    if (watched.status !== 0) {
+      if (!await confirm(ctx, `Der Sync-Lauf ${run.databaseId} ist fehlgeschlagen (Hängen? Secret?). Lauf prüfen: https://github.com/${slug(ctx)}/actions/runs/${run.databaseId}. Weiter ohne Sync?`, '--yes-manual')) {
+        throw new PhaseError('Sync-Workflow fehlgeschlagen.');
+      }
+      setStatus(ctx, 'In Review');
+    }
+    await assertStatus(ctx, 'In Review', { wait: 30_000 });
+  },
+  async statuses(ctx) {
+    for (const name of ['Blocked', 'Cancelled', 'Done']) {
+      setStatus(ctx, name);
+      await assertStatus(ctx, name);
+    }
+  },
+  async verify(ctx) {
+    main_run(ctx, 'git', ['checkout', 'main']);
+    must(ctx, 'git', ['pull', '--ff-only', 'origin', 'main']);
+    for (const file of ['src/snake.mjs', 'src/snake.test.mjs']) {
+      if (!existsSync(path.join(ctx.repoDir, file))) throw new PhaseError(`Nach dem Merge fehlt auf main: ${file}`);
+    }
+    must(ctx, 'npm', ['ci']);
+    must(ctx, 'npm', ['test']);
+    const pr = ghJson(ctx, ['pr', 'view', String(ctx.state.pr), '--repo', slug(ctx), '--json', 'state']);
+    if (pr.state !== 'MERGED') throw new PhaseError('PR ist nicht gemergt.');
+    await assertStatus(ctx, 'Done');
+  },
+};
+
+function cleanup(state, options) {
+  if (options.keep) {
+    say(`\nBehalten (--keep). Aufräumen später:\n  gh repo delete ${state.owner}/${state.name} --yes\n  gh project delete ${state.project ?? '<n>'} --owner ${state.owner}\n  rm -rf ${state.workdir ?? ''}`);
+    return;
+  }
+  say('\nAufräumen …');
+  const attempt = (label, command, args) => {
+    const result = defaultRun(command, args, { timeout: 120_000 });
+    say(`  ${result.status === 0 ? '✔' : '✘'} ${label}`);
+    return result.status === 0;
+  };
+  // Only sessions that were started inside this run's work directory are killed.
+  for (const session of [`IS${state.issue}`, `PR${state.pr}`]) {
+    const session_path = defaultRun('tmux', ['display-message', '-p', '-t', `=${session}`, '#{session_path}']);
+    if (state.workdir && session_path.status === 0 && session_path.stdout.trim().startsWith(state.workdir)) {
+      attempt(`tmux-Session ${session}`, 'tmux', ['kill-session', '-t', `=${session}`]);
+    }
+  }
+  if (state.workdir && guardCleanupTarget(workRoot, state.workdir)) {
+    if (existsSync(path.join(state.workdir, state.name))) defaultRun('git', ['worktree', 'prune'], { cwd: path.join(state.workdir, state.name) });
+    rmSync(state.workdir, { recursive: true, force: true });
+    say('  ✔ Arbeitsverzeichnis und Worktrees');
+  }
+  if (state.project) attempt(`Project #${state.project}`, 'gh', ['project', 'delete', String(state.project), '--owner', state.owner]);
+  if (state.repoCreated) attempt(`Repository ${state.owner}/${state.name}`, 'gh', ['repo', 'delete', `${state.owner}/${state.name}`, '--yes']);
+}
+
+async function scenario(options, stage, resumeState) {
+  const name = resumeState?.name ?? (options.name ? `${options.name}${options.stage === 'all' && stage === 'real' ? '-real' : ''}` : timestampName());
+  const state = resumeState ?? { name, owner: options.account, stage, done: [] };
+  const ctx = { options, stage, owner: state.owner, state, workdir: path.join(workRoot, name), repoDir: path.join(workRoot, name, name) };
+  mkdirSync(logDir, { recursive: true });
+  logFile = path.join(logDir, `${name}.log`);
+  const checks = runPreflight({ options: { ...options, stage }, workdir: workRoot, repoName: resumeState ? undefined : name });
+  say(renderPreflight(checks));
+  if (!preflightPassed(checks)) return { code: 2, rows: [] };
+  if (options.preflightOnly) return { code: 0, rows: [] };
+  const rows = [];
+  let aborted = false;
+  const onSignal = (signal) => { aborted = true; say(`\n${signal} empfangen – räume auf.`); cleanup(state, options); process.exit(130); };
+  process.once('SIGINT', onSignal);
+  process.once('SIGTERM', onSignal);
+  let code = 0;
+  try {
+    say(`\n=== Stage ${stage}: ${slug(ctx)} ===`);
+    for (const [index, phase] of PHASES.entries()) {
+      if (options.only && options.only !== phase) continue;
+      if (!options.only && state.done.includes(phase)) { rows.push({ phase, status: 'übersprungen', ms: 0 }); continue; }
+      say(`\n[${index + 1}/${PHASES.length}] ${phase}`);
+      const started = Date.now();
+      try {
+        await phases[phase](ctx);
+        if (!state.done.includes(phase)) state.done.push(phase);
+        saveState(state);
+        rows.push({ phase, status: ctx.state.reviewSkipped && phase === 'review' ? 'ok (Kommentar)' : 'ok', ms: Date.now() - started });
+      } catch (error) {
+        say(`  ✘ ${error.message}`);
+        rows.push({ phase, status: 'FEHLER', ms: Date.now() - started });
+        code = 1;
+        break;
+      }
+    }
+  } finally {
+    process.removeListener('SIGINT', onSignal);
+    process.removeListener('SIGTERM', onSignal);
+    if (!aborted && options.only) say('\nEinzelphase (--only): kein Aufräumen.');
+    else if (!aborted) {
+      if (code !== 0 && !options.keep) say('\nFehler: Testrepo wird trotzdem aufgeräumt (mit --keep behalten).');
+      cleanup(state, options);
+    }
+  }
+  return { code, rows };
+}
+
+// Switches the active gh account only on explicit request (--switch-account) or after a confirmed question.
+async function ensureAccount(options) {
+  const active = defaultRun('gh', ['api', 'user', '--jq', '.login'], { timeout: 30_000 });
+  const login = active.stdout.trim();
+  if (active.status !== 0 || !login || login.toLowerCase() === options.account.toLowerCase()) return;
+  let agreed = options.switchAccount;
+  if (!agreed && process.stdin.isTTY && !options.assumeManual) {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      const answer = await rl.question(`Aktiver gh-Account ist ${login}, erwartet ${options.account}. Mit 'gh auth switch -u ${options.account}' wechseln? [j/N] `);
+      agreed = /^(j|y)/iu.test(answer.trim());
+    } finally { rl.close(); }
+  }
+  if (!agreed) return;
+  const switched = defaultRun('gh', ['auth', 'switch', '--hostname', 'github.com', '-u', options.account]);
+  console.log(switched.status === 0 ? `gh-Account gewechselt zu ${options.account}.` : `Wechsel fehlgeschlagen: ${redact(switched.stderr).trim()}`);
+}
+
+async function main() {
+  let options;
+  try { options = parseArgs(process.argv.slice(2)); } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    console.error(`${error.message}\n\n${HELP}`);
+    return 64;
+  }
+  if (options.help) { console.log(HELP); return 0; }
+  if (options.resume && !existsSync(statePath(options.resume))) {
+    console.error(`Kein Lauf ${options.resume}: ${statePath(options.resume)} fehlt.`);
+    return 64;
+  }
+  await ensureAccount(options);
+  const resumeState = options.resume ? JSON.parse(readFileSync(statePath(options.resume), 'utf8')) : null;
+  const stages = options.stage === 'all' ? ['stubs', 'real'] : [options.stage];
+  let worst = 0;
+  const all = [];
+  for (const stage of stages) {
+    const result = await scenario(options, stage, resumeState);
+    all.push(...result.rows.map((row) => ({ ...row, phase: `${stage}/${row.phase}` })));
+    worst = Math.max(worst, result.code);
+    if (result.code !== 0) break;
+  }
+  if (all.length) say(`\n${renderResults(all)}\n\nErgebnis: ${worst === 0 ? 'OK' : 'FEHLER'}   Log: ${path.relative(cwd, logFile)}`);
+  return worst;
+}
+
+process.exitCode = await main();

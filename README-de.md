@@ -107,6 +107,7 @@ cmp /pfad/zum/squad-heroes/dist/companion/scripts/install \
 - [Workflows](docs/de/workflows.md): CI, Release, Badges, ReqEng und Board-Sync
 - [Nicht-Ziele](docs/de/nicht-ziele.md)
 - [End-to-End-Testplan](docs/de/testplan-snake.md) und [Issue-Vorlage](docs/de/testplan-snake-issue.md)
+- [E2E-Test (npm run e2e)](docs/de/e2e-test.md)
 
 ## Entwicklung
 

@@ -1,0 +1,236 @@
+// Pure helpers of scripts/e2e-snake.mjs (argument parsing, preflight, reports). No side effects except
+// through the injected `run` function, so they can be tested with a fake gh.
+import { spawnSync } from 'node:child_process';
+import { accessSync, constants, existsSync, statfsSync } from 'node:fs';
+import path from 'node:path';
+
+export const DEFAULT_ACCOUNT = 'Frickeldave';
+export const REQUIRED_SCOPES = ['repo', 'project', 'delete_repo', 'workflow'];
+export const MODEL = 'mai-code-2';
+export const STAGES = ['stubs', 'real', 'all'];
+export const PHASES = [
+  'repo', 'squad', 'plugin', 'companion', 'push', 'project-manual', 'issue', 'reqeng', 'approve',
+  'work', 'pr', 'review', 'merge', 'sync', 'statuses', 'verify',
+];
+export const BUILTIN_WORKFLOWS = [
+  'Item closed', 'Item reopened', 'Pull request merged',
+  'Code review approved', 'Code changes requested', 'Auto-close issue',
+];
+
+export class UsageError extends Error {}
+
+export function defaultRun(command, args, options = {}) {
+  const result = spawnSync(command, args, {
+    encoding: 'utf8',
+    timeout: options.timeout,
+    cwd: options.cwd,
+    env: options.env ?? process.env,
+    input: options.input,
+    stdio: options.inherit ? 'inherit' : undefined,
+  });
+  return { status: result.status ?? (result.error ? 127 : 1), stdout: result.stdout ?? '', stderr: result.stderr ?? '', error: result.error };
+}
+
+export function parseArgs(argv) {
+  const options = {
+    stage: 'stubs', account: DEFAULT_ACCOUNT, keep: false, preflightOnly: false, help: false,
+    assumeManual: false, admin: false, switchAccount: false, reviewerAccount: null, resume: null, only: null,
+    timeoutMinutes: 20, name: null,
+  };
+  const value = (index, flag) => {
+    const next = argv[index + 1];
+    if (next === undefined || next.startsWith('--')) throw new UsageError(`${flag} braucht einen Wert.`);
+    return next;
+  };
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--help' || arg === '-h') options.help = true;
+    else if (arg === '--keep') options.keep = true;
+    else if (arg === '--preflight-only') options.preflightOnly = true;
+    else if (arg === '--yes-manual' || arg === '--assume-manual-done') options.assumeManual = true;
+    else if (arg === '--admin') options.admin = true;
+    else if (arg === '--switch-account') options.switchAccount = true;
+    else if (arg === '--stage') {
+      options.stage = value(index, arg); index += 1;
+      if (!STAGES.includes(options.stage)) throw new UsageError(`--stage muss ${STAGES.join('|')} sein.`);
+    } else if (arg === '--only') {
+      options.only = value(index, arg); index += 1;
+      if (!PHASES.includes(options.only)) throw new UsageError(`--only muss eine Phase sein: ${PHASES.join(', ')}.`);
+    } else if (arg === '--resume') { options.resume = value(index, arg); index += 1; }
+    else if (arg === '--account') { options.account = value(index, arg); index += 1; }
+    else if (arg === '--reviewer-account') { options.reviewerAccount = value(index, arg); index += 1; }
+    else if (arg === '--name') { options.name = value(index, arg); index += 1; }
+    else if (arg === '--timeout-minutes') {
+      options.timeoutMinutes = Number(value(index, arg)); index += 1;
+      if (!Number.isFinite(options.timeoutMinutes) || options.timeoutMinutes <= 0) throw new UsageError('--timeout-minutes braucht eine positive Zahl.');
+    } else throw new UsageError(`Unbekannter Schalter: ${arg}`);
+  }
+  if (options.only && !options.resume) throw new UsageError('--only braucht --resume <name> (die Phasen bauen aufeinander auf).');
+  if (options.resume && options.stage === 'all') throw new UsageError('--resume braucht --stage stubs oder real.');
+  return options;
+}
+
+export const HELP = `Verwendung: npm run e2e -- [Schalter]
+
+Spielt docs/de/testplan-snake.md gegen GitHub durch (legt ein privates Testrepo an und löscht es am Ende).
+Läuft NICHT in npm run check und nicht in CI.
+
+  --stage stubs|real|all   stubs: Flows mit deterministischem Copilot-Ersatz (Standard); real: echtes Modell ${MODEL}; all: beide nacheinander
+  --preflight-only         nur die Voraussetzungen prüfen, nichts anlegen
+  --keep                   Repo, Project und Arbeitsverzeichnis am Ende behalten
+  --resume NAME            vorhandenen Lauf (e2e-logs/state-NAME.json) fortsetzen
+  --only PHASE             nur diese Phase ausführen (braucht --resume); Phasen: ${PHASES.join(', ')}
+  --account NAME           erwarteter gh-Account (Standard ${DEFAULT_ACCOUNT})
+  --switch-account         bei falschem aktivem Account selbst 'gh auth switch -u NAME' ausführen
+  --reviewer-account NAME  zweiter gh-Account für Review/Approve (ohne: Kommentar-Review und manueller Merge-Schritt)
+  --admin                  PR mit 'gh pr merge --admin' mergen
+  --yes-manual             alle manuellen Schritte und Rückfragen als erledigt/bejaht annehmen (auch --assume-manual-done)
+  --timeout-minutes N      Zeitlimit je Modell-Phase im Stage real (Standard 20)
+  --name NAME              Repo-Name (Standard squad-heroes-e2e-<Zeitstempel>)
+  --help
+
+Ohne TTY braucht jede Rückfrage ihren Schalter (--yes-manual, --switch-account, --admin).
+Exit-Code: 0 ok, 1 Phase fehlgeschlagen, 2 Voraussetzung rot, 64 Aufruffehler.
+Logs: ./e2e-logs/   Arbeitsverzeichnis: ./e2e-work/
+`;
+
+export function semverAtLeast(version, minimum) {
+  const parse = (text) => String(text).match(/(\d+)\.(\d+)\.(\d+)/u)?.slice(1).map(Number);
+  const [have, need] = [parse(version), parse(minimum)];
+  if (!have || !need) return false;
+  for (let index = 0; index < 3; index += 1) {
+    if (have[index] !== need[index]) return have[index] > need[index];
+  }
+  return true;
+}
+
+export function parseScopes(output) {
+  const line = String(output).replace(/\x1B\[[0-?]*[ -/]*[@-~]/gu, '').match(/Token scopes:\s*([^\r\n]+)/iu)?.[1] ?? '';
+  return [...line.matchAll(/['"]?([A-Za-z0-9:_-]+)['"]?(?:,|$)/gu)].map((match) => match[1]);
+}
+
+export function refreshCommand(missing) {
+  return `gh auth refresh -h github.com -s ${missing.join(',')}`;
+}
+
+export function timestampName(now = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `squad-heroes-e2e-${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}`;
+}
+
+export function formatDuration(ms) {
+  const seconds = Math.round(ms / 1000);
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
+}
+
+export function renderResults(rows) {
+  const width = Math.max(5, ...rows.map(({ phase }) => phase.length));
+  const lines = [`${'Phase'.padEnd(width)}  Status        Dauer`];
+  for (const { phase, status, ms } of rows) lines.push(`${phase.padEnd(width)}  ${status.padEnd(12)}  ${formatDuration(ms ?? 0)}`);
+  return lines.join('\n');
+}
+
+const MARK = { ok: '✔', warn: '!', fail: '✘' };
+export function renderPreflight(checks) {
+  const lines = ['Voraussetzungen:'];
+  for (const check of checks) {
+    lines.push(`  ${MARK[check.level]} ${check.label}${check.detail ? `: ${check.detail}` : ''}`);
+    if (check.fix && check.level !== 'ok') lines.push(`      → ${check.fix}`);
+  }
+  const failed = checks.filter(({ level }) => level === 'fail').length;
+  lines.push(failed ? `\n${failed} Voraussetzung(en) rot – es wurde nichts angelegt.` : '\nAlle Pflicht-Voraussetzungen erfüllt.');
+  return lines.join('\n');
+}
+
+export function preflightPassed(checks) {
+  return checks.every(({ level }) => level !== 'fail');
+}
+
+// Collects every finding instead of stopping at the first one.
+export function runPreflight({ run = defaultRun, options, workdir = path.resolve('e2e-work'), repoName, nodeVersion = process.versions.node, statfs = statfsSync } = {}) {
+  const checks = [];
+  const add = (id, label, level, detail = '', fix = '') => checks.push({ id, label, level, detail, fix });
+  const tool = (command, args = ['--version']) => run(command, args, { timeout: 30_000 });
+  const needsModel = options.stage !== 'stubs';
+
+  add('node', 'Node.js ≥ 20', Number(nodeVersion.split('.')[0]) >= 20 ? 'ok' : 'fail', nodeVersion, 'Node.js 20 oder neuer installieren.');
+  const git = tool('git');
+  add('git', 'git', git.status === 0 ? 'ok' : 'fail', git.stdout.trim(), 'git installieren.');
+  const gh = tool('gh');
+  add('gh', 'gh (GitHub CLI)', gh.status === 0 ? 'ok' : 'fail', gh.stdout.split('\n')[0], 'GitHub CLI installieren: https://cli.github.com');
+  const tmux = tool('tmux', ['-V']);
+  add('tmux', 'tmux (optional)', tmux.status === 0 ? 'ok' : 'warn', tmux.stdout.trim(), 'Ohne tmux laufen die Flows mit --notmux; das reicht für den Test.');
+  const squad = tool('squad');
+  const squadVersion = squad.stdout.match(/\d+\.\d+\.\d+/u)?.[0];
+  add('squad', 'Squad CLI ≥ 2.0.0', squad.status === 0 && squadVersion && semverAtLeast(squadVersion, '2.0.0') ? 'ok' : 'fail',
+    squad.status === 0 ? `gefunden ${squadVersion ?? 'unbekannt'}` : 'nicht gefunden', '`squad upgrade --self` ausführen (bei EACCES: npm-Präfix im Benutzerverzeichnis nutzen, kein sudo nötig).');
+
+  if (gh.status === 0) {
+    const net = run('gh', ['api', 'rate_limit'], { timeout: 30_000 });
+    add('network', 'Netzwerk/GitHub erreichbar', net.status === 0 ? 'ok' : 'fail', '', 'Netzwerk prüfen und `gh auth login` ausführen.');
+    const login = run('gh', ['api', 'user', '--jq', '.login'], { timeout: 30_000 }).stdout.trim();
+    const wrong = login && login.toLowerCase() !== options.account.toLowerCase();
+    add('account', `Aktiver gh-Account = ${options.account}`, !login ? 'fail' : wrong ? 'fail' : 'ok', login ? `aktiv: ${login}` : 'nicht angemeldet',
+      login ? `gh auth switch -u ${options.account}  (oder Schalter --switch-account)` : 'gh auth login --hostname github.com --web');
+    const status = run('gh', ['auth', 'status', '--hostname', 'github.com'], { timeout: 30_000 });
+    const scopes = parseScopes(`${status.stdout}\n${status.stderr}`);
+    const missing = REQUIRED_SCOPES.filter((scope) => !scopes.includes(scope));
+    add('scopes', `Token-Scopes ${REQUIRED_SCOPES.join(', ')}`, missing.length ? 'fail' : 'ok', missing.length ? `fehlt: ${missing.join(', ')}` : scopes.join(', '), refreshCommand(missing));
+    add('workflow-run', 'Workflows anlegen/ausführen (Scope workflow)', scopes.includes('workflow') ? 'ok' : 'fail', '', refreshCommand(['workflow']));
+    const projects = run('gh', ['api', 'graphql', '-f', 'query=query{viewer{projectsV2(first:1){totalCount}}}'], { timeout: 30_000 });
+    let projectsOk = projects.status === 0;
+    try { projectsOk &&= !JSON.parse(projects.stdout).errors; } catch { projectsOk = false; }
+    add('projects', 'Project-Zugriff (viewer.projectsV2)', projectsOk ? 'ok' : 'fail', '', refreshCommand(['project']));
+    add('repo-create', 'Repository anlegen (Scope repo, Account)', scopes.includes('repo') && !wrong ? 'ok' : 'fail', '', 'Scope repo und richtiger Account nötig.');
+    if (repoName) {
+      const exists = run('gh', ['repo', 'view', `${options.account}/${repoName}`, '--json', 'name'], { timeout: 30_000 });
+      add('collision', `Name ${options.account}/${repoName} frei`, exists.status === 0 ? 'fail' : 'ok', '', '--name mit einem anderen Namen verwenden.');
+    }
+    if (options.reviewerAccount) {
+      const token = run('gh', ['auth', 'token', '-u', options.reviewerAccount], { timeout: 30_000 });
+      add('reviewer', `Reviewer-Account ${options.reviewerAccount} angemeldet`, token.status === 0 && token.stdout.trim() ? 'ok' : 'fail', '', `gh auth login --hostname github.com --web (als ${options.reviewerAccount})`);
+    } else {
+      add('reviewer', 'Reviewer-Account (optional)', 'warn', 'nicht angegeben', 'Ohne --reviewer-account: Kommentar-Review und manueller Merge-Schritt (oder --admin).');
+    }
+  }
+  const copilot = tool('copilot');
+  add('copilot', `Copilot CLI (${MODEL})`, copilot.status === 0 ? 'ok' : needsModel ? 'fail' : 'warn',
+    copilot.status === 0 ? copilot.stdout.split('\n')[0] : 'nicht gefunden',
+    `Copilot CLI installieren und anmelden${needsModel ? '' : ' (nur für --stage real nötig)'}. Die Verfügbarkeit von ${MODEL} ist vorab nicht prüfbar; die Phase hat Zeitlimit und Fallback-Frage.`);
+
+  let dir = workdir;
+  while (!existsSync(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  let writable = true;
+  try { accessSync(dir, constants.W_OK); } catch { writable = false; }
+  add('workdir', `Arbeitsverzeichnis ${path.relative(process.cwd(), workdir) || '.'} beschreibbar`, writable ? 'ok' : 'fail', dir, 'Schreibrecht prüfen.');
+  try {
+    const info = statfs(dir);
+    const freeMb = Math.floor((info.bavail * info.bsize) / 1_048_576);
+    add('space', 'Freier Platz ≥ 500 MB', freeMb >= 500 ? 'ok' : 'fail', `${freeMb} MB`, 'Platz schaffen.');
+  } catch { add('space', 'Freier Platz', 'warn', 'nicht ermittelbar'); }
+  return checks;
+}
+
+export function statusFromIssueQuery(payload, projectNumber) {
+  const nodes = payload?.data?.repository?.issue?.projectItems?.nodes ?? [];
+  const node = nodes.find((entry) => Number(entry?.project?.number) === Number(projectNumber));
+  if (!node) return { item: null, status: null };
+  return { item: node.id, status: node.fieldValueByName?.name ?? null, projectId: node.project?.id };
+}
+
+export const ISSUE_STATUS_QUERY = 'query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){issue(number:$number){projectItems(first:20){nodes{id project{id number} fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}}}}';
+
+export function teamMemberSlug(teamMarkdown) {
+  const rows = [...String(teamMarkdown).matchAll(/^\|\s*([a-z0-9][a-z0-9-]*)\s*\|/gmu)].map((match) => match[1]);
+  return rows.find((name) => !['name', 'member'].includes(name)) ?? 'tony';
+}
+
+export function redact(text) {
+  return String(text).replace(/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github[_]pat[_][A-Za-z0-9_]{20,})\b/gu, '[redacted]');
+}
+
+export function guardCleanupTarget(workdir, target) {
+  const root = path.resolve(workdir);
+  const resolved = path.resolve(target);
+  return resolved !== root && resolved.startsWith(`${root}${path.sep}`);
+}

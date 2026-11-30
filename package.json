@@ -9,6 +9,7 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "e2e": "node scripts/e2e-snake.mjs",
     "check": "node scripts/generate-manifest.mjs && node scripts/validate-product.mjs && npm test && git diff --exit-code -- .squad/heroes/manifest.json",
     "manifest": "node scripts/generate-manifest.mjs",
     "plugin-preflight": "node scripts/plugin-preflight.mjs",

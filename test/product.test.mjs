@@ -105,6 +105,7 @@ test('documentation has parallel chapters and concise localized README entry poi
     ['recovery.md', 'recovery.md'],
     ['nicht-ziele.md', 'non-goals.md'],
     ['testplan-snake.md', 'testplan-snake.md'],
+    ['e2e-test.md', 'e2e-test.md'],
   ];
   for (const [de, en] of pairs) {
     const german = readFileSync(path.join(root, 'docs/de', de), 'utf8');
