@@ -78,3 +78,24 @@ test('history append is idempotent and never rewrites existing bytes', () => {
     cleanup(root);
   }
 });
+
+test('package scripts are created under the scripts key when package.json is absent', () => {
+  const root = fixture();
+  const target = `${root}/package.json`;
+  const { rmSync } = process.getBuiltinModule('node:fs');
+  try {
+    rmSync(target);
+    const operation = classifyOperation(root, {
+      id: 'package-scripts',
+      target: 'package.json',
+      rendered: JSON.stringify({ 'start-work': 'node scripts/start-work.mjs' }),
+      mode: 'package-json',
+    });
+    assert.equal(operation.action, 'create');
+    assert.deepEqual(JSON.parse(operation.content), {
+      scripts: { 'start-work': 'node scripts/start-work.mjs' },
+    });
+  } finally {
+    cleanup(root);
+  }
+});

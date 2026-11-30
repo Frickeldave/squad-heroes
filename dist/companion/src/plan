@@ -68,7 +68,19 @@ export function classifyOperation(repoRoot, item, decisions = {}) {
     fail('unsafe_symlink', `Target is a symlink: ${item.target}`);
   }
   const incoming = item.rendered;
-  if (!exists) return { ...item, action: 'create', content: incoming, before: null };
+  if (!exists) {
+    if (item.mode !== 'package-json') {
+      return { ...item, action: 'create', content: incoming, before: null };
+    }
+    let scripts;
+    try {
+      scripts = JSON.parse(incoming);
+    } catch {
+      fail('package_json', 'managed package script definitions must be valid JSON');
+    }
+    const content = `${JSON.stringify({ scripts }, null, 2)}\n`;
+    return { ...item, action: 'create', content, before: null };
+  }
   const before = readUtf8(target, { maxBytes: item.maxBytes ?? 262_144 });
   if (before === incoming) return { ...item, action: 'noop', content: before, before };
   if (item.mode === 'append-only') {
