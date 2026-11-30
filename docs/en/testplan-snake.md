@@ -73,15 +73,15 @@ Expected: one open issue; note its number as `{snake-issue}`. Board status: `Bac
 ## Run the flows
 
 ```bash
-node scripts/start-reqeng.mjs --issue {snake-issue}
-node scripts/start-work.mjs --issue {snake-issue}
+npm run start-reqeng IS{snake-issue}
+npm run start-work IS{snake-issue}
 ```
 
 Expected: ReqEng questions are answered and `go:yes` is set; Work creates a branch and worktree. Move the issue to `In Progress`, implement, and open a PR containing `Closes #{snake-issue}`, then:
 
 ```bash
 gh pr checks {snake-pr} --watch --fail-fast
-node scripts/start-review.mjs --pr {snake-pr}
+npm run start-review PR{snake-pr}
 gh pr merge {snake-pr} --squash
 ```
 

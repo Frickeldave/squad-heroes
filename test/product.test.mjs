@@ -205,9 +205,9 @@ test('Snake runbooks stay executable and use supplied issue bodies', () => {
     assert.equal((plan.match(/scripts\/start-work\.mjs/gu) ?? []).length > 0, true);
     assert.ok(plan.length < 16000, `${planFile} must remain a short runbook`);
     assert.ok((issue.match(/^## /gmu) ?? []).length >= expectedHeadings);
-    assert.match(plan, /start-reqeng\.mjs --issue/u);
-    assert.match(plan, /start-work\.mjs --issue/u);
-    assert.match(plan, /start-review\.mjs --pr/u);
+    assert.match(plan, /npm run start-reqeng IS\{snake-issue\}/u);
+    assert.match(plan, /npm run start-work IS\{snake-issue\}/u);
+    assert.match(plan, /npm run start-review PR\{snake-pr\}/u);
     assert.match(plan, /Closes #\{snake-issue\}/u);
     assert.doesNotMatch(issue, /\/commit\/|\/pull\/|git (?:log|show)/iu);
   }

@@ -387,3 +387,51 @@ test('release gate enforces exactly one label and validates a greater positive v
     cleanup(root);
   }
 });
+
+const flowShared = await import(new URL('../.squad/heroes/companion/scripts/flow-shared.mjs', import.meta.url).href);
+
+test('flows accept IS329, IS_329, PR329 and bare numbers as positional work reference', () => {
+  for (const ref of ['IS329', 'IS_329', 'is-329', '329']) {
+    assert.deepEqual(flowShared.parseWorkRef([ref, '--model', 'm']), { issue: '329', pr: null }, ref);
+    assert.deepEqual(flowShared.parseWorkRef(['--model', 'm', ref]), { issue: '329', pr: null }, ref);
+  }
+  assert.deepEqual(flowShared.parseWorkRef(['PR_12']), { issue: null, pr: '12' });
+  assert.deepEqual(flowShared.parseWorkRef(['--issue', '7']), { issue: '7', pr: null });
+  assert.deepEqual(flowShared.parseWorkRef(['--prompt', 'IS5', 'IS7', '--plan']), { issue: '7', pr: null });
+});
+
+test('flows reject unknown, malformed, repeated or conflicting references', () => {
+  for (const argv of [['ISX'], ['IS0'], ['IS329', 'IS330'], ['IS329', '--issue', '5'], ['--issue', 'abc'], ['PR1', '--pr', '2'], ['329abc']]) {
+    assert.throws(() => flowShared.parseWorkRef(argv), /unknown argument|positive number|one work reference|conflicting/u, argv.join(' '));
+  }
+  assert.deepEqual(flowShared.parseWorkRef(['IS5', '--issue', '5']), { issue: '5', pr: null });
+});
+
+test('review resolves the PR base from PR<n>, and from IS<n> only with exactly one closing PR', () => {
+  const root = fixture('2.0.0');
+  try {
+    const bin = path.join(root, 'fakebin');
+    const sha = 'a'.repeat(40);
+    write(root, 'fakebin/gh', `#!/bin/sh
+case "$*" in
+  *"pr list"*) echo '[{"number":9,"closingIssuesReferences":[{"number":329}]},{"number":10,"closingIssuesReferences":[{"number":330}]},{"number":11,"closingIssuesReferences":[{"number":330}]}]' ;;
+  *"pr view 9"*) echo ${sha} ;;
+  *) exit 1 ;;
+esac
+`);
+    chmodSync(path.join(bin, 'gh'), 0o755);
+    const previous = process.env.PATH;
+    process.env.PATH = `${bin}:${previous}`;
+    try {
+      const config = { repository: 'o/r' };
+      assert.equal(flowShared.resolveReviewBaseline(config, ['PR9']), sha);
+      assert.equal(flowShared.resolveReviewBaseline(config, ['IS329']), sha);
+      assert.throws(() => flowShared.resolveReviewBaseline(config, ['IS330']), /exactly one open PR/u);
+      assert.throws(() => flowShared.resolveReviewBaseline(config, []), /review requires a PR/u);
+    } finally {
+      process.env.PATH = previous;
+    }
+  } finally {
+    cleanup(root);
+  }
+});

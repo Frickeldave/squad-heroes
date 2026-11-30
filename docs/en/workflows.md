@@ -29,3 +29,13 @@ Manual ReqEng creates no issue comment. Ralph mode uses exactly one block betwee
 `<!-- squad:reqeng-questions -->` and `<!-- /squad:reqeng-questions -->`, waits
 while blocking questions remain and evaluates bundled answers only against
 currently displayed options.
+
+## Starting the flows
+
+```bash
+npm run start-reqeng IS329
+npm run start-work IS329
+npm run start-review PR412     # or IS329 if exactly one open PR closes issue 329
+```
+
+The reference is positional: `IS329`, `IS_329` or a bare `329` (issue), `PR412` / `PR_412` (pull request, review only). `--issue N` and `--pr N` remain as alternatives; unknown, repeated or conflicting references are rejected. `npm` swallows flags, so put them after `--`: `npm run start-work -- --model gpt-6.1-terra IS329`. `npm run start-work -- --help` lists all options.

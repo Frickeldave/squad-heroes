@@ -3,7 +3,7 @@ import { composeFlowPrompt, launchCopilot, requireSquad2, loadConfig, resolveMod
 import { resolvePrompt } from './resolve-heroes-prompt.mjs';
 const argv = process.argv.slice(2);
 if (argv.includes('--help') || argv.includes('-h')) {
-  console.log('Usage: start-review.mjs [--pr N] [--issue N] [--baseline SHA] [--model ID] [--prompt TEXT] [--noprompt|--plan]');
+  console.log('Usage: npm run start-review PR<n>|IS<n>   (flags: npm run start-review -- PR<n>|IS<n> [--model ID] [--prompt TEXT] [--noprompt|--plan] [--baseline SHA])');
   process.exit(0);
 }
 const config = loadConfig();

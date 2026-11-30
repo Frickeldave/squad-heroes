@@ -73,15 +73,15 @@ Erwartet: ein offenes Issue; Nummer als `{snake-issue}` merken. Board-Status: `B
 ## Flows durchlaufen
 
 ```bash
-node scripts/start-reqeng.mjs --issue {snake-issue}
-node scripts/start-work.mjs --issue {snake-issue}
+npm run start-reqeng IS{snake-issue}
+npm run start-work IS{snake-issue}
 ```
 
 Erwartet: ReqEng-Fragen sind beantwortet und `go:yes` ist gesetzt; Work legt Branch und Worktree an. Issue auf `In Progress` ziehen, implementieren und PR mit `Closes #{snake-issue}` erstellen, dann:
 
 ```bash
 gh pr checks {snake-pr} --watch --fail-fast
-node scripts/start-review.mjs --pr {snake-pr}
+npm run start-review PR{snake-pr}
 gh pr merge {snake-pr} --squash
 ```
 

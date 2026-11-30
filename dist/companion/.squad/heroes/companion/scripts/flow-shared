@@ -87,11 +87,36 @@ export function additionalPrompt(argv, base) {
   return `${base}\n\n---\n\n${extra}`;
 }
 
+const VALUE_FLAGS = new Set(['--model', '--prompt', '--issue', '--pr', '--baseline']);
+
+// Accepts the work reference as positional argument: IS329, IS_329, PR329, PR_329 or a bare number (issue).
+// `--issue N` / `--pr N` stay as alternatives; conflicting or malformed references are rejected.
+export function parseWorkRef(argv) {
+  const refs = { issue: null, pr: null };
+  const set = (kind, value, source) => {
+    if (refs[kind] !== null && refs[kind] !== value) throw new Error(`conflicting ${kind} references: ${refs[kind]} and ${value}`);
+    if (!/^[1-9]\d*$/u.test(value)) throw new Error(`${source} must be a positive number`);
+    refs[kind] = value;
+  };
+  const positional = [];
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--issue' || arg === '--pr') set(arg === '--issue' ? 'issue' : 'pr', argv[index += 1] ?? '', arg);
+    else if (VALUE_FLAGS.has(arg)) index += 1;
+    else if (!arg.startsWith('-')) positional.push(arg);
+  }
+  if (positional.length > 1) throw new Error(`expected one work reference (IS<n>), got: ${positional.join(' ')}`);
+  if (positional.length === 1) {
+    const match = positional[0].match(/^(?:(IS|PR)[_-]?)?(\d+)$/iu);
+    if (!match) throw new Error(`unknown argument "${positional[0]}"; use IS<n> (for example IS329), PR<n> or a number`);
+    set(match[1]?.toUpperCase() === 'PR' ? 'pr' : 'issue', match[2], 'work reference');
+  }
+  return refs;
+}
+
 export function resolveIssueContext(argv, config) {
-  const index = argv.indexOf('--issue');
-  const issue = index >= 0 ? argv[index + 1] : null;
+  const { issue } = parseWorkRef(argv);
   if (!issue) return null;
-  if (!/^\d+$/u.test(issue)) throw new Error('--issue must be a numeric issue number');
   const result = spawnSync('gh', [
     'issue', 'view', issue, '--repo', config.repository,
     '--json', 'number,title,body,labels,state',
@@ -112,6 +137,24 @@ export function composeFlowPrompt(flow, base, argv, config, extras = {}) {
   return additionalPrompt(argv, `${base}\n\n---\n\nRUNTIME_CONTEXT=${JSON.stringify(context)}`);
 }
 
+function pullRequestOfIssue(config, issue) {
+  const listed = spawnSync('gh', [
+    'pr', 'list', '--repo', config.repository, '--state', 'open', '--limit', '100',
+    '--json', 'number,closingIssuesReferences',
+  ], { encoding: 'utf8' });
+  let linked = [];
+  try {
+    linked = JSON.parse(listed.stdout).filter((pr) =>
+      (pr.closingIssuesReferences ?? []).some((ref) => String(ref.number) === issue));
+  } catch {
+    linked = [];
+  }
+  if (listed.status !== 0 || linked.length !== 1) {
+    throw new Error(`issue ${issue} must have exactly one open PR that closes it; pass PR<n> or --pr N instead`);
+  }
+  return String(linked[0].number);
+}
+
 export function resolveReviewBaseline(config, argv) {
   const explicit = argv.find((arg) => arg.startsWith('--baseline='));
   const baselineIndex = argv.indexOf('--baseline');
@@ -127,9 +170,10 @@ export function resolveReviewBaseline(config, argv) {
     }
     return resolved.stdout.trim();
   }
-  const prIndex = argv.indexOf('--pr');
-  const pr = prIndex >= 0 ? argv[prIndex + 1] : null;
-  if (!pr || !/^\d+$/u.test(pr)) throw new Error('review requires --baseline, project baseline, or --pr for PR-base resolution');
+  const refs = parseWorkRef(argv);
+  let pr = refs.pr;
+  if (!pr && refs.issue) pr = pullRequestOfIssue(config, refs.issue);
+  if (!pr) throw new Error('review requires a PR (PR<n> or --pr N), an issue with exactly one open PR (IS<n>), --baseline, or a project baseline');
   const result = spawnSync('gh', ['pr', 'view', pr, '--repo', config.repository, '--json', 'baseRefOid', '--jq', '.baseRefOid'], {
     encoding: 'utf8',
   });

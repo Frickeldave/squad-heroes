@@ -204,7 +204,7 @@
       "source": ".squad/heroes/companion/scripts/flow-shared",
       "target": ".squad/heroes/companion/scripts/flow-shared",
       "owner": "companion",
-      "sha256": "90315412a11c370b9a69617ab861b489a4ea07de060d4df2765d6617f898cde9"
+      "sha256": "e4d087327a90896be2ce566e28a9f39b806ff6f85576d3ea5617b24e1c421708"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-configure",
@@ -232,21 +232,21 @@
       "source": ".squad/heroes/companion/scripts/start-reqeng",
       "target": ".squad/heroes/companion/scripts/start-reqeng",
       "owner": "companion",
-      "sha256": "0701b0561cfffab5f6ea9190b9e419906771d2ab87c67d8bb13d351ce81d7b22"
+      "sha256": "093f304210cab0a13a05007797c41325e6a960ad979ebf46ac6007884b7313c7"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-review",
       "source": ".squad/heroes/companion/scripts/start-review",
       "target": ".squad/heroes/companion/scripts/start-review",
       "owner": "companion",
-      "sha256": "14c7ab54200e9d917f8d0ab3b8ee7cebafa31b5f859b8745e652a7f08b0c6d9b"
+      "sha256": "b864de15f5d8274bb5f256c8886da3220913b6f69bf99347299ae8a6aec61ed1"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-work",
       "source": ".squad/heroes/companion/scripts/start-work",
       "target": ".squad/heroes/companion/scripts/start-work",
       "owner": "companion",
-      "sha256": "0776383e9a55bc706803bcd7cd58b0beeb3ad8e1e7fb174c977424e516249e09"
+      "sha256": "49ff1ec07dba9be6046da3df0de60445be188355c7661383eb367102469345a5"
     },
     {
       "id": ".squad:heroes:companion:scripts:sync-project-board",

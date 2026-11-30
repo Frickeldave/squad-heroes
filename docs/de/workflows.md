@@ -30,3 +30,13 @@ Manuelles ReqEng erstellt keinen Issue-Kommentar. Der Ralph-Modus verwendet
 genau einen Block zwischen `<!-- squad:reqeng-questions -->` und
 `<!-- /squad:reqeng-questions -->`, wartet mit offenen Blocking-Fragen und
 wertet gesammelte Antworten nur gegen aktuell angezeigte Optionen aus.
+
+## Flows starten
+
+```bash
+npm run start-reqeng IS329
+npm run start-work IS329
+npm run start-review PR412     # oder IS329, wenn genau ein offener PR das Issue 329 schließt
+```
+
+Die Referenz ist positional: `IS329`, `IS_329` oder nur `329` (Issue), `PR412` / `PR_412` (Pull Request, nur Review). `--issue N` und `--pr N` bleiben als Alternative; unbekannte, doppelte oder widersprüchliche Referenzen werden abgelehnt. `npm` verschluckt Flags, deshalb nach `--` angeben: `npm run start-work -- --model gpt-6.1-terra IS329`. `npm run start-work -- --help` zeigt alle Optionen.
