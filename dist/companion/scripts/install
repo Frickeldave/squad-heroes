@@ -20,8 +20,18 @@ import {
 } from '../src/preflight';
 import { resolveLanguage, translate } from '../src/messages';
 import { PROFILE_ID, PROFILE_NAME } from '../src/config';
-import { createInterface } from 'node:readline/promises';
 import { emitKeypressEvents } from 'node:readline';
+import {
+  TerminalSession,
+  activeTerminalSession,
+  assertNotInterrupted,
+  closeTerminalSession,
+  createTerminalSession,
+  interruptedMessage,
+  isInterrupted,
+  question,
+  showInstallerSection,
+} from '../src/terminal';
 
 function existingOptions(target) {
   const configPath = resolve(target ?? process.cwd(), '.squad/heroes.json');
@@ -40,33 +50,41 @@ function localizedFailure(message) {
 }
 
 export async function completeInteractiveOptions(options, existing, ask, choose, injected = {}) {
+  const terminal = injected.terminalSession ?? activeTerminalSession();
+  assertNotInterrupted(terminal);
   const resolved = resolveLanguage(options.language, existing?.language, process.env);
   const language = resolved.language;
   if (!choose) throw localizedFailure(wizardText(language, 'menu_required'));
   options.language = language;
+  showInstallerSection(terminal, language, 'profile');
   const selectedProfile = await choose(
     wizardText(language, 'project_type_prompt'),
     [PROFILE_NAME],
     PROFILE_NAME
   );
+  assertNotInterrupted(terminal);
   options.profile = selectedProfile;
   if (![PROFILE_ID, PROFILE_NAME].includes(options.profile)) {
     throw localizedFailure(wizardText(language, 'profile_only'));
   }
   if (options.profile === PROFILE_NAME) options.profile = PROFILE_ID;
+  showInstallerSection(terminal, language, 'auth');
   const authentication = assertGithubAuthentication({
     ...injected,
     language,
     repository: options.repository ?? existing?.repository,
     expectedAccount: options.expectedAccount ?? injected.expectedAccount,
   });
+  assertNotInterrupted(terminal);
   options.repository ??= await ask(wizardText(language, 'repository_prompt'), existing?.repository ?? '');
+  assertNotInterrupted(terminal);
   const repositoryAccess = preflightGithubAccess(options.repository, {
     ...injected,
     language,
     authentication,
     expectedAccount: options.expectedAccount ?? injected.expectedAccount,
   });
+  assertNotInterrupted(terminal);
   options.githubPreflight = repositoryAccess;
   process.stdout.write(`${wizardText(language, 'github_access_verified')
     .replace('{account}', repositoryAccess.account)
@@ -81,16 +99,20 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
         translate(language, 'deployment_branch_prompt', { number: index + 1 }).text,
         index === 0 ? 'main' : ''
       ));
+      assertNotInterrupted(terminal);
     }
   }
 
+  showInstallerSection(terminal, language, 'models');
   const discovery = discoverModels(injected);
+  assertNotInterrupted(terminal);
   if (discovery.fallback) process.stdout.write(`${wizardText(language, 'model_catalog_fallback')}\n`);
   for (const flow of ['reqeng', 'work', 'review']) {
     if (!options.explicitModels?.[flow]) {
       const fallback = existing?.modelDefaults?.[flow] ?? options.models[flow];
       const label = wizardText(language, `default_model_${flow}`);
       options.models[flow] = await choose(label, discovery.models, fallback);
+      assertNotInterrupted(terminal);
       options.explicitModels[flow] = true;
     }
   }
@@ -98,6 +120,7 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
     wizardText(language, 'review_baseline_prompt'),
     existing?.reviewBaseline ?? ''
   ) || undefined;
+  assertNotInterrupted(terminal);
   options.reviewBaseline = assertReviewBaseline(resolve(options.target ?? process.cwd()), options.reviewBaseline, injected);
 
   if (!options.boardSync && !options.boardSyncExplicit) {
@@ -105,8 +128,10 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
     const enable = (await ask(wizardText(language, 'board_sync_prompt'), current ? 'y' : 'N')).toLowerCase();
     options.boardSync = ['y', 'yes', 'j', 'ja'].includes(enable);
     options.boardSyncExplicit = true;
+    assertNotInterrupted(terminal);
   }
   if (options.boardSync) {
+    showInstallerSection(terminal, language, 'project');
     const current = existing?.extensions?.['board-sync'];
     const configuredNumber = options.board.number ?? current?.number;
     if (configuredNumber === undefined || configuredNumber === null || configuredNumber === '') {
@@ -129,7 +154,9 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
             [createLabel, manualLabel, cancelLabel],
             createLabel
           );
+          assertNotInterrupted(terminal);
         } catch (error) {
+          if (isInterrupted(error)) throw error;
           throw localizedFailure(error?.localized
             ? `${manual}\n\n${error.message}`
             : manual);
@@ -141,6 +168,7 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
           wizardText(language, 'github_project_title_prompt'),
           options.projectTitle ?? defaultTitle
         );
+        assertNotInterrupted(terminal);
         const ownerConfirmation = await ask(
           wizardText(language, 'github_project_owner_prompt')
             .replace('{owner}', repositoryAccess.owner)
@@ -163,6 +191,7 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
         labels,
         labels[projects.findIndex(({ number }) => Number(number) === Number(current?.number))] ?? labels[0]
         );
+        assertNotInterrupted(terminal);
         options.board.number = Number(String(selection).split(/\s+—\s+/u, 1)[0]);
       }
     }
@@ -179,10 +208,12 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
       wizardText(language, 'project_status_field_prompt'),
       current?.statusField ?? 'Status'
     );
+    assertNotInterrupted(terminal);
     options.board.statusMap ??= JSON.parse(await ask(
       wizardText(language, 'project_status_map_prompt'),
       JSON.stringify(current?.statusMap ?? { 'go:yes': 'Ready', 'go:done': 'Done' })
     ));
+    assertNotInterrupted(terminal);
     // Project V2 is outside the repository-scoped GITHUB_TOKEN permission model.
     // A separately maintained Actions secret is wired by the workflow, not the
     // installer plan, so no token expression or value enters local state.
@@ -207,6 +238,15 @@ export function selectWithArrowKeys(label, choices, current = '', options = {}) 
   const output = options.output ?? process.stdout;
   const language = options.language ?? 'en';
   const emitKeypressEventsFn = options.emitKeypressEventsFn ?? emitKeypressEvents;
+  const suppliedSession = options.terminalSession;
+  const terminal = suppliedSession ?? new TerminalSession({
+    input,
+    output,
+    emitKeypressEventsFn,
+    registerSignals: false,
+    language,
+  });
+  terminal.setLanguage(language);
   const values = [...new Set(choices.filter(Boolean))];
   if (current && !values.includes(current)) values.unshift(current);
   if (values.length === 0) throw localizedFailure(translate(language, 'picker_no_choices', { label }).text);
@@ -218,11 +258,13 @@ export function selectWithArrowKeys(label, choices, current = '', options = {}) 
   let selectedIndex = currentIndex >= 0 ? currentIndex : 0;
   let cleanedUp = false;
   let renderedLines = 0;
-  let rawModeBefore = Boolean(input.isRaw);
+  const rawModeBefore = Boolean(input.isRaw);
   const help = wizardText(language, 'picker_help');
   const currentSuffix = wizardText(language, 'picker_current');
 
   return new Promise((resolvePromise, rejectPromise) => {
+    let release = () => {};
+    let settled = false;
     const render = () => {
       const lines = [
         label,
@@ -249,10 +291,15 @@ export function selectWithArrowKeys(label, choices, current = '', options = {}) 
       if (renderedLines > 0) output.write(`\r\x1B[${renderedLines}A\x1B[0J`);
       input.setRawMode(rawModeBefore);
       output.write('\x1B[?25h');
+      if (terminal.interrupted) output.write('\n');
+      input.pause();
     };
 
     const finish = (value, error) => {
-      cleanup();
+      if (settled) return;
+      settled = true;
+      release();
+      if (!suppliedSession) terminal.close();
       if (error) rejectPromise(error);
       else {
         output.write(`${label}: ${value}\n`);
@@ -273,21 +320,33 @@ export function selectWithArrowKeys(label, choices, current = '', options = {}) 
         render();
       } else if (name === 'return' || name === 'enter') {
         finish(values[selectedIndex]);
-      } else if (key.ctrl && name === 'c') {
-        finish(null, localizedFailure(wizardText(language, 'picker_cancelled')));
+      } else if ((key.ctrl && name === 'c') || value === '\x03') {
+        terminal.interrupt();
       }
       // Digits and other printable characters are deliberately ignored.
     };
 
     try {
-      emitKeypressEventsFn(input);
+      release = terminal.register({
+        cleanup,
+        interrupt: (error) => {
+          if (!settled) {
+            settled = true;
+            release();
+            if (!suppliedSession) terminal.close();
+            rejectPromise(error);
+          }
+        },
+      });
+      terminal.ensureKeypressEvents();
       input.on('keypress', handleKeypress);
       input.setRawMode(true);
       input.resume();
       output.write('\x1B[?25l');
       render();
     } catch (error) {
-      cleanup();
+      release?.();
+      if (!suppliedSession) terminal.close();
       rejectPromise(error);
     }
   });
@@ -453,28 +512,26 @@ export async function resolveConflictDecisions(plan, choose, { language = 'en', 
 
 async function wizard(options) {
   const existing = existingOptions(options.target);
-  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  const terminal = activeTerminalSession();
   const ask = async (label, fallback = '') => {
-    const suffix = fallback ? ` [${fallback}]` : '';
-    return (await prompt.question(`${label}${suffix}: `)).trim() || fallback;
+    const answer = await question(terminal, label, fallback);
+    assertNotInterrupted(terminal);
+    return answer;
   };
   const choose = async (label, choices, current = '') => {
     const language = resolveLanguage(options.language, existing?.language, process.env).language;
-    prompt.pause();
-    try {
-      return await selectWithArrowKeys(label, choices, current, { language });
-    } finally {
-      prompt.resume();
-    }
+    const answer = await selectWithArrowKeys(label, choices, current, {
+      language,
+      terminalSession: terminal,
+    });
+    assertNotInterrupted(terminal);
+    return answer;
   };
-  try {
-    return await completeInteractiveOptions(options, existing, ask, choose);
-  } finally {
-    prompt.close();
-  }
+  return completeInteractiveOptions(options, existing, ask, choose, { terminalSession: terminal });
 }
 
 export async function main() {
+  const terminal = createTerminalSession();
   try {
     const options = parseInstallArguments(process.argv.slice(2));
     if (options.help) {
@@ -519,15 +576,21 @@ export async function main() {
       }
     }
     const repoRoot = resolve(options.target ?? process.cwd());
+    terminal.setLanguage(options.language ?? resolveLanguage(options.language, existingOptions(options.target)?.language, process.env).language);
+    showInstallerSection(terminal, terminal.language, 'plan');
+    assertNotInterrupted(terminal);
     let plan = buildInstallPlan(repoRoot, options, {
       githubPreflight: options.githubPreflight,
+      terminalSession: terminal,
     });
+    assertNotInterrupted(terminal);
     if (options.jsonPlan) {
       process.stdout.write(`${JSON.stringify(machinePlan(plan), null, 2)}\n`);
     } else {
       printPlan(plan, plan.config.language, { dryRun: options.dryRun });
     }
     if (options.planJsonPath) {
+      assertNotInterrupted(terminal);
       writeFileSync(resolve(options.planJsonPath), `${JSON.stringify(machinePlan(plan), null, 2)}\n`, {
         encoding: 'utf8',
         mode: 0o600,
@@ -536,51 +599,53 @@ export async function main() {
     if (options.jsonPlan) return;
     let resolvedConflicts = false;
     if (plan.conflicts.length > 0 && supportsArrowKeyPicker()) {
+      showInstallerSection(terminal, plan.config.language, 'conflict');
       const decisions = await resolveConflictDecisions(plan, (label, choices, current) =>
-        selectWithArrowKeys(label, choices, current, { language: plan.config.language })
+        selectWithArrowKeys(label, choices, current, {
+          language: plan.config.language,
+          terminalSession: terminal,
+        })
       );
+      assertNotInterrupted(terminal);
       options.decisions = decisions;
       plan = buildInstallPlan(repoRoot, options, {
         githubPreflight: options.githubPreflight,
+        terminalSession: terminal,
       });
       resolvedConflicts = true;
     }
+    assertNotInterrupted(terminal);
     if (resolvedConflicts && plan.conflicts.length > 0) {
       throw localizedFailure(translate(plan.config.language, 'resolved_plan_conflicts', {
         count: plan.conflicts.length,
       }).text);
     }
     if (resolvedConflicts && !options.dryRun) {
-      const prompt = createInterface({ input: process.stdin, output: process.stdout });
-      try {
-        const approval = (await prompt.question(`${wizardText(
-          plan.config.language,
-          'resolved_apply_approval'
-        )}: `)).trim().toLowerCase();
-        if (!['y', 'yes', 'j', 'ja'].includes(approval)) {
-          throw localizedFailure(wizardText(plan.config.language, 'resolved_plan_not_approved'));
-        }
-      } finally {
-        prompt.close();
+      terminal.setLanguage(plan.config.language);
+      const approval = (await question(
+        terminal,
+        wizardText(plan.config.language, 'resolved_apply_approval')
+      )).toLowerCase();
+      if (!['y', 'yes', 'j', 'ja'].includes(approval)) {
+        throw localizedFailure(wizardText(plan.config.language, 'resolved_plan_not_approved'));
       }
     }
     if (plan.projectCreate && options.renderedProjectApprovalRequired && !options.dryRun) {
-      const prompt = createInterface({ input: process.stdin, output: process.stdout });
-      try {
-        const approval = (await prompt.question(
-          wizardText(plan.config.language, 'github_project_apply_approval')
-            .replace('{owner}', plan.projectCreate.owner)
-            .replace('{title}', plan.projectCreate.title) + ': '
-        )).trim().toLowerCase();
-        if (!['y', 'yes', 'j', 'ja'].includes(approval)) {
-          throw localizedFailure(wizardText(plan.config.language, 'github_project_cancelled'));
-        }
-        plan.projectCreate.approved = true;
-      } finally {
-        prompt.close();
+      terminal.setLanguage(plan.config.language);
+      const approval = (await question(
+        terminal,
+        wizardText(plan.config.language, 'github_project_apply_approval')
+          .replace('{owner}', plan.projectCreate.owner)
+          .replace('{title}', plan.projectCreate.title)
+      )).toLowerCase();
+      if (!['y', 'yes', 'j', 'ja'].includes(approval)) {
+        throw localizedFailure(wizardText(plan.config.language, 'github_project_cancelled'));
       }
+      plan.projectCreate.approved = true;
     }
-    const result = applyPlan(repoRoot, plan, options);
+    assertNotInterrupted(terminal);
+    if (!options.dryRun) showInstallerSection(terminal, plan.config.language, 'apply');
+    const result = applyPlan(repoRoot, plan, options, { terminalSession: terminal });
     if (!options.jsonPlan && !options.dryRun) {
       const message = translate(plan.config.language, 'apply_complete_result', { count: result.changed }).text;
       process.stdout.write(`${message}\n`);
@@ -612,6 +677,12 @@ export async function main() {
     } catch {
       // An invalid or missing language decision is itself the actionable error.
     }
+    if (isInterrupted(error)) {
+      const languageForInterrupt = language ?? 'en';
+      process.stderr.write(`${interruptedMessage(languageForInterrupt)}\n`);
+      process.exitCode = 130;
+      return;
+    }
     if (
       language &&
       !(error instanceof HeroesError && error.details?.localized === true) &&
@@ -626,6 +697,8 @@ export async function main() {
     process.exitCode = error instanceof HeroesError && error.code === 'squad_version'
       ? INCOMPATIBLE_SQUAD_EXIT
       : 1;
+  } finally {
+    closeTerminalSession(terminal);
   }
 }
 

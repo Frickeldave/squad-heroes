@@ -119,6 +119,8 @@ The **Companion activation plan** gates:
 
 On a TTY, run the installer again without model flags. Arrows or `j`/`k` move, Enter confirms, and Escape/`q` cancels; numbers do not select. Without a TTY, require noninteractive flags. Exercise one-, multiple-, and zero-Project cases; owner derives from `{owner}`. A launcher run with `--model` must propagate that exact override.
 
+Interrupt gate: under a real pseudo-TTY, press Ctrl+C during the profile/model, Project/conflict, and readline approval questions. Each run must exit 130 promptly, restore the cursor/raw mode, close readline and listeners, and report `Cancelled with Ctrl+C. No change made.` without a stack. Send a second SIGINT and verify forced exit 130. Confirm no subsequent external mutation, target write, or partial resumed plan occurs. Repeat in a narrow and wide TTY: wide output shows the compact local Squad Heroes mark plus localized step/next-action text; narrow output wraps text without the mark. Pipe the installer and verify no banner appears. Verify the output never contains host, OS, CPU, disk, or memory details.
+
 Then:
 
 ```bash

@@ -25,6 +25,7 @@ import { HeroesError, fail } from './errors.mjs';
 import { resolveLanguage, translate, validateMessageCatalogs } from './messages.mjs';
 import { validateManifest } from './manifest.mjs';
 import { createHash } from 'node:crypto';
+import { assertNotInterrupted, isInterrupted } from './terminal.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const VERSION = parseJsonFile(path.join(ROOT, 'package.json')).version;
@@ -158,6 +159,7 @@ function operationsFromCatalog(repoRoot, config, baselines = {}) {
       projectStatusField: config.extensions?.['board-sync']?.statusField ?? '',
       projectStatusMap: JSON.stringify(config.extensions?.['board-sync']?.statusMap ?? {}),
     });
+    assertNotInterrupted();
     if (target.includes('{{agent}}')) {
       fail('catalog_render', 'Unresolved agent placeholder in companion target catalog');
     }
@@ -169,6 +171,7 @@ function operationsFromCatalog(repoRoot, config, baselines = {}) {
       baselineHash: baselines[target],
     };
   });
+  assertNotInterrupted();
 }
 
 function addProfileOperations(config, baselines = {}) {
@@ -193,6 +196,7 @@ function addProfileOperations(config, baselines = {}) {
       mode: 'whole-file',
       baselineHash: baselines[target],
     });
+    assertNotInterrupted();
   }
   for (const file of ['SKILL.md', 'de-DE.md', 'en-US.md']) {
     const target = `.github/skills/humanizer/${file}`;
@@ -246,6 +250,8 @@ function addProfileOperations(config, baselines = {}) {
 }
 
 export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
+  const terminal = injected.terminalSession;
+  assertNotInterrupted(terminal);
   validateMessageCatalogs();
   const manifest = parseJsonFile(path.join(ROOT, '.squad/heroes/manifest.json'));
   validateManifest(ROOT, manifest);
@@ -266,6 +272,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
   const cachedAccess = injected.githubPreflight?.repository === accessRepository
     ? injected.githubPreflight
     : null;
+  assertNotInterrupted(terminal);
   const access = cachedAccess ?? preflightGithubAccess(accessRepository, {
     ...injected,
     language,
@@ -287,6 +294,8 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
       (configuredNumber === undefined || configuredNumber === null || configuredNumber === '') &&
       access.projects.length === 0
     ) {
+      const terminal = injected.terminalSession;
+      assertNotInterrupted(terminal);
       if (options.board.owner && options.board.owner !== access.owner) {
         fail('project_owner', `Project owner must be derived from repository ${accessRepository}: expected "${access.owner}".`);
       }
@@ -315,7 +324,9 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           authentication: access,
           account: access.account,
         });
+        assertNotInterrupted(terminal);
       } catch (error) {
+        if (isInterrupted(error)) throw error;
         throw new HeroesError(
           error instanceof HeroesError ? error.code : 'gh_project_create',
           `${safeTechnicalError(language, error)}\n\n${manual}`,
@@ -535,6 +546,8 @@ export function applyPlan(
   { dryRun = false, verify = false, expectedAccount } = {},
   injected = {}
 ) {
+  const terminal = injected.terminalSession;
+  assertNotInterrupted(terminal);
   const conflicts = plan.conflicts;
   if (conflicts.length) {
     const targets = conflicts.map(({ target }) => `  - ${target}`).join('\n');
@@ -569,6 +582,7 @@ export function applyPlan(
         authentication: access,
         account: access.account,
       });
+      assertNotInterrupted(terminal);
       projectEstablished = true;
       phase = plan.config.language === 'de' ? 'Schreibzugriffprüfung' : 'write-access verification';
       const verified = assertProjectWriteAccess(plan.config.repository, created, {
@@ -577,6 +591,7 @@ export function applyPlan(
         expectedAccount: expectedAccount ?? injected.expectedAccount,
         authentication: access,
       });
+      assertNotInterrupted(terminal);
       plan.projectState = 'APPLY_CREATE';
       externalBoard.number = verified.number;
       externalBoard.owner = verified.owner;
@@ -607,13 +622,16 @@ export function applyPlan(
         language: plan.config.language,
         account: access.account,
       });
+      assertNotInterrupted(terminal);
       phase = plan.config.language === 'de' ? 'Repository-Verknüpfung' : 'repository linking';
       linkBoardProject(plan.config.repository, verified, {
         ...injected,
         language: plan.config.language,
         account: access.account,
       });
+      assertNotInterrupted(terminal);
     } catch (error) {
+      if (isInterrupted(error)) throw error;
       const manual = projectManualInstructions(plan.config.language, {
         owner: plan.projectCreate.owner,
         title: plan.projectCreate.title,
@@ -642,11 +660,13 @@ export function applyPlan(
       language: plan.config.language,
       expectedAccount: expectedAccount ?? injected.expectedAccount,
     });
+    assertNotInterrupted(terminal);
     configureBoardProject(plan.config.repository, verified, {
       ...injected,
       language: plan.config.language,
       account: access?.account,
     });
+    assertNotInterrupted(terminal);
     const projectIdentity = injected.projectIdentity ?? { ...verified, id: verified.id };
     if (projectIdentity.id) {
       linkBoardProject(plan.config.repository, projectIdentity, {
@@ -654,17 +674,22 @@ export function applyPlan(
         language: plan.config.language,
         account: access?.account,
       });
+      assertNotInterrupted(terminal);
     }
   }
+  assertNotInterrupted(terminal);
   let changed = 0;
   for (const operation of [...plan.operations.filter(({ id }) => id !== 'heroes-state'),
                            ...plan.operations.filter(({ id }) => id === 'heroes-state')]) {
     if (operation.action === 'noop' || operation.mode === 'external') continue;
+    assertNotInterrupted(terminal);
     const target = assertSafeTarget(repoRoot, operation.target);
     mkdirSync(path.dirname(target), { recursive: true });
     const staging = `${target}.squad-heroes-staging`;
     writeFileSync(staging, operation.content, { encoding: 'utf8', mode: 0o600 });
+    assertNotInterrupted(terminal);
     renameSync(staging, target);
+    assertNotInterrupted(terminal);
     changed += 1;
   }
   return { changed, plan: summarizePlan(plan.operations) };

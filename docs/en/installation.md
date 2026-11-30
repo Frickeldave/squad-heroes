@@ -53,6 +53,10 @@ Review it, then run the same command without `--dry-run`. Only that step writes.
 
 TTY menus use arrows or `j`/`k`, Enter, Escape, and `q`. Without a TTY, model and Project flags are required:
 
+Pressing Ctrl+C at any menu, confirmation, or readline prompt immediately exits with status 130 and prints `Cancelled with Ctrl+C. No change made.` The installer restores raw mode and the cursor, closes readline, and removes key listeners. No later plan or apply stage resumes. If Ctrl+C arrives while a synchronous `gh` operation is still returning, the installer waits only for that operation to end and then stops before any next external mutation or file write; inspect remote recovery guidance if that operation itself was mutating. A second Ctrl+C forces termination after cleanup.
+
+Wide TTYs show a small local Squad Heroes block/ASCII mark beside a localized explanation of the current section (profile, authentication, models, Project, plan, conflict, or apply) and the next action. Narrow terminals receive wrapped text without the mark; piped/non-TTY output receives neither banner. The banner never inspects host, OS, CPU, disk, memory, or other system details.
+
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install \
   --target "$PWD" \

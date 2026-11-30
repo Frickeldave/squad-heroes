@@ -4,6 +4,7 @@ import path from 'node:path';
 import { HeroesError, INCOMPATIBLE_SQUAD_EXIT, fail } from './errors';
 import { readUtf8 } from './io';
 import { resolveLanguage, translate } from './messages';
+import { InterruptedError, assertNotInterrupted, activeTerminalSession } from './terminal';
 
 export const SQUAD_MIN_VERSION = '2.0.0';
 export const SQUAD_AGENT_PATH = '.github/agents/squad.agent.md';
@@ -58,13 +59,19 @@ export function assertSquadCompatibility(repoRoot, options = {}) {
 }
 
 function run(command, args, options = {}) {
+  const terminal = options.terminalSession ?? activeTerminalSession();
+  assertNotInterrupted(terminal);
   const runner = options.spawn ?? spawnSync;
-  return runner(command, args, {
+  const result = runner(command, args, {
     cwd: options.cwd,
     encoding: 'utf8',
     env: options.env ?? process.env,
     ...(options.input !== undefined ? { input: options.input } : {}),
   });
+  if (result?.signal === 'SIGINT' && terminal && !terminal.interrupted) terminal.interrupt();
+  if (result?.signal === 'SIGINT') throw new InterruptedError();
+  assertNotInterrupted(terminal);
+  return result;
 }
 
 function repositoryParts(repository) {

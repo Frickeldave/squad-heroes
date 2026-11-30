@@ -119,6 +119,8 @@ Gate des **Companion-Aktivierungsplans** (`Companion activation plan`):
 
 An einer TTY denselben Installer ohne Modell-Flags starten. Pfeiltasten oder `j`/`k` bewegen, Enter bestätigt, Escape/`q` bricht ab; Zahlen wählen nicht. Ohne TTY müssen nicht-interaktive Flags verlangt werden. Projektfälle einzeln, mehrfach und null prüfen; Owner wird aus `{owner}` abgeleitet. Ein Launcher mit `--model` muss den Override unverändert weitergeben.
 
+Interrupt-Gate: Unter einer echten Pseudo-TTY während Profil/Modell, Project/Konflikt und Readline-Freigabe Strg+C drücken. Jeder Lauf muss zügig mit 130 enden, Cursor/Raw-Modus wiederherstellen, Readline und Listener schließen und `Abgebrochen mit Strg+C. Keine Änderung durchgeführt.` ohne Stack ausgeben. Ein zweites SIGINT muss den erzwungenen Exit 130 bestätigen. Danach darf weder eine externe Mutation noch ein Ziel-Write oder teilweise fortgesetzter Plan stattfinden. In schmaler und breiter TTY wiederholen: breit zeigt das kompakte lokale Squad-Heroes-Zeichen plus lokalisierten Schritt/Nächste-Aktion-Text; schmal wird ohne Zeichen umbrochen. Bei Pipe darf kein Banner erscheinen. Die Ausgabe darf keinerlei Host-, OS-, CPU-, Disk- oder Speicherdaten enthalten.
+
 Danach:
 
 ```bash

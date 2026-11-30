@@ -327,6 +327,11 @@
       "source": "dist/companion/src/preflight",
       "target": "templates/squad-heroes/companion/src/preflight",
       "type": "template"
+    },
+    {
+      "source": "dist/companion/src/terminal",
+      "target": "templates/squad-heroes/companion/src/terminal",
+      "type": "template"
     }
   ]
 }

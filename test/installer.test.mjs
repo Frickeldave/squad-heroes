@@ -23,6 +23,13 @@ import {
 } from '../scripts/install.mjs';
 import { cleanup, commandResult, fixture, write } from './helpers.mjs';
 import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+import {
+  InterruptedError,
+  createTerminalSession,
+  question,
+  showInstallerSection,
+} from '../src/terminal.mjs';
 
 const productRoot = path.resolve(import.meta.dirname, '..');
 const options = {
@@ -331,6 +338,7 @@ function pickerTerminal({ tty = true } = {}) {
     input.isRaw = enabled;
   };
   input.resume = () => {};
+  input.pause = () => {};
   const writes = [];
   const output = {
     isTTY: tty,
@@ -341,6 +349,125 @@ function pickerTerminal({ tty = true } = {}) {
   };
   return { input, output, rawModes, writes };
 }
+
+test('Ctrl+C interrupts model, project and conflict pickers with full terminal cleanup', async () => {
+  for (const label of ['Default model for work', 'GitHub Project', 'Resolve conflict for .squad/team.md']) {
+    const terminal = pickerTerminal();
+    terminal.input.isRaw = true;
+    const selected = selectWithArrowKeys(label, ['one', 'two'], 'one', {
+      ...terminal,
+      emitKeypressEventsFn() {
+        const listener = () => {};
+        terminal.input.on('data', listener);
+      },
+    });
+    terminal.input.emit('keypress', '\x03', { name: 'c', ctrl: true });
+    await assert.rejects(selected, (error) => {
+      assert.ok(error instanceof InterruptedError);
+      return true;
+    });
+    assert.deepEqual(terminal.rawModes, [true, true]);
+    assert.equal(terminal.input.isRaw, true);
+    assert.equal(terminal.input.listenerCount('keypress'), 0);
+    assert.equal(terminal.input.listenerCount('data'), 0);
+    assert.match(terminal.writes.join(''), /\x1B\[\?25h/u);
+    assert.ok(terminal.writes.join('').endsWith('\n'));
+  }
+});
+
+test('SIGINT during a readline question closes it and cleanup is idempotent', async () => {
+  const signalSource = new EventEmitter();
+  const output = new PassThrough();
+  output.isTTY = true;
+  output.writes = [];
+  const originalWrite = output.write;
+  output.write = function (chunk, ...args) {
+    this.writes.push(String(chunk));
+    return originalWrite.call(this, chunk, ...args);
+  };
+  const terminal = createTerminalSession({
+    input: new PassThrough(),
+    output,
+    signalSource,
+    activate: false,
+  });
+  const answer = question(terminal, 'Review baseline');
+  signalSource.emit('SIGINT');
+  await assert.rejects(answer, InterruptedError);
+  terminal.cleanup();
+  terminal.cleanup();
+  terminal.close();
+  assert.equal(signalSource.listenerCount('SIGINT'), 0);
+  assert.equal(terminal.resources.size, 0);
+  assert.ok(output.writes.join('').endsWith('\n'));
+});
+
+test('a second SIGINT forces exit 130 after terminal cleanup', async () => {
+  const signalSource = new EventEmitter();
+  const terminal = pickerTerminal();
+  const exits = [];
+  const session = createTerminalSession({
+    ...terminal,
+    signalSource,
+    forceExit: (code) => exits.push(code),
+    activate: false,
+  });
+
+  test('section banner is TTY-only, localized, responsive, and contains no system details', () => {
+    const make = ({ isTTY = true, columns = 80, unicode }) => {
+      const output = {
+        isTTY,
+        columns,
+        writes: [],
+        write(chunk) { this.writes.push(String(chunk)); return true; },
+      };
+      const session = createTerminalSession({
+        input: pickerTerminal().input,
+        output,
+        registerSignals: false,
+        activate: false,
+      });
+      showInstallerSection(session, 'de', 'models', { unicode });
+      return output.writes.join('');
+    };
+    assert.equal(make({ isTTY: false }), '');
+    const wide = make({ columns: 80, unicode: true });
+    assert.match(wide, /██/u);
+    assert.match(wide, /Modelle/u);
+    const narrow = make({ columns: 28, unicode: true });
+    assert.doesNotMatch(narrow, /██/u);
+    assert.ok(narrow.split('\n').every((line) => line.length <= 28));
+    const ascii = make({ columns: 80, unicode: false });
+    assert.match(ascii, /####/u);
+    const combined = `${wide}${narrow}${ascii}`.toLowerCase();
+    assert.doesNotMatch(combined, /cpu|memory|disk|hostname|platform|release|arch/u);
+  });
+  session.interrupt();
+  session.interrupt();
+  session.close();
+  assert.deepEqual(exits, [130]);
+});
+
+test('an interrupted session blocks apply before any plan or mutation call', () => {
+  const root = fixture();
+  try {
+    const plan = buildInstallPlan(root, options, injected);
+    const session = createTerminalSession({ registerSignals: false, activate: false });
+    session.interrupt();
+    let externalCalls = 0;
+    assert.throws(() => applyPlan(root, plan, {}, {
+      terminalSession: session,
+      spawn() {
+        externalCalls += 1;
+        return commandResult();
+      },
+    }), InterruptedError);
+    assert.equal(externalCalls, 0);
+    assert.equal(existsSync(path.join(root, '.squad/heroes.json')), false);
+  } finally {
+    cleanup(root);
+  }
+});
 
 test('arrow-key picker navigates, ignores numeric entry, confirms, and restores terminal state', async () => {
   const terminal = pickerTerminal();
