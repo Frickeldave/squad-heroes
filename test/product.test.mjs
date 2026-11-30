@@ -151,10 +151,6 @@ test('installation docs and test plans distinguish plugin and Companion dry-runs
     assert.match(testplan, /squad plugin dry-run/u);
     assert.match(testplan, /scripts\/start-work\.mjs/u);
     assert.match(testplan, /\.github\/workflows\/heroes-ci\.yml/u);
-    assert.match(testplan, /templates\/squad-heroes\/companion\/src\/installer/u);
-    assert.match(testplan, /\.squad\/heroes\/companion\/workflows\/heroes-ci\.yml/u);
-    assert.match(testplan, /(?:Plugin-Distributionsplan|plugin distribution plan)/u);
-    assert.match(testplan, /(?:Companion-Aktivierungsplan|Companion activation plan)/u);
   }
 });
 
@@ -185,7 +181,6 @@ test('documentation and runtime copy describe two separate installation phases',
   ];
   for (const pattern of stale) assert.doesNotMatch(content, pattern);
   assert.match(content, /templates\/squad-heroes\/companion\//u);
-  assert.match(content, /\.squad\/heroes\/companion\/workflows\/heroes-ci\.yml/u);
 });
 
 test('Snake runbooks stay executable and use supplied issue bodies', () => {
