@@ -134,7 +134,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "ebefdf80f7dbe725e7c2e1df93ab958d87053f402515d949675384125877c31f"
+      "sha256": "f6b6f115fd66cdee5ce458fc7aee70111dc9a2925145558bb0788441d2440c0f"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.md",
@@ -200,11 +200,25 @@
       "sha256": "da657488a26b09fe63801236912fd9012535d4ef8b0ddb75583398065f3ce02a"
     },
     {
+      "id": ".squad:heroes:companion:scripts:flow-gates",
+      "source": ".squad/heroes/companion/scripts/flow-gates",
+      "target": ".squad/heroes/companion/scripts/flow-gates",
+      "owner": "companion",
+      "sha256": "9742d09c6646817b4a3815232e7f099d8a1f66bcd3670badc5dfc6b32472767c"
+    },
+    {
       "id": ".squad:heroes:companion:scripts:flow-shared",
       "source": ".squad/heroes/companion/scripts/flow-shared",
       "target": ".squad/heroes/companion/scripts/flow-shared",
       "owner": "companion",
-      "sha256": "e4d087327a90896be2ce566e28a9f39b806ff6f85576d3ea5617b24e1c421708"
+      "sha256": "ec9761f0b95cd927bb6ed195f47196ee00fdad2ac623ae523ef2ac684adc7da4"
+    },
+    {
+      "id": ".squad:heroes:companion:scripts:flow-workspace",
+      "source": ".squad/heroes/companion/scripts/flow-workspace",
+      "target": ".squad/heroes/companion/scripts/flow-workspace",
+      "owner": "companion",
+      "sha256": "ee398bced53f8e42910da97e60db46e36156c46ad5094edb4f06aef06203574a"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-configure",
@@ -232,21 +246,21 @@
       "source": ".squad/heroes/companion/scripts/start-reqeng",
       "target": ".squad/heroes/companion/scripts/start-reqeng",
       "owner": "companion",
-      "sha256": "093f304210cab0a13a05007797c41325e6a960ad979ebf46ac6007884b7313c7"
+      "sha256": "8e33aab5d333515dfc4780b3773ced20b444b998386ffdaa50b9e537b037fbf3"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-review",
       "source": ".squad/heroes/companion/scripts/start-review",
       "target": ".squad/heroes/companion/scripts/start-review",
       "owner": "companion",
-      "sha256": "b864de15f5d8274bb5f256c8886da3220913b6f69bf99347299ae8a6aec61ed1"
+      "sha256": "77670b0ef0e4433fc393bc9153ebbee5b441f7fcf93980b6f92c17b80f2726f1"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-work",
       "source": ".squad/heroes/companion/scripts/start-work",
       "target": ".squad/heroes/companion/scripts/start-work",
       "owner": "companion",
-      "sha256": "49ff1ec07dba9be6046da3df0de60445be188355c7661383eb367102469345a5"
+      "sha256": "c6bc9178a3c3a115d8e349964b8d3409377865e73feee319a1eda562f9901602"
     },
     {
       "id": ".squad:heroes:companion:scripts:sync-project-board",

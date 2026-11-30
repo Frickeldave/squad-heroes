@@ -154,8 +154,18 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/scripts/flow-gates",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/flow-gates",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/scripts/flow-shared",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/flow-shared",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/scripts/flow-workspace",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/flow-workspace",
       "type": "template"
     },
     {

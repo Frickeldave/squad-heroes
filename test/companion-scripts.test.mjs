@@ -48,7 +48,7 @@ exit 11
     const result = spawnSync(process.execPath, [
       '--input-type=module',
       '--eval',
-      "import { resolveModel } from './scripts/heroes-flow-shared.mjs'; console.log(await resolveModel('work', ['--model', 'gpt-6.1-terra']));",
+      "import { resolveModel } from './scripts/heroes-flow-shared.mjs'; console.log(await resolveModel('work', { model: 'gpt-6.1-terra' }));",
     ], {
       cwd: root,
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
@@ -407,15 +407,13 @@ test('flows reject unknown, malformed, repeated or conflicting references', () =
   assert.deepEqual(flowShared.parseWorkRef(['IS5', '--issue', '5']), { issue: '5', pr: null });
 });
 
-test('review resolves the PR base from PR<n>, and from IS<n> only with exactly one closing PR', () => {
+test('review resolves the PR from PR<n>, and from IS<n> only with exactly one closing PR', () => {
   const root = fixture('2.0.0');
   try {
     const bin = path.join(root, 'fakebin');
-    const sha = 'a'.repeat(40);
     write(root, 'fakebin/gh', `#!/bin/sh
 case "$*" in
   *"pr list"*) echo '[{"number":9,"closingIssuesReferences":[{"number":329}]},{"number":10,"closingIssuesReferences":[{"number":330}]},{"number":11,"closingIssuesReferences":[{"number":330}]}]' ;;
-  *"pr view 9"*) echo ${sha} ;;
   *) exit 1 ;;
 esac
 `);
@@ -424,10 +422,10 @@ esac
     process.env.PATH = `${bin}:${previous}`;
     try {
       const config = { repository: 'o/r' };
-      assert.equal(flowShared.resolveReviewBaseline(config, ['PR9']), sha);
-      assert.equal(flowShared.resolveReviewBaseline(config, ['IS329']), sha);
-      assert.throws(() => flowShared.resolveReviewBaseline(config, ['IS330']), /exactly one open PR/u);
-      assert.throws(() => flowShared.resolveReviewBaseline(config, []), /review requires a PR/u);
+      assert.equal(flowShared.resolveReviewPr(config, { pr: '9', issue: null }), '9');
+      assert.equal(flowShared.resolveReviewPr(config, { pr: null, issue: '329' }), '9');
+      assert.throws(() => flowShared.resolveReviewPr(config, { pr: null, issue: '330' }), /exactly one open PR/u);
+      assert.throws(() => flowShared.resolveReviewPr(config, { pr: null, issue: null }), /review requires a PR/u);
     } finally {
       process.env.PATH = previous;
     }

@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { STATUS_OPTIONS as STATUS_CONSTANT } from '../src/config.mjs';
+
+const STATUS_OPTIONS = Object.values(STATUS_CONSTANT);
+
+const gates = await import(new URL('../.squad/heroes/companion/scripts/flow-gates.mjs', import.meta.url).href);
+const workspace = await import(new URL('../.squad/heroes/companion/scripts/flow-workspace.mjs', import.meta.url).href);
+const shared = await import(new URL('../.squad/heroes/companion/scripts/flow-shared.mjs', import.meta.url).href);
+
+const config = { repository: 'o/r', extensions: { 'board-sync': { enabled: true, owner: 'o', number: 3 } } };
+const ok = (value) => ({ status: 0, stdout: typeof value === 'string' ? value : JSON.stringify(value), stderr: '' });
+
+function fakeGh({ state = 'OPEN', labels = ['squad:nick'], assignees = ['me'], status = 'Ready to Implement', items = 1 } = {}) {
+  const calls = [];
+  const gh = (args) => {
+    calls.push(args.join(' '));
+    const text = args.join(' ');
+    if (args[0] === 'issue' && args[1] === 'view') {
+      return ok({ number: 5, title: 'T', body: '', state, labels: labels.map((name) => ({ name })), assignees: assignees.map((login) => ({ login })) });
+    }
+    if (text.includes('projectItems')) {
+      const node = {
+        id: 'I1',
+        project: { id: 'P1', number: 3, owner: { login: 'o' }, field: { id: 'F1', options: STATUS_OPTIONS.map((name, i) => ({ id: `O${i}`, name })) } },
+        fieldValueByName: status ? { name: status } : null,
+      };
+      return ok({ data: { repository: { issue: { projectItems: { nodes: Array(items).fill(node) } } } } });
+    }
+    if (args[0] === 'api' && args[1] === 'user') return ok('me\n');
+    return ok({});
+  };
+  return { gh, calls };
+}
+
+test('gate status list equals the installer status constant', () => {
+  assert.deepEqual(Object.values(gates.STATUS), STATUS_OPTIONS);
+});
+
+test('work gate writes only Ready to Implement -> In Progress and resumes In Progress', () => {
+  const ready = gates.validateWorkStartGate({ ...fakeGh(), config, issue: 5, login: 'me' });
+  assert.equal(ready.write, 'In Progress');
+  const resumed = gates.validateWorkStartGate({ ...fakeGh({ status: 'In Progress' }), config, issue: 5, login: 'me', resume: true });
+  assert.equal(resumed.write, null);
+});
+
+test('work gate refuses wrong status, Blocked, labels, assignees, closed issues and missing items', () => {
+  const run = (opts, extra = {}) => () => gates.validateWorkStartGate({ ...fakeGh(opts), config, issue: 5, login: 'me', ...extra });
+  assert.throws(run({ status: 'Backlog' }), /requires "Ready to Implement"/u);
+  assert.throws(run({ status: 'Needs Research' }), /start-reqeng/u);
+  assert.throws(run({ status: 'In Progress' }), /requires "Ready to Implement"/u);
+  assert.throws(run({ status: 'Blocked' }, { resume: true }), /Blocked/u);
+  assert.throws(run({ labels: ['bug'] }), /squad:<member>/u);
+  assert.throws(run({ assignees: ['me', 'you'] }), /sole assignee/u);
+  assert.throws(run({ state: 'CLOSED' }), /not OPEN/u);
+  assert.throws(run({ items: 0 }), /not on Project/u);
+  assert.throws(run({ status: null }), /no readable Status/u);
+});
+
+test('requirements gate accepts Needs Research and Ready to Implement only', () => {
+  assert.equal(gates.validateReqEngStartGate({ ...fakeGh(), config, issue: 5 }).write, 'Needs Research');
+  assert.equal(gates.validateReqEngStartGate({ ...fakeGh({ status: 'Needs Research' }), config, issue: 5 }).write, null);
+  assert.throws(() => gates.validateReqEngStartGate({ ...fakeGh({ status: 'In Progress' }), config, issue: 5 }), /must be/u);
+});
+
+test('without a configured board the status gate is skipped', () => {
+  const gate = gates.validateWorkStartGate({ ...fakeGh(), config: { repository: 'o/r' }, issue: 5, login: 'me' });
+  assert.deepEqual([gate.board, gate.write], [false, null]);
+});
+
+test('status write sends the option id of the target status; scope check needs project', () => {
+  const { gh, calls } = fakeGh();
+  const found = gates.readIssueStatus(gh, config, 5);
+  gates.writeIssueStatus(gh, found.item, 'In Progress');
+  assert.match(calls.at(-1), /updateProjectV2ItemFieldValue/u);
+  assert.match(calls.at(-1), /o=O3/u);
+  const scoped = (scopes) => () => gates.ensureProjectWriteAccess(() => ({ status: 0, stdout: `  - Token scopes: ${scopes}\n`, stderr: '' }));
+  assert.throws(scoped("'repo', 'read:org'"), /project/u);
+  assert.doesNotThrow(scoped("'repo', 'project'"));
+});
+
+test('branch slugs, branch names and canonical worktree and tmux names', () => {
+  assert.equal(workspace.normalizeBranchSlug('Fix_Login'), 'fix-login');
+  assert.equal(workspace.normalizeBranchSlug('Fix Login!'), null);
+  assert.equal(workspace.proposeBranchSlug('[Bug] Fix Login!'), 'fix-login');
+  assert.equal(workspace.buildIssueBranchName(329, 'fix-login'), 'squad/329-fix-login');
+  assert.ok(workspace.isIssueBranchName(329, 'squad/329-fix-login'));
+  assert.ok(!workspace.isIssueBranchName(329, 'squad/3290-x'));
+  assert.equal(workspace.extractBranchSlug('Branch-Slug (EN): add-export'), 'add-export');
+  assert.equal(workspace.tmuxSessionName('issue', 329), 'IS329');
+  assert.equal(workspace.tmuxSessionName('pr', 12), 'PR12');
+  assert.equal(workspace.canonicalWorktreePath('/w/repo', 'issue', 329), '/w/repo_IS_329');
+});
+
+test('tmux session conflicts abort unless --notmux or already inside tmux', () => {
+  const run = () => ({ status: 0, stdout: '', stderr: '' });
+  assert.throws(() => workspace.ensureTmuxSessionAvailable('IS5', { available: true, env: {}, run }), /already exists/u);
+  assert.doesNotThrow(() => workspace.ensureTmuxSessionAvailable('IS5', { notmux: true, available: true, env: {}, run }));
+  assert.doesNotThrow(() => workspace.ensureTmuxSessionAvailable('IS5', { available: true, env: { TMUX: '1' }, run }));
+});
+
+test('flow options: --plan and --noprompt are distinct, --prompt excludes --noprompt, unknown flags exit 64', () => {
+  const plan = shared.parseFlowOptions(['IS5', '--plan']);
+  assert.deepEqual([plan.plan, plan.noprompt], [true, false]);
+  const noprompt = shared.parseFlowOptions(['IS5', '--noprompt', '--notmux', '--slug', 'a-b']);
+  assert.deepEqual([noprompt.plan, noprompt.noprompt, noprompt.notmux, noprompt.slug], [false, true, true, 'a-b']);
+  for (const argv of [['IS5', '--prompt', 'x', '--noprompt'], ['IS5', '--bogus'], ['IS5', '--model']]) {
+    assert.throws(() => shared.parseFlowOptions(argv), (error) => error.exitCode === 64, argv.join(' '));
+  }
+});
+
+test('launch runs Copilot in the worktree and --plan launches nothing', () => {
+  const calls = [];
+  const spawn = (command, args, options) => { calls.push({ command, args, options }); return { status: 3 }; };
+  assert.equal(shared.launchCopilot('m', 'p', { plan: false }, { cwd: '/w', spawn }).code, 3);
+  assert.equal(calls[0].options.cwd, '/w');
+  assert.equal(shared.launchCopilot('m', 'p', { plan: true }, { cwd: '/w', spawn }).planned, true);
+  assert.equal(calls.length, 1);
+});
+
+test('review gate demands matching branch, non-author reviewer, and In Progress linked issue', () => {
+  const pr = { number: 9, state: 'OPEN', isDraft: false, isCrossRepository: false, headRefName: 'squad/5-x', headRefOid: 'a'.repeat(40), baseRefName: 'main', closingIssuesReferences: [{ number: 5 }], url: 'u', author: { login: 'dev' }, reviewRequests: [{ login: 'me' }], reviews: [] };
+  const make = (overrides = {}, status = 'In Progress') => {
+    const base = fakeGh({ status });
+    const gh = (args) => (args[0] === 'pr' ? ok({ ...pr, ...overrides }) : base.gh(args));
+    return { gh };
+  };
+  const gate = gates.validateReviewStartGate({ ...make(), config, pr: 9, login: 'me' });
+  assert.deepEqual([gate.issue, gate.baseRefName], [5, 'main']);
+  assert.throws(() => gates.validateReviewStartGate({ ...make({ isDraft: true }), config, pr: 9, login: 'me' }), /draft/u);
+  assert.throws(() => gates.validateReviewStartGate({ ...make({ author: { login: 'me' } }), config, pr: 9, login: 'me' }), /author/u);
+  assert.throws(() => gates.validateReviewStartGate({ ...make({ reviewRequests: [] }), config, pr: 9, login: 'me' }), /requested reviewer/u);
+  assert.throws(() => gates.validateReviewStartGate({ ...make({ headRefName: 'other' }), config, pr: 9, login: 'me' }), /head branch/u);
+  assert.throws(() => gates.validateReviewStartGate({ ...make({}, 'Backlog'), config, pr: 9, login: 'me' }), /In Progress/u);
+});

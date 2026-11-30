@@ -113,6 +113,18 @@
       "mode": "whole-file"
     },
     {
+      "id": "flow-gates",
+      "source": ".squad/heroes/companion/scripts/flow-gates",
+      "target": "scripts/heroes-flow-gates.mjs",
+      "mode": "whole-file"
+    },
+    {
+      "id": "flow-workspace",
+      "source": ".squad/heroes/companion/scripts/flow-workspace",
+      "target": "scripts/heroes-flow-workspace.mjs",
+      "mode": "whole-file"
+    },
+    {
       "id": "start-reqeng",
       "source": ".squad/heroes/companion/scripts/start-reqeng",
       "target": "scripts/start-reqeng.mjs",
