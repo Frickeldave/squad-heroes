@@ -65,7 +65,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
 - Profile, Sprache, Branches und Branches bleiben explizit. Ein Review umfasst nur, was der Pull Request gegenüber seinem Ziel-Branch ändert; der Installer fragt keinen Startcommit ab. Ein gespeichertes `reviewBaseline` bleibt erhalten, und die versteckte Option `--review-baseline SHA` (lokaler Commit) kann es setzen.
 - TTY-Auswahl funktioniert mit Pfeilen oder `j`/`k`, Enter, Escape und `q`; Zifferneingabe ist kein Auswahlmechanismus.
 - Pläne sind kompakt: Ergänzungen, Zusammenführungen, Project-Aktionen, No-ops und Summen. Rohes JSON ist mit `--plan-json` oder `--json-plan` ausdrücklich wählbar.
-- Lokale Konflikte stoppen vor Writes. Das TTY erklärt jedes Ziel natürlich und wählt das empfohlene Zusammenführen vor. Details sind optional und begrenzt; CI übergibt interne Entscheidungen mit `--decisions`.
+- Lokale Konflikte stoppen vor Writes. Das TTY listet die betroffenen Dateien, erklärt die Optionen einfach und stellt eine einzige Frage für alle (Zusammenführen vorausgewählt). Details sind optional und begrenzt; CI übergibt interne Entscheidungen mit `--decisions`.
 - `--model ID` überschreibt ein Flow-Modell nur für den jeweiligen Launcher-Aufruf.
 - Tokens werden nie erfragt, gespeichert oder in Logs ausgegeben.
 

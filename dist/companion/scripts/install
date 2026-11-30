@@ -387,85 +387,12 @@ function linesAndBytes(value) {
   };
 }
 
-function naturalList(values, language) {
-  if (values.length < 2) return values[0] ?? '';
-  const conjunction = language === 'de' ? ' und ' : ' and ';
-  return `${values.slice(0, -1).join(', ')}${conjunction}${values.at(-1)}`;
-}
-
 function managedBlock(source, section) {
   if (!section || !source) return '';
   const start = source.search(new RegExp(`<!--\\s*squad-heroes:${section}:begin(?:\\s+[^>]*)?\\s*-->`, 'u'));
   const endMarker = `<!-- squad-heroes:${section}:end -->`;
   const end = source.indexOf(endMarker, start);
   return start >= 0 && end >= start ? source.slice(start, end + endMarker.length) : '';
-}
-
-function incomingTableNames(source) {
-  return String(source ?? '').split(/\r?\n/u)
-    .map((line) => line.match(/^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|$/u))
-    .filter((match) => match && !['Name', 'Domain', '---'].includes(match[1]))
-    .map((match) => match[1]);
-}
-
-function conflictExplanation(conflict, language) {
-  const missing = !managedBlock(conflict.before, conflict.section);
-  const values = { target: conflict.target };
-  if (conflict.target === '.squad/team.md' && missing) {
-    const agents = incomingTableNames(managedBlock(conflict.incoming, conflict.section));
-    return [
-      translate(language, 'conflict_team_missing', values).text,
-      translate(language, 'conflict_team_plan', {
-        agents: naturalList(agents, language),
-      }).text,
-    ];
-  }
-  if (conflict.target === '.squad/routing.md' && missing) {
-    const rows = incomingTableNames(managedBlock(conflict.incoming, conflict.section));
-    return [
-      translate(language, 'conflict_routing_missing', values).text,
-      translate(language, 'conflict_routing_plan', { count: rows.length }).text,
-    ];
-  }
-  if (conflict.mode === 'package-json') {
-    return [
-      translate(language, 'conflict_package', values).text,
-      translate(language, 'conflict_package_plan').text,
-    ];
-  }
-  if (conflict.mode === 'whole-file') {
-    return [
-      translate(language, 'conflict_whole_file', values).text,
-      translate(language, 'conflict_whole_file_plan').text,
-    ];
-  }
-  return missing
-    ? [
-        translate(language, 'conflict_managed_missing', values).text,
-        translate(language, 'conflict_managed_plan').text,
-      ]
-    : [
-        translate(language, 'conflict_managed_changed', values).text,
-        translate(language, 'conflict_managed_changed_plan').text,
-      ];
-}
-
-function choiceLabels(conflict, language) {
-  const labels = new Map([
-    ['merge', translate(language, 'conflict_choice_merge').text],
-    ['use', translate(language, conflict.mode === 'whole-file'
-      ? 'conflict_choice_use_file'
-      : 'conflict_choice_use').text],
-    ['keep', translate(language, 'conflict_choice_keep').text],
-    ['abort', translate(language, 'conflict_choice_abort').text],
-  ]);
-  const order = ['merge', 'use', 'keep', 'abort'].filter((value) =>
-    conflict.options.includes(value));
-  return {
-    order,
-    labels,
-    choices: order.map((value) => labels.get(value)),
-  };
 }
 
 function printConflictDetails(conflict, language, output) {
@@ -495,45 +422,67 @@ function printConflictDetails(conflict, language, output) {
   output.write(preview.map((line) => `  ${line}`).join('\n') + '\n');
 }
 
+const CONFLICT_LIST_LIMIT = 12;
+const GLOBAL_CHOICES = ['merge', 'use', 'keep', 'abort'];
+
+function conflictKind(conflict, language) {
+  const id = conflict.mode === 'package-json' ? 'conflict_kind_package'
+    : conflict.mode === 'whole-file' ? 'conflict_kind_whole'
+      : managedBlock(conflict.before, conflict.section) ? 'conflict_kind_section_changed'
+        : 'conflict_kind_section_missing';
+  return translate(language, id).text;
+}
+
+// merge is not defined for whole-file conflicts; those keep the local file so
+// a global "merge" never overwrites a file Heroes cannot merge.
+function decisionFor(conflict, choice) {
+  return choice === 'merge' && !conflict.options.includes('merge') ? 'keep' : choice;
+}
+
 export async function resolveConflictDecisions(plan, choose, { language = 'en', output = process.stdout } = {}) {
   const decisions = { ...(plan.config.recovery?.decisions ?? {}) };
-  for (const conflict of plan.conflicts) {
-    output.write(`${conflictExplanation(conflict, language).join('\n')}\n`);
-    const recommended = conflict.recommendation ?? 'merge';
-    if (recommended === 'merge' && !managedBlock(conflict.before, conflict.section)) {
-      // The recommendation is included in the concise explanation below.
-    }
-    const { order, labels, choices } = choiceLabels(conflict, language);
-    const recommendation = labels.get(recommended);
-    if (!recommendation) throw localizedFailure(wizardText(language, 'conflict_invalid_recommendation'));
-    const details = translate(language, 'conflict_choice_details').text;
-    let selected;
-    while (true) {
-      const available = [...choices, details];
-      const current = labels.get(recommended) ?? choices[0];
-      const selection = await choose(
-        wizardText(language, 'conflict_picker_label').replace('{target}', conflict.target),
-        available,
-        current
-      );
-      if (selection === details) {
-        printConflictDetails(conflict, language, output);
-        continue;
-      }
-      selected = order.find((value) => labels.get(value) === selection || value === selection);
-      if (selected) break;
-      throw localizedFailure(translate(language, 'conflict_invalid_selection', {
-        selection,
-        target: conflict.target,
-      }).text);
-    }
-    decisions[conflict.target] = selected;
-    output.write(`${translate(language, 'conflict_decided', {
+  const conflicts = plan.conflicts;
+  if (conflicts.length === 0) return decisions;
+  output.write(`${translate(language, 'conflicts_overview_intro', { count: conflicts.length }).text}\n`);
+  for (const conflict of conflicts.slice(0, CONFLICT_LIST_LIMIT)) {
+    output.write(`${translate(language, 'conflict_list_item', {
       target: conflict.target,
-      decision: translate(language, `conflict_decision_${selected}`).text,
-      effect: translate(language, `conflict_effect_${selected}`).text,
+      kind: conflictKind(conflict, language),
     }).text}\n`);
   }
+  if (conflicts.length > CONFLICT_LIST_LIMIT) {
+    output.write(`${translate(language, 'conflict_list_more', {
+      count: conflicts.length - CONFLICT_LIST_LIMIT,
+    }).text}\n`);
+  }
+  output.write(`${translate(language, 'conflict_options_overview').text}\n`);
+  const labels = new Map(GLOBAL_CHOICES.map((value) =>
+    [value, translate(language, `conflict_choice_${value}`).text]));
+  const details = translate(language, 'conflict_choice_details').text;
+  let selected;
+  while (true) {
+    const selection = await choose(
+      translate(language, 'conflict_picker_label', { count: conflicts.length }).text,
+      [...labels.values(), details],
+      labels.get('merge')
+    );
+    if (selection === details) {
+      for (const conflict of conflicts.slice(0, CONFLICT_LIST_LIMIT)) {
+        output.write(`${conflict.target}\n`);
+        printConflictDetails(conflict, language, output);
+      }
+      continue;
+    }
+    selected = GLOBAL_CHOICES.find((value) => labels.get(value) === selection || value === selection);
+    if (selected) break;
+    throw localizedFailure(translate(language, 'conflict_invalid_selection', { selection }).text);
+  }
+  for (const conflict of conflicts) decisions[conflict.target] = decisionFor(conflict, selected);
+  output.write(`${translate(language, 'conflict_decided', {
+    count: conflicts.length,
+    decision: translate(language, `conflict_decision_${selected}`).text,
+    effect: translate(language, `conflict_effect_${selected}`).text,
+  }).text}\n`);
   return decisions;
 }
 

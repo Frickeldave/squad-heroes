@@ -72,7 +72,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-Conflicts stop before writes. Each target gets at most two or three short sentences, then the picker and one completion line. For `.squad/team.md`, the installer states that the managed Squad Heroes section is absent and recommends inserting seven agents while preserving existing content. The picker starts on `Merge — recommended: add to the existing file`; after selection, it prints one completion line. Routing follows the same compact pattern. `Show details / diff` remains optional and bounded, and is not selected by default.
+Conflicts stop before writes. The TTY first prints a short explanation and the affected files (path and kind of conflict, limited to twelve entries), then asks exactly one question for all conflicting files: `Merge (recommended)` (preselected; only Heroes sections are added or updated, whole files that cannot be merged stay unchanged), `Use Heroes version` (replaces Heroes sections or Heroes-owned whole files, no backup), `Keep my version`, or `Cancel`. `history.md` is only ever appended to. `Show details / diff` is optional and bounded. Non-interactively, `--decisions` per target still applies.
 
 CI passes the internal decision values through `--decisions`:
 

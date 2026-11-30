@@ -26,7 +26,7 @@ Conflicts in profile sources under `.squad/001/` use the same Companion recovery
 
 ## Companion conflicts
 
-Unresolved conflicts stop before writes. The normal TTY view explains the target, the proposed change, and the recommendation in plain language. Merge is selected first for managed sections. `Show details / diff` is optional and bounded. The UI never requires users to interpret `owner`, `actionDetails`, escaped file bodies, or raw plan JSON.
+Unresolved conflicts stop before writes. The normal TTY view lists the affected files with the kind of conflict and explains the options in plain language; one single decision (Merge, Use Heroes version, Keep my version, Cancel) applies to all of them. Merge is preselected. `Show details / diff` is optional and bounded. The UI never requires users to interpret `owner`, `actionDetails`, escaped file bodies, or raw plan JSON.
 
 TTY selection uses arrows or `j`/`k`, Enter, and Escape/`q`. CI uses the internal decision values in a file:
 

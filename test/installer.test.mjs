@@ -1113,20 +1113,24 @@ test('interactive picker resolves fresh markerless team and routing, then safely
       selected.push(String(chunk));
       return true;
     } };
+    let questions = 0;
     const decisions = await resolveConflictDecisions(first, async (label, choices, current) => {
+      questions += 1;
       selected.push(`${label}:${choices.join(',')}:${current}`);
-      return 'merge';
+      return current;
     }, { language: 'en', output });
     assert.deepEqual(decisions, {
       '.squad/team.md': 'merge',
       '.squad/routing.md': 'merge',
     });
-    assert.equal(selected.filter((entry) => entry.startsWith('Decided for ')).length, 2);
-    assert.ok(selected.some((entry) => entry.includes('Recommended: insert the')));
-    assert.ok(selected.some((entry) => entry.includes('Merge — recommended: add to the existing file')));
-    assert.ok(selected.some((entry) => entry.includes('Show details / diff')));
-    assert.ok(selected.some((entry) => entry.endsWith(':Merge — recommended: add to the existing file')));
-    assert.ok(selected.join('\n').includes('local roster') === false);
+    assert.equal(questions, 1);
+    const shown = selected.join('\n');
+    assert.match(shown, /2 existing files differ/u);
+    assert.match(shown, /\.squad\/team\.md — Heroes section not in the file yet/u);
+    assert.match(shown, /\.squad\/routing\.md — /u);
+    assert.match(shown, /How should all 2 conflicting files be handled\?/u);
+    assert.match(shown, /Decided for all 2 conflicting files: merge/u);
+    assert.ok(shown.includes('history.md'));
 
     const resolved = buildInstallPlan(
       root,
@@ -1155,50 +1159,43 @@ test('interactive picker resolves fresh markerless team and routing, then safely
   }
 });
 
-test('German conflict help is natural, recommends merge, and bounds opt-in details', async () => {
-  const incoming = `<!-- squad-heroes:team:begin -->
-## Members
-
-| Name | Role |
-| --- | --- |
-| Tony | Lead Architekt |
-<!-- squad-heroes:team:end -->
-`;
-  const plan = {
-    config: { recovery: {} },
-    conflicts: [{
-      target: '.squad/team.md',
-      mode: 'managed-section',
-      section: 'team',
-      action: 'conflict',
-      before: 'lokaler Inhalt\r\n',
-      base: '',
-      incoming,
-      options: ['use', 'keep', 'merge', 'abort'],
-      recommendation: 'merge',
-    }],
-  };
-  const output = [];
-  let call = 0;
-  const decisions = await resolveConflictDecisions(plan, async (_label, choices, current) => {
-    call += 1;
-    assert.equal(current, 'Zusammenführen – empfohlen: vorhandene Datei ergänzen');
-    assert.ok(choices.includes('Details / Diff anzeigen'));
-    return call === 1 ? 'Details / Diff anzeigen' : current;
-  }, {
-    language: 'de',
-    output: { write: (chunk) => output.push(String(chunk)) },
+test('one global conflict decision applies to all files with safe whole-file mapping', async () => {
+  const conflict = (target, mode, options) => ({
+    target, mode, section: mode === 'managed-section' ? 'team' : undefined, action: 'conflict',
+    before: 'lokaler Inhalt\n', base: '', incoming: 'x\n', options, recommendation: 'merge',
   });
-  const rendered = output.join('');
-  assert.deepEqual(decisions, { '.squad/team.md': 'merge' });
-  assert.match(rendered, /In \.squad\/team\.md ist noch keine verwaltete Squad-Heroes-Teamsektion vorhanden/u);
-  assert.match(rendered, /sieben Agenten/u);
-  assert.match(rendered, /Empfohlen wird/u);
-  assert.match(rendered, /Entschieden für/u);
-  assert.doesNotMatch(rendered, /In \.squad\/team\.md, no managed|I want|Recommended|Selected|Resolved|Apply:/u);
-  assert.match(rendered, /Basis: 0 Zeilen/u);
-  assert.doesNotMatch(rendered, /actionDetails|owner|\\n/u);
-  assert.ok(rendered.length < 2500);
+  const plan = () => ({
+    config: { recovery: {} },
+    conflicts: [
+      conflict('.squad/team.md', 'managed-section', ['use', 'keep', 'merge', 'abort']),
+      conflict('.github/workflows/a.yml', 'whole-file', ['use', 'keep', 'abort']),
+    ],
+  });
+  const run = async (language, pick) => {
+    const output = [];
+    let questions = 0;
+    const decisions = await resolveConflictDecisions(plan(), async (_label, choices, current) => {
+      questions += 1;
+      const target = pick(choices, current);
+      if (target === 'details') return choices.at(-1);
+      return target;
+    }, { language, output: { write: (chunk) => output.push(String(chunk)) } });
+    return { decisions, output: output.join(''), questions };
+  };
+  const merge = await run('de', (_c, current) => current);
+  assert.deepEqual(merge.decisions, { '.squad/team.md': 'merge', '.github/workflows/a.yml': 'keep' });
+  assert.equal(merge.questions, 1);
+  assert.match(merge.output, /2 vorhandene Dateien weichen/u);
+  assert.match(merge.output, /\.github\/workflows\/a\.yml — ganze Datei weicht ab/u);
+  assert.match(merge.output, /history\.md der Agenten wird nur ergänzt/u);
+  assert.match(merge.output, /Für alle 2 Konfliktdateien entschieden/u);
+  const use = await run('en', (choices) => choices[1]);
+  assert.deepEqual(use.decisions, { '.squad/team.md': 'use', '.github/workflows/a.yml': 'use' });
+  const abort = await run('en', (choices) => choices[3]);
+  assert.deepEqual(abort.decisions, { '.squad/team.md': 'abort', '.github/workflows/a.yml': 'abort' });
+  const details = await run('en', (() => { let n = 0; return (choices, current) => (n++ === 0 ? 'details' : current); })());
+  assert.equal(details.questions, 2);
+  assert.match(details.output, /Details \/ diff summary|diff/iu);
 });
 
 test('full dry-run conflict output stays in exactly one installer language', async () => {

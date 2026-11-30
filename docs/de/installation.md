@@ -72,7 +72,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-Konflikte stoppen vor Writes. Pro Ziel erscheinen höchstens zwei bis drei kurze Sätze, dann der Picker und eine Abschlusszeile. Beispiel: `Für .squad/team.md fehlt noch ein markierter Squad-Heroes-Bereich. Empfohlen wird, sieben Agenten einzufügen und alle vorhandenen Inhalte unverändert zu erhalten.` Danach ist `Zusammenführen – empfohlen: vorhandene Datei ergänzen` vorausgewählt; nach der Wahl folgt nur `Entschieden: zusammenführen; lokale Inhalte bleiben erhalten.` Dasselbe knappe Muster gilt für Routing. `Details / Diff anzeigen` ist optional, begrenzt und anfangs nicht gewählt.
+Konflikte stoppen vor Writes. Das TTY zeigt zuerst eine kurze Erklärung und die betroffenen Dateien (Pfad und Art des Konflikts, begrenzt auf zwölf Einträge), dann genau eine Frage für alle Konfliktdateien: `Zusammenführen (empfohlen)` (vorausgewählt; nur Heroes-Abschnitte ergänzen oder aktualisieren, nicht zusammenführbare Ganzdateien bleiben unverändert), `Heroes-Fassung verwenden` (ersetzt Heroes-Abschnitte bzw. Heroes-eigene Ganzdateien, ohne Backup), `Meine Fassung behalten` oder `Abbrechen`. `history.md` wird immer nur ergänzt. `Details / Diff anzeigen` ist optional und begrenzt. Nicht interaktiv gilt weiter `--decisions` pro Ziel.
 
 CI übergibt die internen Entscheidungswerte mit `--decisions`:
 

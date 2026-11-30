@@ -26,7 +26,7 @@ Konflikte in Profilquellen `.squad/001/` werden wie aktive Companion-Ziele behan
 
 ## Companion-Konflikte
 
-Ungeklärte Konflikte stoppen vor Writes. Die normale TTY-Ansicht erklärt Ziel, vorgeschlagene Änderung und Empfehlung in natürlicher Sprache. Bei verwalteten Abschnitten ist Zusammenführen vorausgewählt. `Details / Diff anzeigen` ist optional und begrenzt. Nutzer müssen weder `owner`, `actionDetails`, maskierte Dateiinhalte noch rohes Plan-JSON interpretieren.
+Ungeklärte Konflikte stoppen vor Writes. Die normale TTY-Ansicht listet die betroffenen Dateien mit Art des Konflikts und erklärt die Optionen in einfacher Sprache; eine einzige Entscheidung (Zusammenführen, Heroes-Fassung verwenden, Meine Fassung behalten, Abbrechen) gilt für alle. Zusammenführen ist vorausgewählt. `Details / Diff anzeigen` ist optional und begrenzt. Nutzer müssen weder `owner`, `actionDetails`, maskierte Dateiinhalte noch rohes Plan-JSON interpretieren.
 
 TTY-Auswahl: Pfeile oder `j`/`k`, Enter, Escape/`q`. CI verwendet interne Entscheidungswerte in einer Datei:
 
