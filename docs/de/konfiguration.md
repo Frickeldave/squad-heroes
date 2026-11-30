@@ -32,7 +32,7 @@ Der Companion löst jedes Modell gegen den autorisierten Katalog auf und übergi
 
 ## Deployment-Branches
 
-Erlaubt sind exakt ein bis drei Namen. Nicht-interaktiv gehören `--deployment-branches 1|2|3` und passend viele `--deployment-branch-N`-Argumente zusammen. Namen werden weder normalisiert noch geraten und erscheinen in State und fünf Workflows.
+Deployment-Branches sind die Branches, in die fertige Arbeit gemergt wird (z. B. nur `main`, oder `dev` und `main`). CI, Badge-Updates und der optionale Board-Sync laufen genau für diese Branches, und ein gemergter Pull Request in einen davon setzt das Issue von `In Progress` auf `In Review`. Die Reihenfolge der Namen hat keine Bedeutung. Erlaubt sind exakt ein bis drei Namen. Nicht-interaktiv gehören `--deployment-branches 1|2|3` und passend viele `--deployment-branch-N`-Argumente zusammen. Namen werden weder normalisiert noch geraten und erscheinen in State und fünf Workflows.
 
 ## Prompt-Layer
 

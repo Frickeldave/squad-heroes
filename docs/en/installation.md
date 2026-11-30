@@ -94,7 +94,7 @@ Every wizard question has a switch. In the wizard a switch skips its question; w
 | Language | `--language de` or `en` |
 | Project type | `--project-type 001` (`--profile`) |
 | Repository | `--repository owner/name` |
-| Deployment branches | `--deployment-branches N`, `--deployment-branch-1 ..` |
+| Branches finished work is merged into | `--deployment-branches N`, `--deployment-branch-1 ..` |
 | Model per workflow | `--model-reqeng`, `--model-work`, `--model-review` |
 | Board sync y/N | `--board-sync` / `--no-board-sync` (aliases `--enable-board-sync`, `--disable-board-sync`) |
 | Use an existing Project | `--project-number N` |

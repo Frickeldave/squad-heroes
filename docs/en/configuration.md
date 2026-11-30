@@ -32,7 +32,7 @@ The Companion resolves each model against the authorized catalog and passes the 
 
 ## Deployment branches
 
-Exactly one to three names are valid. Noninteractive mode requires `--deployment-branches 1|2|3` and the matching `--deployment-branch-N` arguments. Names are not normalized or guessed and render into state and five workflows.
+Deployment branches are the branches that finished work is merged into (for example only `main`, or `dev` and `main`). CI, badge updates and the optional board sync run for exactly these branches, and a merged pull request into one of them moves its issue from `In Progress` to `In Review`. The order of the names has no meaning. Exactly one to three names are valid. Noninteractive mode requires `--deployment-branches 1|2|3` and the matching `--deployment-branch-N` arguments. Names are not normalized or guessed and render into state and five workflows.
 
 ## Prompt layers
 

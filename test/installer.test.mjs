@@ -102,9 +102,9 @@ test('interactive Companion wizard collects required and opt-in configuration', 
   const answers = new Map([
     ['GitHub repository (owner/name)', 'owner/repository'],
     ['Language (de|en)', 'en'],
-    ['Deployment branch count (1-3)', '2'],
-    ['Deployment branch 1', 'main'],
-    ['Deployment branch 2', 'int'],
+    [/^How many branches do you merge finished work into .*\(1-3\)$/u, '2'],
+    [/^Name of branch 1 that finished work is merged into/u, 'main'],
+    [/^Name of branch 2 that finished work is merged into/u, 'int'],
     ['Enable optional Project board sync (y/N)', 'y'],
     ['Project status field', 'Status'],
   ]);
@@ -124,7 +124,8 @@ test('interactive Companion wizard collects required and opt-in configuration', 
   }, null, async (label, fallback) => {
     events.push(`ask:${label}`);
     asked.push(label);
-    return answers.get(label) || fallback;
+    const key = [...answers.keys()].find((candidate) => (candidate instanceof RegExp ? candidate.test(label) : candidate === label));
+    return answers.get(key) || fallback;
   }, async (label, choices, current) => {
     events.push(`choose:${label}`);
     selected.push({ label, choices, current });

@@ -94,7 +94,7 @@ Jede Wizard-Frage hat einen Schalter. Im Wizard überspringt ein Schalter seine 
 | Sprache | `--language de` oder `en` |
 | Projekttyp | `--project-type 001` (`--profile`) |
 | Repository | `--repository owner/name` |
-| Deployment-Branches | `--deployment-branches N`, `--deployment-branch-1 ..` |
+| Branches, in die fertige Arbeit gemergt wird | `--deployment-branches N`, `--deployment-branch-1 ..` |
 | Modell je Workflow | `--model-reqeng`, `--model-work`, `--model-review` |
 | Board-Sync j/N | `--board-sync` / `--no-board-sync` (Aliase `--enable-board-sync`, `--disable-board-sync`) |
 | Bestehendes Project verwenden | `--project-number N` |
