@@ -14,6 +14,7 @@ const sh = (command, args) => {
 };
 
 if (process.argv.includes('--version')) { console.log('copilot-stub 0.0.0'); process.exit(0); }
+if (process.argv[2] === 'config' && process.argv[3] === 'model') process.exit(0);
 
 if (flow === 'reqeng') {
   sh('gh', ['issue', 'comment', issue, '--body', 'Stub ReqEng: Anforderungen gelesen; keine offenen Fragen. Branch-Slug und Akzeptanzkriterien sind vorhanden.']);

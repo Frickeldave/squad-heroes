@@ -98,6 +98,28 @@ test('report, names, redaction and cleanup guard', () => {
   assert.equal(guardCleanupTarget('/w/e2e-work', '/w/other'), false);
 });
 
+test('stub model probes are read-only', async () => {
+  const { existsSync } = await import('node:fs');
+  const { spawnSync } = await import('node:child_process');
+  const path = await import('node:path');
+  const { cleanup, fixture } = await import('./helpers.mjs');
+  const root = fixture();
+  try {
+    const result = spawnSync(process.execPath, [
+      path.resolve(import.meta.dirname, '../scripts/e2e-stub-copilot.mjs'),
+      'config', 'model', 'mai-code-2',
+    ], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, E2E_STUB_FLOW: 'work' },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(existsSync(path.join(root, 'src/snake.mjs')), false);
+  } finally {
+    cleanup(root);
+  }
+});
+
 test('--preflight-only with the fake gh reports problems in one report and calls nothing mutating', async () => {
   const { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
   const { spawnSync } = await import('node:child_process');
