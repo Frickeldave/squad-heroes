@@ -120,7 +120,6 @@
   "deployment_branch_count": "Deployment branch count (1-3)",
   "deployment_branch_invalid": "The deployment branch count must be 1, 2 or 3.",
   "deployment_branch_prompt": "Deployment branch {number}",
-  "review_baseline_prompt": "From which commit should reviews count changes? Usually leave empty: then only what the PR changes compared to its target branch counts (a saved value is kept).",
   "board_sync_prompt": "Enable optional Project board sync (y/N)",
   "project_type_required": "--project-type 001 is required for a noninteractive initial installation.",
   "conflict_invalid_recommendation": "The conflict recommendation is invalid.",

@@ -105,7 +105,6 @@ test('interactive Companion wizard collects required and opt-in configuration', 
     ['Deployment branch count (1-3)', '2'],
     ['Deployment branch 1', 'main'],
     ['Deployment branch 2', 'int'],
-    ['From which commit should reviews count changes? Usually leave empty: then only what the PR changes compared to its target branch counts (a saved value is kept).', ''],
     ['Enable optional Project board sync (y/N)', 'y'],
     ['Project status field', 'Status'],
   ]);
@@ -254,7 +253,7 @@ test('missing Project scope stops before any wizard prompt or menu', async () =>
   ]);
 });
 
-test('explicit full flags with board off preflight before the remaining prompt', async () => {
+test('explicit full flags with board off preflight and ask no further question', async () => {
   const parsed = parseInstallArguments([
     '--repository', 'owner/repository',
     '--profile', '001',
@@ -291,7 +290,7 @@ test('explicit full flags with board off preflight before the remaining prompt',
   assert.deepEqual(events.filter((event) => event.startsWith('choose:')), ['choose:Project type']);
   const projectProbe = events.findIndex((event) => event.startsWith('run:gh project list --owner owner'));
   assert.ok(projectProbe >= 0);
-  assert.ok(projectProbe < events.findIndex((event) => event.startsWith('ask:')));
+  assert.deepEqual(events.filter((event) => event.startsWith('ask:')), []);
 });
 
 test('interactive German model labels and discovery fallback are explicit', async () => {
@@ -753,6 +752,28 @@ test('multiple discovered Projects are selected only through the interactive pic
   assert.equal(completed.board.number, 2);
   assert.equal(completed.board.owner, 'owner');
   assert.deepEqual(selections.at(-1).choices, ['1 — Roadmap', '2 — Delivery']);
+});
+
+test('--review-baseline sets the baseline and a stored value survives updates without a prompt', () => {
+  const root = fixture();
+  const sha = 'a'.repeat(40);
+  const withGit = {
+    ...injected,
+    spawn(command, args, spawnOptions) {
+      if (command === 'git' && args.includes('rev-parse')) return commandResult(`${sha}\n`);
+      return injected.spawn(command, args, spawnOptions);
+    },
+  };
+  try {
+    assert.equal(parseInstallArguments(['--review-baseline', sha]).reviewBaseline, sha);
+    const first = buildInstallPlan(root, { ...options, dryRun: true, reviewBaseline: sha }, withGit);
+    assert.equal(first.config.reviewBaseline, sha);
+    write(root, '.squad/heroes.json', `${JSON.stringify(first.config, null, 2)}\n`);
+    const update = buildInstallPlan(root, { ...options, dryRun: true }, withGit);
+    assert.equal(update.config.reviewBaseline, sha);
+  } finally {
+    cleanup(root);
+  }
 });
 
 test('dry-run board opt-in uses only read checks and writes no active targets', () => {

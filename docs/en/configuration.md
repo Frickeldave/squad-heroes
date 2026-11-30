@@ -4,7 +4,7 @@
 
 `.squad/heroes.json` is the sole Companion metadata file. Schema v1 contains the immutable profile value `001`, repository, branches, language, flow models, ownership, extensions, and recovery data. Unknown keys, values, or types fail closed. An existing `typescript-development` value migrates once to `001` on the next plan.
 
-`reviewBaseline` is optional (`--review-baseline`): a full commit ID that replaces the starting point of reviews. Leave it empty: a review then covers only what the pull request changes compared to its target branch. `start-review --baseline SHA` overrides it for a single run.
+`reviewBaseline` is optional and never prompted: new installations have none, a stored value is preserved on updates, and the hidden `--review-baseline SHA` option sets it (a full local commit ID that replaces the starting point of reviews). Without it, a review covers only what the pull request changes compared to its target branch. `start-review --baseline SHA` overrides it for a single run.
 
 `recovery.targets` stores SHA-256 baselines and confirmed decisions for active targets. It never replaces `.squad/plugins/*`. The installer reads state in the consumer repository; updates show existing values as labeled defaults.
 

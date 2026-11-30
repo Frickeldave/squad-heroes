@@ -118,11 +118,6 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
       options.explicitModels[flow] = true;
     }
   }
-  options.reviewBaseline ??= await ask(
-    wizardText(language, 'review_baseline_prompt'),
-    existing?.reviewBaseline ?? ''
-  ) || undefined;
-  assertNotInterrupted(terminal);
   options.reviewBaseline = assertReviewBaseline(resolve(options.target ?? process.cwd()), options.reviewBaseline, injected);
 
   if (!options.boardSync && !options.boardSyncExplicit) {
