@@ -14,18 +14,18 @@ Heroes führt ein Issue in drei Flows von der Idee bis zum Merge. Jeder Flow ist
 
 Rollen (Profil 001): Tony (Lead Architekt), Pepper (Requirement Engineer), Bruce (Backend), Clint (Tester), Maria (Dokumentation), Natasha (Frontend), Nick (DevOps). Das Routing steht in `.squad/routing.md`.
 
-**Der Status im Project-Board ist führend**, zusammen mit `go:yes` als menschlicher Freigabe der Spezifikation. Labels steuern den Status nie. Das Feld heißt `Status` und hat acht feste Optionen:
+**Der Status im Project-Board ist führend.** Die Umsetzung braucht eine **doppelte Freigabe**: das Label `go:yes` setzt **Tony** (der Lead, sobald die Anforderungen geklärt sind), den Status `Ready to Implement` setzt der **Mensch** im Board. Erst beides zusammen erlaubt `start-work`. Labels steuern den Status nie. Das Feld heißt `Status` und hat acht feste Optionen:
 
 | Status | Wer setzt ihn |
 | --- | --- |
 | `Backlog` | Built-in-Workflow „Item added to project“ |
 | `Needs Research` | Mensch; `start-reqeng` setzt `Ready to Implement` hierauf zurück |
-| `Ready to Implement` | Mensch, zusammen mit `go:yes` |
+| `Ready to Implement` | Mensch (zweite Freigabe; die erste ist `go:yes` von Tony) |
 | `In Progress` | `start-work` (von `Ready to Implement`) |
-| `In Review` | Sync-Workflow nach Merge in den Integrations-Branch (von `In Progress`) |
-| `Blocked`, `Done`, `Cancelled` | nur Menschen |
+| `In Review` | Sync-Workflow automatisch, sobald der PR gemergt ist (von `In Progress`). Bedeutet: das Issue wird dem Team in einer Review-Runde vorgestellt |
+| `Blocked`, `Done`, `Cancelled` | nur Menschen; `Done` setzt der Mensch nach der Review-Runde, nie ein Flow oder Workflow |
 
-Ist Board-Sync bei der Installation aus, entfallen alle Status-Gates und Status-Schreibvorgänge; die übrigen Gates gelten weiter, auch `go:yes` (`start-work` prüft es immer).
+Ist Board-Sync bei der Installation aus, entfallen alle Status-Gates und Status-Schreibvorgänge; die übrigen Gates gelten weiter, auch `go:yes` (`start-work` prüft es immer; die Freigabe „Ready to Implement“ entfällt ohne Board, weil es dort keinen Status gibt).
 
 ## Voraussetzungen und Schnellstart
 
@@ -39,7 +39,7 @@ Schnellstart für ein neues Issue `#42`:
 
 ```bash
 npm run start-reqeng IS42      # Anforderungen klären
-# Mensch: Status "Ready to Implement" setzen, go:yes vergeben, squad:<member>-Label setzen
+# Tony (Lead): go:yes setzen, sobald die Anforderungen geklärt sind; Mensch: Status "Ready to Implement" setzen, squad:<member>-Label setzen
 npm run start-work IS42        # umsetzen
 npm run start-review IS42      # reviewen (durch eine andere Person)
 ```
@@ -48,12 +48,12 @@ npm run start-review IS42      # reviewen (durch eine andere Person)
 
 1. **Issue anlegen.** Es landet per „Item added to project“ auf `Backlog`. Das Issue-Feld `Branch-Slug (EN)` (Überschrift oder Zeile `Branch-Slug (EN): export-button`, kleingeschrieben mit Bindestrichen) legt den Branch-Namen fest; ohne Feld nutzt der Flow `--slug` oder einen Vorschlag aus dem Titel.
 2. **Anforderungen klären.** Ein Mensch setzt den Status auf `Needs Research`, dann `npm run start-reqeng IS42`. Der Flow macht dich zur einzigen Assignee, legt den Worktree an und stellt einen vollständigen Fragenblock. Antworte im Issue.
-3. **Freigabe (Mensch).** Status auf `Ready to Implement`, Label `go:yes`, Label `squad:<member>` für den Verantwortlichen.
+3. **Doppelte Freigabe.** Sind die Anforderungen geklärt, setzt **Tony (Lead)** das Label `go:yes` (kein Mensch-Schritt; `start-reqeng` entfernt es wieder und setzt `go:needs-research`, wenn man aus `Ready to Implement` zurück in die Anforderungsarbeit geht). Der **Mensch** setzt den Status auf `Ready to Implement` und das Label `squad:<member>` für den Verantwortlichen. `start-work` startet nur mit beidem und nennt die fehlende Freigabe; beim Fortsetzen (Status schon `In Progress`, Worktree vorhanden) ist `go:yes` nicht erneut nötig.
 4. **Umsetzen.** `npm run start-work IS42`. Der Flow prüft die Gates, legt Branch `squad/42-<slug>`, Worktree und Draft-PR mit `Closes #42` an, bittet die menschlichen Mitglieder aus `.squad/team.md` (Tabelle `## Human Members`, letzte Spalte GitHub-Login; fehlt sie, meldet der Flow „No reviewers requested“ und fragt niemanden an; die Tabelle ergänzt du selbst) um Review und setzt den Status auf `In Progress`. Ein erneuter Aufruf setzt die Arbeit am vorhandenen Branch fort (Status bleibt `In Progress`).
-5. **PR fertigstellen.** Checks grün, Template (`.github/PULL_REQUEST_TEMPLATE.md`) und `.github/PR_REQUIREMENTS.md` erfüllt, PR von Draft auf „Ready for review“ setzen.
-6. **Review.** Eine andere Person (nicht die PR-Autorin), die als Reviewer angefragt ist oder schon reviewt hat, startet `npm run start-review IS42`. Das findet den einen offenen PR, der Issue 42 schließt. `PR<n>` als Alternative: `npm run start-review PR17`.
-7. **Merge** in den Integrations-Branch (erster Deployment-Branch). Der Sync-Workflow setzt `In Progress` → `In Review`.
-8. **Abschluss (Mensch).** `Done`, `Blocked` oder `Cancelled` setzt ein Mensch.
+5. **PR fertigstellen.** Checks grün, Template (`.github/PULL_REQUEST_TEMPLATE.md`) und `.github/PR_REQUIREMENTS.md` erfüllt, PR von Draft auf „Ready for review“ setzen (Mensch; das Issue bleibt `In Progress`).
+6. **Review.** Voraussetzung: Issue `In Progress`, PR offen und kein Draft. Eine andere Person (nicht die PR-Autorin), die als Reviewer angefragt ist oder schon reviewt hat, startet `npm run start-review IS42`. Das findet den einen offenen PR, der Issue 42 schließt. `PR<n>` als Alternative: `npm run start-review PR17`. `start-review` schreibt keinen Status; Approve bzw. Änderungswünsche gibt die Person am PR ab. Die PR-Autorin selbst wird vom Gate abgelehnt („cannot review their own PR“).
+7. **Merge** in den Integrations-Branch (erster Deployment-Branch). Der Sync-Workflow setzt das Issue automatisch von `In Progress` auf `In Review`: es wird dem Team in einer Review-Runde vorgestellt. Wird ein PR ohne Merge geschlossen, ändert sich der Status **nicht**; ein Mensch entscheidet (`Blocked`, `Cancelled`, zurück auf `Backlog` oder ein neuer PR).
+8. **Abschluss (Mensch).** Nach der Review-Runde setzt ein Mensch `Done` (oder `Blocked`/`Cancelled`). Kein Flow und kein Workflow schreibt diese Status.
 
 Review-Befunde nachbearbeiten und Zeiten auswerten: Prompts `fixreviewcomments` und `gettimes` unter `.github/prompts/` (im Copilot-Chat als `/fixreviewcomments` und `/gettimes`).
 
@@ -85,7 +85,7 @@ Exit-Codes: `0` ok, `1` Gate- oder Laufzeitfehler, `2` Squad-Versionsproblem, `6
 | --- | --- |
 | `board status is "X", but starting requires "Ready to Implement"` | Status von Hand setzen; Labels ersetzen ihn nicht. Bei `Needs Research` zuerst `start-reqeng`. |
 | `is "Blocked"; refusing setup` | Mensch löst die Blockade und setzt den Status neu. |
-| `the label go:yes (the human specification approval) is missing` | Ein Mensch gibt die Spezifikation mit dem Label `go:yes` frei. Das Gate gilt immer, auch ohne Board. |
+| `the label go:yes is missing (Tony, the Lead, sets it after the requirements are clarified)` | Die erste Freigabe fehlt: Tony (Lead) setzt `go:yes`, sobald die Anforderungen geklärt sind. Die Meldung ergänzt, falls auch der Status nicht `Ready to Implement` ist („Both approvals are required“). Das Gate gilt immer, auch ohne Board; beim Fortsetzen mit `In Progress` entfällt es. |
 | `PR #n … is not linked to an issue; the work gate cannot run` | `start-work` mit `IS<n>` starten; auch `PR<n>` durchläuft dasselbe Work-Gate. |
 | `needs a squad:<member> label` | Verantwortliche Person per `squad:<member>`-Label benennen. |
 | `the executor (…) must be the sole assignee` | Dir allein zuweisen (`start-reqeng` macht das automatisch). |
@@ -116,7 +116,7 @@ Die Worktrees stehen neben dem Haupt-Checkout, nie darin. Reviews prüfen den ex
 ## Labels
 
 - `squad:<member>`: verantwortliches Teammitglied (Pflicht für `start-work`); `squad`: Triage-Eingang. Nichts vergibt `squad:<member>` automatisch: die Standard-Triage-Workflows von Squad entfernt der Installer, ein Mensch setzt das Label (`start-reqeng` schlägt das Mitglied vor).
-- `go:yes`: menschliche Freigabe der Spezifikation.
+- `go:yes`: Freigabe der Spezifikation durch **Tony (Lead)** nach geklärten Anforderungen; zusammen mit dem Status `Ready to Implement` (Mensch) die doppelte Freigabe für `start-work`. `go:no` und `go:needs-research` legt der Installer ebenfalls an (nur eines der `go:`-Labels je Issue).
 - `release:yes` / `release:no`: Release-Gate; genau eines je Release-PR.
 - Pro Familie (`go:`, `type:`, `priority:`) ist höchstens ein Label erlaubt; der Workflow „Heroes label exclusivity“ prüft das.
 
@@ -131,6 +131,7 @@ Für ein neu vom Companion angelegtes Project konfiguriert der Installer die Sta
 1. Sechs Built-in-Workflows **deaktivieren**: „Item closed“, „Item reopened“, „Pull request merged“, „Code review approved“, „Code changes requested“, „Auto-close issue“. Sie würden den führenden Status überschreiben.
 2. „Item added to project“ **aktiv lassen** und das Ziel auf `Set Status → Backlog` setzen; ohne Ziel schlägt der Workflow fehl.
 3. In der Board-Ansicht die Spalten `Done` und `Cancelled` ausblenden.
+   Das Feld **Labels** blendet der Installer in der Standardansicht per API ein (`updateProjectV2View`, `visibleFieldIds`) und prüft die Antwort; so ist `go:yes` auf den Karten sichtbar. Fehlt es trotzdem (etwa in einem bestehenden Project), in der Ansicht über „Fields“ einschalten.
 4. Das Repository-Secret `HEROES_PROJECT_TOKEN` setzen (PAT mit `project`); die Variable `HEROES_BOARD_SYNC=enabled` setzt der Installer (Admin-Recht nötig, sonst manuell `gh variable set HEROES_BOARD_SYNC --body enabled`).
 
 ## Troubleshooting

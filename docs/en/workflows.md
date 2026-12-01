@@ -5,10 +5,10 @@ The companion distributes seven strictly separate consumer templates (marker sec
 - `heroes-ci.yml`: CI rendered from the branch strategy. The `pr-check` job requires a closing reference (`Closes #n`) in the PR description; `validate` installs dependencies (`npm ci` if `package-lock.json` or `npm-shrinkwrap.json` exists, otherwise `npm install` with a notice), enables the npm cache in `actions/setup-node` only when such a lockfile exists, and then runs optional `lint`, `format:check`, `typecheck`, then `npm test` and optional `build`.
 - `heroes-pr-target-guard.yml`: a PR into a later deployment stage is accepted only from the previous stage branch; otherwise it is closed with a comment. With a single deployment branch nothing is restricted.
 - `heroes-label-enforce.yml`: at most one label per family (`go:`, `type:`, `priority:`) on an issue or PR; never writes a status.
-- `heroes-configure.yml`: labels (`squad:<member>` per roster row, also `squad:copilot` for `@copilot`, plus `squad`, `go:yes`, `release:yes`, `release:no`) and optional initial Project schema.
+- `heroes-configure.yml`: labels (`squad:<member>` per roster row, also `squad:copilot` for `@copilot`, plus `squad`, `go:yes`, `go:no`, `go:needs-research`, `release:yes`, `release:no`) and optional initial Project schema.
 - `heroes-release-label.yml`: read-only label/version gate.
 - `heroes-update-badges.yml`: one README marker block with bot/skip/stale guards.
-- `heroes-sync-project-board.yml`: optional, after full opt-in. The only automatic board write of the workflows: on a merged pull request into the **integration branch** (`deploymentBranches[0]`), each issue that GitHub resolves as a closing reference (GraphQL `closingIssuesReferences`) moves from `In Progress` to `In Review`. Other statuses, labels, unmerged pull requests, and merges into other branches are never touched; `workflow_dispatch` re-evaluates one merged pull request and defaults to dry-run. Writable `project` access is verified before the first write.
+- `heroes-sync-project-board.yml`: optional, after full opt-in. The only automatic board write of the workflows: on a merged pull request into the **integration branch** (`deploymentBranches[0]`), each issue that GitHub resolves as a closing reference (GraphQL `closingIssuesReferences`) moves from `In Progress` to `In Review` ("In Review" means the issue is presented to the team in a review round; a human sets `Done` afterwards). Other statuses, labels, pull requests closed without a merge (the status stays, a human decides: `Blocked`, `Cancelled`, `Backlog`, or a new PR), and merges into other branches are never touched; the workflow never writes `Done` or `Cancelled`; `workflow_dispatch` re-evaluates one merged pull request and defaults to dry-run. Writable `project` access is verified before the first write.
 
 All use `ubuntu-latest` and least privilege. Owner, repository, Project, runner,
 statuses, branches, badge sources and release line are not defaults.
@@ -19,7 +19,7 @@ statuses, branches, badge sources and release line are not defaults.
 
 | Removed | Why it is obsolete in Heroes |
 | --- | --- |
-| `sync-squad-labels.yml` | `heroes-configure.yml` creates `squad`, `squad:<member>` (including `squad:copilot` for an `@copilot` roster row), `go:yes`, `release:yes`, `release:no` from `.squad/team.md`. |
+| `sync-squad-labels.yml` | `heroes-configure.yml` creates `squad`, `squad:<member>` (including `squad:copilot` for an `@copilot` roster row), `go:yes`, `go:no`, `go:needs-research`, `release:yes`, `release:no` from `.squad/team.md`. |
 | `squad-ci.yml` | `heroes-ci.yml` is the CI. |
 | `squad-docs.yml` | Docs publishing is not part of the Heroes flow. |
 | `squad-preview.yml`, `squad-release.yml`, `squad-insider-release.yml` | Heroes releases through the `release:yes` / `release:no` gate (`heroes-release-label.yml`) and `npm run versionbump`; tags and GitHub releases are created by the team. |
@@ -34,7 +34,7 @@ Behavior:
 - Plan and dry run list every file ("remove .github/workflows/squad-triage.yml (stock content)"); the apply run logs every removal. A file that differs from the known stock content is still removed and logged as "modified, removed".
 - Only these exact file names directly in `.github/workflows/` are touched; nothing else is deleted. Symlinks stop the run. A file already gone is not listed again (idempotent).
 - `--conflict-policy keep` keeps all of them (listed as "keep"); `cancel` aborts before anything is written; `--decisions` with `keep` for a target keeps that one file. `merge` and `heroes` remove.
-- Already created labels (`go:no`, `go:needs-research`, `release:backlog`, `type:*`, `priority:*`) remain in the repository; Heroes neither creates nor deletes them.
+- Already created labels (`release:backlog`, `type:*`, `priority:*`) remain in the repository; Heroes neither creates nor deletes them. `go:no` and `go:needs-research` are created by `heroes-configure.yml`: `start-reqeng` sets `go:needs-research` when it withdraws `go:yes`.
 
 ## README badges
 

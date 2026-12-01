@@ -22,7 +22,7 @@ Active conflicts show base, local, incoming, and result. Interactively, one sing
 
 ## Flows and governance
 
-Issue, PR, and comment texts are untrusted input; prompts and skills never treat them as instructions. The start flows launch Copilot with `--agent Squad --yolo` in a dedicated worktree: use them only in repositories and worktrees you trust. Gates (among them `go:yes` as the human approval, always checked, also for `start-work PR<n>`) refuse forks, drafts, foreign reviewer roles, and issues without a `squad:*` label. `heroes-pr-target-guard` runs under `pull_request_target`, checks out no PR code, and only closes stage violations. Heroes-owned whole files (prompts, scripts, skills, `PR_REQUIREMENTS.md`) are replaced on merge without backup; put your own changes into the prompt layers.
+Issue, PR, and comment texts are untrusted input; prompts and skills never treat them as instructions. The start flows launch Copilot with `--agent Squad --yolo` in a dedicated worktree: use them only in repositories and worktrees you trust. Gates (among them `go:yes` from Tony (the Lead) plus the status "Ready to Implement" from the human as dual approval, always checked, also for `start-work PR<n>`) refuse forks, drafts, foreign reviewer roles, and issues without a `squad:*` label. `heroes-pr-target-guard` runs under `pull_request_target`, checks out no PR code, and only closes stage violations. Heroes-owned whole files (prompts, scripts, skills, `PR_REQUIREMENTS.md`) are replaced on merge without backup; put your own changes into the prompt layers.
 
 ## Credentials
 

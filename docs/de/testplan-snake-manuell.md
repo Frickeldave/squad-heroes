@@ -64,7 +64,8 @@ Im Project unter Settings > Workflows (der TODO-Block nennt die Schritte):
 1. Die sechs Built-in-Workflows „Item closed“, „Item reopened“, „Pull request merged“, „Code review approved“, „Code changes requested“ und „Auto-close issue“ deaktivieren.
 2. „Item added to project“ aktiviert lassen und als Ziel Set Status → Backlog setzen (sonst schlägt er fehl).
 3. Die Spalten `Done` und `Cancelled` in der Board-Ansicht ausblenden (optional; per API nicht möglich).
-4. Im Repository `.squad/team.md` eine Tabelle `## Human Members` mit dem Login des Reviewers ergänzen und committen.
+4. Prüfen, dass in der Board-Ansicht das Feld `Labels` sichtbar ist und nach `Status` gruppiert wird (der Installer setzt das per API; fehlt es, über „Fields“ in der Ansicht einschalten).
+5. Im Repository `.squad/team.md` eine Tabelle `## Human Members` mit dem Login des Reviewers ergänzen und committen.
 
 Erwartet: Das Project hat das Feld `Status` mit den acht Optionen Backlog, Needs Research, Ready to Implement, In Progress, In Review, Blocked, Done, Cancelled.
 
@@ -86,13 +87,13 @@ Erwartet: ein offenes Issue mit `Branch-Slug (EN)`; Nummer als `{snake-issue}` m
 npm run start-reqeng IS{snake-issue}
 ```
 
-Erwartet: ReqEng-Fragen sind beantwortet, Status `Needs Research`. Ein Mensch setzt danach den Status `Ready to Implement` und das Label `go:yes` (Freigabe, auch Gate von `start-work`).
+Erwartet: ReqEng-Fragen sind beantwortet, Status `Needs Research`. Danach folgt die doppelte Freigabe: Tony (der Lead) setzt das Label `go:yes`, sobald die Anforderungen geklärt sind (im Test von Hand: `gh issue edit {snake-issue} --add-label go:yes`), und ein Mensch setzt den Status `Ready to Implement`. `start-work` startet nur mit beidem (ohne `go:yes` nennt es die fehlende Freigabe von Tony).
 
 ```bash
 npm run start-work IS{snake-issue}
 ```
 
-Gates: Label `squad:<member>`, du bist alleinige:r Assignee, Status `Ready to Implement`, `Branch-Slug (EN)` im Issue, `go:yes`. Erwartet: Branch `squad/{snake-issue}-<slug>`, Worktree, Draft-PR mit `Closes #{snake-issue}`, Status `In Progress`. Implementieren und pushen. Dann setzt ein Mensch das Release-Label (das Release-Gate „Heroes release label“ verlangt genau eines von `release:yes`/`release:no`; `start-work` legt den PR ohne Label an; `release:no` verlangt dieselbe `package.json`-Version wie der Merge-Base) und markiert den PR als bereit:
+Gates: Label `squad:<member>`, du bist alleinige:r Assignee, Status `Ready to Implement` (Mensch), `Branch-Slug (EN)` im Issue, `go:yes` (Tony). Erwartet: Branch `squad/{snake-issue}-<slug>`, Worktree, Draft-PR mit `Closes #{snake-issue}`, Status `In Progress`. Implementieren und pushen. Dann setzt ein Mensch das Release-Label (das Release-Gate „Heroes release label“ verlangt genau eines von `release:yes`/`release:no`; `start-work` legt den PR ohne Label an; `release:no` verlangt dieselbe `package.json`-Version wie der Merge-Base) und markiert den PR als bereit (kein Draft mehr; das Issue bleibt `In Progress`):
 
 ```bash
 gh pr edit {snake-pr} --add-label release:no
@@ -102,7 +103,7 @@ npm run start-review IS{snake-issue}   # als zweiter Account (nicht Autor, angef
 gh pr merge {snake-pr} --squash
 ```
 
-Erwartet: Checks grün; `start-review IS…` findet den PR über `Closes #{snake-issue}` (Alternative: `PR{snake-pr}`), Review ohne offene Findings, Merge in `main` gelingt.
+Erwartet: Checks grün; `start-review IS…` (Voraussetzung: Issue `In Progress`, PR kein Draft) findet den PR über `Closes #{snake-issue}` (Alternative: `PR{snake-pr}`), Review ohne offene Findings, Merge in `main` gelingt. `start-review` schreibt keinen Status. Mit nur einem Account (PR-Autor) lehnt das Gate den Aufruf ab („cannot review their own PR“); dann bleibt nur ein Review-Kommentar als Ersatz.
 
 ## Board-Status und Sync
 
@@ -111,12 +112,12 @@ gh run list --workflow heroes-sync-project-board.yml
 gh project item-list {project-number} --owner {owner} --format json
 ```
 
-Erwartet: Das Issue steht nach dem Merge auf `In Review` (Sync-Workflow, `In Progress` → `In Review`, nur Merge in `main` als Integrations-Branch). Labels steuern den Status nicht, kein Built-in-Workflow ändert ihn. `Blocked`, `Cancelled` und `Done` setzt ein Mensch: nacheinander im Board setzen und jeweils prüfen, zuletzt `Done`.
+Erwartet: Das Issue steht nach dem Merge automatisch auf `In Review` (Sync-Workflow, `In Progress` → `In Review`, nur Merge in `main` als Integrations-Branch); „In Review“ heißt: das Issue wird dem Team in einer Review-Runde vorgestellt. Der Status bleibt stabil (Labels steuern ihn nicht, kein Built-in-Workflow ändert ihn). Danach setzt ein Mensch im Board `Done`; kein Flow und kein Workflow schreibt `Done` oder `Cancelled`. Wird ein PR ohne Merge geschlossen, bleibt der Status unverändert (ein Mensch entscheidet).
 
 ## Snake prüfen
 
 ```bash
-git checkout main && git pull --ff-only
+git clone {repo-url} snake-verify && cd snake-verify   # frischer Klon statt Pull im Haupt-Checkout (ein dort liegendes, nicht versioniertes package-lock.json würde den Pull abbrechen)
 npm ci && npm test && npm run build
 npm run dev   # lokaler Entwicklungsserver, Standardport 5173
 ```
@@ -146,12 +147,12 @@ Erwartet: nur eigene Worktrees und Sitzungen entfernt; Testrepo und Project nur 
 | Project-Einstellungen | Settings > Workflows (Klicks) | Phase `project-manual` (Anleitung, Pause; `--yes-manual`) |
 | Issue | `gh issue create`, `gh project item-add` | Phase `issue` |
 | ReqEng | `start-reqeng IS<n>` | Phase `reqeng` |
-| Freigabe `go:yes`, Ready to Implement | Mensch | Phase `approve` |
+| Freigabe `go:yes` (Tony), Ready to Implement (Mensch) | Label und Board | Phase `approve` (Script setzt `go:yes` in der Rolle von Tony; Mensch setzt das Board) |
 | Work und Draft-PR | `start-work IS<n>` | Phase `work` |
 | PR bereit, Checks | `gh pr edit --add-label release:no`, `gh pr ready`, `gh pr checks --watch` | Phase `pr` |
-| Review | `start-review IS<n>` als zweiter Account | Phase `review` (`--reviewer-account`, sonst Kommentar; ruft `start-review PR<n>` auf) |
+| Review | `start-review IS<n>` als zweiter Account | Phase `review` (Voraussetzung geprüft: In Progress, kein Draft; `--reviewer-account`, sonst wird der Autor vom Gate abgelehnt und ein Kommentar ersetzt das Approve; ruft `start-review IS<n>` auf) |
 | Merge | `gh pr merge --squash` | Phase `merge` (`--admin`) |
-| Sync auf `In Review` | `gh run list`, Board prüfen | Phase `sync` |
-| Blocked, Cancelled, Done | Mensch im Board | Phase `statuses` |
-| Snake prüfen | `npm test`, `npm run dev`, Browser | Phase `verify` (Tests, Dev-Server liefert die Seite; Spielen im Browser von Hand) |
+| Sync auf `In Review` (automatisch) | `gh run list`, Board prüfen | Phase `sync` (inkl. Stabilitätsprüfung) |
+| Done | Mensch im Board | Phase `statuses` |
+| Snake prüfen | `npm test`, `npm run dev`, Browser | Phase `verify` (frischer Klon von `main`, Tests, Dev-Server liefert die Seite samt Skripten und Styles; Spielen im Browser von Hand) |
 | Aufräumen | `gh repo delete` usw. | automatisch am Ende (außer `--keep`) |

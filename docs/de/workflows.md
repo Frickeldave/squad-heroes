@@ -5,10 +5,10 @@ Der Companion verteilt sieben strikt getrennte Consumer-Vorlagen (Marker-Abschni
 - `heroes-ci.yml`: durch Branch-Strategie gerenderte CI. Der Job `pr-check` verlangt in der PR-Beschreibung eine Closing-Reference (`Closes #n`); `validate` installiert Abhängigkeiten (`npm ci`, wenn `package-lock.json` oder `npm-shrinkwrap.json` existiert, sonst `npm install` mit Hinweis), aktiviert den npm-Cache in `actions/setup-node` nur mit einem solchen Lockfile und führt dann optional `lint`, `format:check`, `typecheck`, dann `npm test` und optional `build` aus.
 - `heroes-pr-target-guard.yml`: ein PR in eine spätere Deployment-Stufe wird nur aus dem vorherigen Stufen-Branch akzeptiert, sonst wird er geschlossen und kommentiert. Bei einem einzigen Deployment-Branch gilt keine Einschränkung.
 - `heroes-label-enforce.yml`: höchstens ein Label je Familie (`go:`, `type:`, `priority:`) an Issue oder PR; schreibt nie einen Status.
-- `heroes-configure.yml`: Labels (`squad:<member>` je Roster-Zeile, auch `squad:copilot` für `@copilot`, sowie `squad`, `go:yes`, `release:yes`, `release:no`) und optionales initiales Project-Schema.
+- `heroes-configure.yml`: Labels (`squad:<member>` je Roster-Zeile, auch `squad:copilot` für `@copilot`, sowie `squad`, `go:yes`, `go:no`, `go:needs-research`, `release:yes`, `release:no`) und optionales initiales Project-Schema.
 - `heroes-release-label.yml`: read-only Label-/Versions-Gate.
 - `heroes-update-badges.yml`: einzelner README-Markerblock, Bot-/Skip-/Stale-Schutz.
-- `heroes-sync-project-board.yml`: optional, nach vollständigem Opt-in. Einziger automatischer Board-Write der Workflows: Bei einem gemergten Pull Request in den **Integrations-Branch** (`deploymentBranches[0]`) wechselt jedes Issue, das GitHub als Closing-Reference (GraphQL `closingIssuesReferences`) auflöst, von `In Progress` nach `In Review`. Andere Status, Labels, nicht gemergte PRs und Merges in andere Branches bleiben unberührt; `workflow_dispatch` bewertet einen gemergten PR erneut und ist standardmäßig Dry-run. Schreibfähiger `project`-Zugriff wird vor dem ersten Write geprüft.
+- `heroes-sync-project-board.yml`: optional, nach vollständigem Opt-in. Einziger automatischer Board-Write der Workflows: Bei einem gemergten Pull Request in den **Integrations-Branch** (`deploymentBranches[0]`) wechselt jedes Issue, das GitHub als Closing-Reference (GraphQL `closingIssuesReferences`) auflöst, von `In Progress` nach `In Review` („In Review“ heißt: das Issue wird dem Team in einer Review-Runde vorgestellt; `Done` setzt danach ein Mensch). Andere Status, Labels, ohne Merge geschlossene PRs (der Status bleibt, ein Mensch entscheidet: `Blocked`, `Cancelled`, `Backlog` oder neuer PR) und Merges in andere Branches bleiben unberührt; `Done` und `Cancelled` schreibt der Workflow nie; `workflow_dispatch` bewertet einen gemergten PR erneut und ist standardmäßig Dry-run. Schreibfähiger `project`-Zugriff wird vor dem ersten Write geprüft.
 
 Alle Vorlagen laufen auf `ubuntu-latest` mit Minimalpermissions. Owner,
 Repository, Project, Runner, Status, Branches, Badge-Quellen und Release-Linie
@@ -20,7 +20,7 @@ sind keine Defaults.
 
 | Entfernt | Warum in Heroes überflüssig |
 | --- | --- |
-| `sync-squad-labels.yml` | `heroes-configure.yml` legt `squad`, `squad:<member>` (auch `squad:copilot` bei einer `@copilot`-Zeile im Roster), `go:yes`, `release:yes`, `release:no` aus `.squad/team.md` an. |
+| `sync-squad-labels.yml` | `heroes-configure.yml` legt `squad`, `squad:<member>` (auch `squad:copilot` bei einer `@copilot`-Zeile im Roster), `go:yes`, `go:no`, `go:needs-research`, `release:yes`, `release:no` aus `.squad/team.md` an. |
 | `squad-ci.yml` | `heroes-ci.yml` ist die CI. |
 | `squad-docs.yml` | Docs-Veröffentlichung gehört nicht zum Heroes-Flow. |
 | `squad-preview.yml`, `squad-release.yml`, `squad-insider-release.yml` | Heroes released über das Gate `release:yes` / `release:no` (`heroes-release-label.yml`) und `npm run versionbump`; Tags und GitHub-Releases setzt das Team selbst. |
@@ -35,7 +35,7 @@ Verhalten:
 - Plan und Dry-run listen jede Datei („entfernen .github/workflows/squad-triage.yml (Standardinhalt)“); der Apply-Lauf protokolliert jede Entfernung. Weicht eine Datei vom bekannten Standardinhalt ab, wird sie trotzdem entfernt und als „geändert, entfernt“ protokolliert.
 - Nur diese exakten Dateinamen direkt in `.github/workflows/` werden angefasst, sonst wird nichts gelöscht. Symlinks stoppen den Lauf. Eine bereits fehlende Datei erscheint nicht mehr im Plan (idempotent).
 - `--conflict-policy keep` behält alle (als „behalten“ gelistet); `cancel` bricht ab, bevor etwas geschrieben wird; `--decisions` mit `keep` für ein Ziel behält genau diese Datei. `merge` und `heroes` entfernen.
-- Bereits angelegte Labels (`go:no`, `go:needs-research`, `release:backlog`, `type:*`, `priority:*`) bleiben im Repository; Heroes legt sie weder an noch löscht es sie.
+- Bereits angelegte Labels (`release:backlog`, `type:*`, `priority:*`) bleiben im Repository; Heroes legt sie weder an noch löscht es sie. `go:no` und `go:needs-research` legt `heroes-configure.yml` an: `start-reqeng` setzt `go:needs-research`, wenn es `go:yes` zurücknimmt.
 
 ## README-Badges
 

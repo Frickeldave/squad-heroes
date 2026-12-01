@@ -18,7 +18,7 @@ npm run e2e -- --stage real            # real model mai-code-2
 | `--resume NAME`, `--only PHASE` | resume a run or run a single phase (`--only` needs `--resume`) |
 | `--account NAME`, `--switch-account` | expected gh account (default `Frickeldave`); run the switch with `gh auth switch -u` yourself |
 | `--language de\|en` | language of the Companion and the issue template (default `de`) |
-| `--reviewer-account NAME` | second account for review and approve (without it: comment review and a manual merge step) |
+| `--reviewer-account NAME` | second account for review and approve (without it: the gate refuses the PR author, which is expected; a review comment replaces the approval, plus a manual merge step) |
 | `--admin` | merge with `gh pr merge --admin` |
 | `--interactive` | interactive mode: the human performs the board transitions and the three flows, the script pauses and verifies ([section](#interactive-mode---interactive); needs a TTY, not with `--yes-manual`) |
 | `--yes-manual` | accept manual steps and questions (runs without a TTY) |
@@ -37,18 +37,18 @@ In interactive mode the human does what a human normally does; the script create
 
 | Phase | Pause (human) | Verified afterwards |
 | --- | --- | --- |
-| `project-manual` | configure the project workflows | no API check (confirmation) |
+| `project-manual` | switch off the project workflows, check the board view (Labels visible, grouped by Status) | built-ins disabled (error if one is enabled), Labels visible and Status grouping (a pause only if needed) |
 | `issue` | only if "Item added to project" does not fire: set status `Backlog` | board status `Backlog` |
 | `reqeng` | board `Backlog` → `Needs Research`; then `npm run start-reqeng IS<n>` in the main checkout | status `Needs Research`, worktree `<repo>_IS_<n>`, issue text or comments changed |
-| `approve` | set label `go:yes` and move the board to `Ready to Implement` | label and status |
-| `work` | `npm run start-work IS<n>`, let Copilot implement, exit | status `In Progress`, open PR `squad/<n>-…`, worktree; afterwards Snake files, `npm test`, and `npm run dev` serves the game page |
-| `pr` | set the release label on the PR (`release:no` recommended, or `release:yes`); then mark the PR as "Ready for review" | exactly one release label (`release:yes`/`release:no`), PR is no draft; afterwards the script waits for the run of "Heroes release label" restarted by the label and for all checks |
-| `review` | with `--reviewer-account`: accept the invitation, `npm run start-review IS<n>` as the second account (`GH_TOKEN=$(gh auth token -u <reviewer>) …`), approve; without: review comment | collaborator permission, review worktree `<repo>_PR_<n>`, review `APPROVED` or at least one review |
+| `approve` | only move the board to `Ready to Implement`; the script sets the label `go:yes` in the role of Tony (the Lead), not a human task | label `go:yes` and status `Ready to Implement` (dual approval) |
+| `work` | `npm run start-work IS<n>`, let Copilot implement, exit (no `npm install` in the main checkout) | status `In Progress`, open PR `squad/<n>-…`, worktree; afterwards Snake files, `npm test`, and `npm run dev` serves the game page |
+| `pr` | set the release label on the PR (`release:no` recommended, or `release:yes`); then mark the PR as "Ready for review" (`gh pr ready` or UI) | exactly one release label (`release:yes`/`release:no`), PR is no draft, issue is `In Progress`; afterwards the script waits for the run of "Heroes release label" restarted by the label and for all checks |
+| `review` | precondition: issue `In Progress` and PR not a draft. With `--reviewer-account`: accept the invitation, `npm run start-review IS<n>` as the second account (`GH_TOKEN=$(gh auth token -u <reviewer>) …`), approve. Without: `start-review` as the PR author is refused by the gate (expected, "cannot review their own PR"), then a review comment | collaborator permission, review worktree `<repo>_PR_<n>`, review `APPROVED`; without a reviewer: refusal, no review worktree, at least one review comment; status stays `In Progress` |
 | `merge` | merge the PR (squash) | PR `MERGED` |
-| `sync` | only if the sync run fails: move the board to `In Review` | status `In Review` |
-| `statuses` | move the board to `Blocked`, `Cancelled`, `Done` in turn | board status each time |
+| `sync` | only if the sync run fails: move the board to `In Review` | status `In Review` (automatic), still `In Review` after 20 s |
+| `statuses` | move the board from `In Review` to `Done` (no flow and no workflow writes `Done`) | status `In Review`, then `Done` |
 
-The phases `repo`, `squad`, `plugin`, `companion`, `push`, `verify` and the sync run stay automatic. Prerequisites: a TTY (otherwise exit 64; not needed with `--preflight-only`) and no `--yes-manual`. The command for the three flows is shown in each explanation block; in stage `stubs` it includes the stub environment (`PATH`, `E2E_STUB_*`, `--notmux --noprompt`), in stage `real` it is the plain `npm run start-…` command with the Copilot session. Cleanup is unchanged: at the end, also on abort or Ctrl+C, the test repo is deleted. Therefore the script recommends `--keep` and asks for it at the start (default: no); it then prints the delete commands at the end.
+The phases `repo`, `squad`, `plugin`, `companion`, `push`, `verify` and the sync run stay automatic. In `approve` the label `go:yes` stays automatic (Tony); the human only sets the board status. Prerequisites: a TTY (otherwise exit 64; not needed with `--preflight-only`) and no `--yes-manual`. The command for the three flows is shown in each explanation block; in stage `stubs` it includes the stub environment (`PATH`, `E2E_STUB_*`, `--notmux --noprompt`), in stage `real` it is the plain `npm run start-…` command with the Copilot session. Cleanup is unchanged: at the end, also on abort or Ctrl+C, the test repo is deleted. Therefore the script recommends `--keep` and asks for it at the start (default: no); it then prints the delete commands at the end.
 
 ## Prerequisites
 
@@ -56,7 +56,7 @@ Preflight (`--preflight-only`): Node ≥ 20, git, gh, Squad CLI ≥ 2.0.0, optio
 
 ## Repository and Squad
 
-Phase `repo`: create and clone a private test repo, set the active account's token as the secret `HEROES_PROJECT_TOKEN` after a question, create the labels `squad`, `squad:<member>`, and `go:yes`. Phase `squad`: `squad init`, `squad upgrade`. Expected: repo exists, Squad marker ≥ 2.0.0.
+Phase `repo`: create and clone a private test repo, set the active account's token as the secret `HEROES_PROJECT_TOKEN` after a question, create the labels `squad`, `squad:<member>`, `go:yes`, `go:no`, and `go:needs-research`. Phase `squad`: `squad init`, `squad upgrade`. Expected: repo exists, Squad marker ≥ 2.0.0.
 
 ## Install plugin and Companion
 
@@ -64,7 +64,7 @@ Phase `plugin`: `squad plugin validate`, `dry-run`, `install`, `enable`, `verify
 
 ## Project and board sync
 
-Phase `project-manual`: the script pauses and explains the manual steps (disable the six built-in workflows, "Item added to project" to Set Status → Backlog, hide the `Done`/`Cancelled` columns); without a TTY it needs `--yes-manual`. Expected: the steps are confirmed.
+Phase `project-manual`: the script pauses and explains the manual steps (disable the six built-in workflows, "Item added to project" to Set Status → Backlog, hide the `Done`/`Cancelled` columns, Labels visible in the board view); without a TTY it needs `--yes-manual`. Afterwards the script checks via GraphQL that no built-in workflow is still enabled (otherwise an error, also with `--yes-manual`) and that the board view shows the field `Labels` and is grouped by `Status` (the installer sets this via the API; on a mismatch there is a `view-labels` pause). Not checkable via API: the target of "Item added to project" and "Pull request linked to issue".
 
 ## Create the Snake issue
 
@@ -73,19 +73,19 @@ Phase `issue`: create the issue from `docs/de/testplan-snake-issue.md` with the 
 ## Run the flows
 
 - Phase `reqeng`: set status `Needs Research`, `start-reqeng IS<n>`; expected: status stays `Needs Research`.
-- Phase `approve`: set the label `go:yes` and status `Ready to Implement` (the human step); expected: status `Ready to Implement`.
-- Phase `work`: `start-work IS<n>` (stage `stubs` with the deterministic substitute, `real` with `mai-code-2`); expected: status `In Progress`, open draft PR, Snake files in the worktree, `npm test` green, `npm run dev` starts (in the background on a free port with `PORT` set) and serves `index.html`; the server is stopped afterwards.
+- Phase `approve`: dual approval. The script sets the label `go:yes` in the role of Tony (the Lead; removes `go:no`/`go:needs-research`); the human sets the status `Ready to Implement` (in automated mode the script stands in for the human via the API). Expected: label `go:yes` and status `Ready to Implement`; `start-work` only starts with both.
+- Phase `work`: `start-work IS<n>` (stage `stubs` with the deterministic substitute, `real` with `mai-code-2`); expected: status `In Progress`, open draft PR, Snake files in the worktree, `npm test` green, `npm run dev` starts (in the background on a free port with `PORT` set) and serves `index.html` with all referenced scripts and styles, and the game is playable (a key press moves the snake, the loop runs); the server is stopped afterwards.
 - Phase `pr`: the script sets `release:no` (`gh pr edit --add-label`; in interactive mode the human does it), `gh pr ready`, waits for the run of `heroes-release-label.yml` restarted by the label (not for the old failed one), then `gh pr checks --watch`; expected: checks green. The release gate requires exactly one of `release:yes`/`release:no`; `release:no` requires the same `package.json` version as the merge base.
-- Phase `review`: with `--reviewer-account` invitation, reviewer request, `start-review IS<n>`, and approve; without an account a comment review, and `start-review` is skipped (message).
+- Phase `review`: the precondition is checked (issue `In Progress`, PR not a draft). With `--reviewer-account`: invitation, reviewer request, `start-review IS<n>`, and approve (stubs approve themselves, `real` a human or via the API); without an account the gate refuses the PR author (expected and logged), then a comment review replaces the approval. `start-review` writes no status; the status stays `In Progress`.
 - Phase `merge`: `gh pr merge --squash` (`--admin`), otherwise a manual merge after a pause; expected: PR `MERGED`.
 
 ## Board status and sync
 
-Phase `sync`: waits for the run of `heroes-sync-project-board.yml` and watches it (`gh run watch`); expected: status `In Review`. If the run fails, the script offers to continue manually after a question. Phase `statuses`: sets `Blocked`, `Cancelled`, `Done` one after another and checks each via GraphQL.
+Phase `sync`: waits for the run of `heroes-sync-project-board.yml` and watches it (`gh run watch`); expected: status `In Review` automatically, still `In Review` after 20 s (no built-in workflow overwrites it). If the run fails, the script offers to continue manually after a question. Phase `statuses`: expects `In Review`; a human then sets `Done` (in automated mode via the API as a stand-in) and the script checks it via GraphQL. No flow and no workflow writes `Done` or `Cancelled`.
 
 ## Verify Snake
 
-Phase `verify`: update `main`, check `src/snake.mjs` and `src/snake.test.mjs`, `npm ci` (`npm install` if the repo has no lockfile), `npm test`, PR `MERGED`, status `Done`, start `npm run dev` on `main` (in the background, free port), fetch `index.html`, stop the server. Expected: everything green; the browser check of the manual plan does not apply. For a kept run (`--keep`) the script finally prints how to play the game: `cd <repo> && npm run dev`, then open `http://localhost:5173` in a browser.
+Phase `verify`: fresh clone of `main` (`<workdir>/<name>_verify`; the main checkout stays untouched, because an untracked `package-lock.json` there would abort `git pull --ff-only`), check `src/snake.mjs` and `src/snake.test.mjs`, `npm ci` (`npm install` if the repo has no lockfile), `npm test`, PR `MERGED`, status `Done`, dev check on the merged `main` (`npm run dev` in the background, free port, page with assets, playability), stop the server. Expected: everything green; the browser check of the manual plan does not apply. For a kept run (`--keep`) the script finally prints command and URL to play the game: `cd <name>_verify && npm run dev`, then open the printed URL (default `http://localhost:5173`) in a browser.
 
 ## Cleanup
 
@@ -131,13 +131,13 @@ The account needs the scopes `repo`, `project`, and `delete_repo`; if they are m
 | Project settings | Settings > Workflows (clicks) | phase `project-manual` (instructions, pause; `--yes-manual`) |
 | Issue | `gh issue create`, `gh project item-add` | phase `issue` |
 | ReqEng | `start-reqeng IS<n>` | phase `reqeng` |
-| Approval `go:yes`, Ready to Implement | human | phase `approve` |
+| Approval `go:yes` (Tony), Ready to Implement (human) | label and board | phase `approve` (script sets `go:yes` as Tony, the human the board) |
 | Work and draft PR | `start-work IS<n>` | phase `work` |
 | PR ready, checks | `gh pr edit --add-label release:no`, `gh pr ready`, `gh pr checks --watch` | phase `pr` |
-| Review | `start-review IS<n>` as the second account | phase `review` (`--reviewer-account`, otherwise a comment; calls `start-review IS<n>`) |
+| Review | `start-review IS<n>` as the second account | phase `review` (precondition In Progress and not a draft; `--reviewer-account`, otherwise the author is refused and a comment replaces it; calls `start-review IS<n>`) |
 | Merge | `gh pr merge --squash` | phase `merge` (`--admin`) |
-| Sync to `In Review` | `gh run list`, check the board | phase `sync` |
-| Blocked, Cancelled, Done | human in the board | phase `statuses` |
-| Verify Snake | `npm test`, `npm run dev`, browser | phase `verify` (tests, dev server serves the page; playing in the browser by hand) |
+| Sync to `In Review` (automatic) | `gh run list`, check the board | phase `sync` |
+| Done | human in the board | phase `statuses` |
+| Verify Snake | `npm test`, `npm run dev`, browser | phase `verify` (fresh clone, tests, dev check; playing in the browser by hand) |
 | Cleanup | `gh repo delete` etc. | automatic at the end (unless `--keep`) |
 | all human steps (board, flows, review, merge) | by hand | `--interactive`: pauses with explanation and verification |

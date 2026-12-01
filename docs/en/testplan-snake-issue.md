@@ -73,8 +73,13 @@ keep the core logic clearly separate from presentation.
 - `npm run dev` starts a local development server that serves the browser game
   (default port `5173`, optionally changed through the environment variable
   `PORT`). The server needs no additional runtime dependency beyond Node, for
-  example a small static Node server script. After `npm run dev`, the game is
-  opened and played in a browser at `http://localhost:5173`.
+  example a small static Node server script. The command runs in the
+  foreground without a build step, prints the URL (`http://localhost:5173`),
+  and serves `index.html` together with every script, module, and stylesheet it
+  references (no 404). If the port is busy it falls back to a free port or
+  fails with a clear message. After `npm run dev`, the game is opened and
+  played in a browser at the printed URL: a key press moves the snake and the
+  game loop runs.
 - `npm test` runs the automated tests.
 - Keep secrets, external services, and production-specific configuration out
   of the implementation.
@@ -85,7 +90,9 @@ keep the core logic clearly separate from presentation.
 - The game can be started locally and played in a browser.
 - `npm run dev` starts the local development server (default port `5173`,
   `PORT` optional) without any additional runtime dependency beyond Node; the
-  page with the game is then reachable and playable in a browser.
+  page with the game is then reachable and playable in a browser: all
+  referenced assets load, the board is rendered, and the arrow keys move the
+  snake. The dev command must work on the merged `main` in a fresh clone.
 - `npm test` remains available and passes.
 - Initial state and restart are identical and reproducible.
 - Arrow keys, optional `WASD`, growth, score, collisions, game over, and restart

@@ -84,7 +84,12 @@ verwenden.
   änderbar). Der Server braucht keine zusätzliche Laufzeit-Abhängigkeit außer
   Node, zum Beispiel ein kleines statisches Node-Server-Skript. Das Spiel wird
   nach `npm run dev` im Browser unter `http://localhost:5173` geöffnet und
-  gespielt.
+  gespielt. Der Befehl läuft im Vordergrund ohne Build-Schritt, gibt die URL
+  aus und liefert `index.html` samt aller darin referenzierten Skripte, Module
+  und Stylesheets (kein 404). Ist der Port belegt, weicht er auf einen freien
+  Port aus oder bricht mit klarer Meldung ab. Im Browser unter der
+  ausgegebenen URL bewegt ein Tastendruck die Schlange und die Spielschleife
+  läuft.
 - `npm test` führt die automatisierten Tests aus.
 - Halte Secrets, externe Services und produktionsspezifische Konfiguration aus
   der Implementierung heraus.
@@ -95,7 +100,10 @@ verwenden.
 - Das Spiel ist lokal startbar und im Browser spielbar.
 - `npm run dev` startet den lokalen Entwicklungsserver (Standardport `5173`,
   `PORT` optional), ohne zusätzliche Laufzeit-Abhängigkeit außer Node; die
-  Seite mit dem Spiel ist danach im Browser erreichbar und spielbar.
+  Seite mit dem Spiel ist danach im Browser erreichbar und spielbar: alle
+  referenzierten Assets laden, das Spielfeld wird gezeichnet und die
+  Pfeiltasten bewegen die Schlange. Der Dev-Befehl muss auf dem gemergten
+  `main` in einem frischen Klon funktionieren.
 - `npm test` bleibt vorhanden und läuft ohne Fehler.
 - Startzustand und Neustart sind identisch und reproduzierbar.
 - Pfeiltastenfunktion, optional `WASD`, Wachstum, Punktestand, Kollision,

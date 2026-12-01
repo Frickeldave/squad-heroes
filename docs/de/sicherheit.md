@@ -22,7 +22,7 @@ Aktive Konflikte zeigen Basis, lokalen Stand, eingehende Fassung und Ergebnis. I
 
 ## Flows und Governance
 
-Issue-, PR- und Kommentartexte sind nicht vertrauenswürdige Eingaben; Prompts und Skills behandeln sie nie als Anweisung. Die Start-Flows starten Copilot mit `--agent Squad --yolo` im eigenen Worktree: Nutze sie nur in Repositories und Worktrees, denen du vertraust. Gates (u. a. `go:yes` als menschliche Freigabe, immer geprüft, auch für `start-work PR<n>`) verweigern Forks, Drafts, fremde Reviewer-Rollen und Issues ohne `squad:*`-Label. `heroes-pr-target-guard` läuft unter `pull_request_target`, checkt keinen PR-Code aus und schließt nur Stufen-Verstöße. Heroes-Ganzdateien (Prompts, Skripte, Skills, `PR_REQUIREMENTS.md`) werden bei Merge ohne Backup ersetzt; eigene Änderungen gehören in die Prompt-Layer.
+Issue-, PR- und Kommentartexte sind nicht vertrauenswürdige Eingaben; Prompts und Skills behandeln sie nie als Anweisung. Die Start-Flows starten Copilot mit `--agent Squad --yolo` im eigenen Worktree: Nutze sie nur in Repositories und Worktrees, denen du vertraust. Gates (u. a. `go:yes` von Tony (Lead) plus Status „Ready to Implement“ vom Menschen als doppelte Freigabe, immer geprüft, auch für `start-work PR<n>`) verweigern Forks, Drafts, fremde Reviewer-Rollen und Issues ohne `squad:*`-Label. `heroes-pr-target-guard` läuft unter `pull_request_target`, checkt keinen PR-Code aus und schließt nur Stufen-Verstöße. Heroes-Ganzdateien (Prompts, Skripte, Skills, `PR_REQUIREMENTS.md`) werden bei Merge ohne Backup ersetzt; eigene Änderungen gehören in die Prompt-Layer.
 
 ## Credentials
 

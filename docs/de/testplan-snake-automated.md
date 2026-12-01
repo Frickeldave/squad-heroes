@@ -37,18 +37,18 @@ Im interaktiven Modus macht der Mensch, was ein Mensch sonst macht; das Script l
 
 | Phase | Pause (Mensch) | Prüfung danach |
 | --- | --- | --- |
-| `project-manual` | Project-Workflows einstellen | keine API-Prüfung (Bestätigung) |
+| `project-manual` | Project-Workflows ausschalten, Board-Ansicht prüfen (Labels sichtbar, Gruppierung nach Status) | Built-ins deaktiviert (Fehler, wenn eines aktiv ist), Labels sichtbar und Status-Gruppierung (nur Pause, wenn nötig) |
 | `issue` | nur falls „Item added to project“ nicht greift: Status `Backlog` setzen | Board-Status `Backlog` |
 | `reqeng` | Board `Backlog` → `Needs Research`; dann `npm run start-reqeng IS<n>` im Haupt-Checkout | Status `Needs Research`, Worktree `<repo>_IS_<n>`, Issue-Text oder Kommentare geändert |
-| `approve` | Label `go:yes` setzen und Board auf `Ready to Implement` | Label und Status |
-| `work` | `npm run start-work IS<n>`, Copilot setzen lassen, beenden | Status `In Progress`, offener PR `squad/<n>-…`, Worktree; danach Snake-Dateien, `npm test` und `npm run dev` liefert die Spielseite |
-| `pr` | Release-Label am PR setzen (`release:no` empfohlen, oder `release:yes`); dann PR als „Ready for review“ markieren | genau ein Release-Label (`release:yes`/`release:no`), PR ist kein Draft; danach wartet das Script auf den durch das Label neu gestarteten Lauf „Heroes release label“ und auf alle Checks |
-| `review` | mit `--reviewer-account`: Einladung annehmen, `npm run start-review IS<n>` als zweiter Account (`GH_TOKEN=$(gh auth token -u <reviewer>) …`), Approve; ohne: Review-Kommentar | Collaborator-Recht, Review-Worktree `<repo>_PR_<n>`, Review `APPROVED` bzw. mindestens ein Review |
+| `approve` | nur das Board auf `Ready to Implement` setzen; das Label `go:yes` setzt das Script in der Rolle von Tony (Lead), keine Mensch-Aufgabe | Label `go:yes` und Status `Ready to Implement` (doppelte Freigabe) |
+| `work` | `npm run start-work IS<n>`, Copilot setzen lassen, beenden (kein `npm install` im Haupt-Checkout) | Status `In Progress`, offener PR `squad/<n>-…`, Worktree; danach Snake-Dateien, `npm test` und `npm run dev` liefert die Spielseite |
+| `pr` | Release-Label am PR setzen (`release:no` empfohlen, oder `release:yes`); dann PR als „Ready for review“ markieren (`gh pr ready` oder UI) | genau ein Release-Label (`release:yes`/`release:no`), PR ist kein Draft, Issue steht auf `In Progress`; danach wartet das Script auf den durch das Label neu gestarteten Lauf „Heroes release label“ und auf alle Checks |
+| `review` | Voraussetzung: Issue `In Progress` und PR kein Draft. Mit `--reviewer-account`: Einladung annehmen, `npm run start-review IS<n>` als zweiter Account (`GH_TOKEN=$(gh auth token -u <reviewer>) …`), Approve. Ohne: `start-review` als PR-Autor wird vom Gate abgelehnt (erwartet, „cannot review their own PR“), danach ein Review-Kommentar | Collaborator-Recht, Review-Worktree `<repo>_PR_<n>`, Review `APPROVED`; ohne Reviewer: Ablehnung, kein Review-Worktree, mindestens ein Review-Kommentar; Status bleibt `In Progress` |
 | `merge` | PR mergen (Squash) | PR `MERGED` |
-| `sync` | nur falls der Sync-Lauf fehlschlägt: Board auf `In Review` setzen | Status `In Review` |
-| `statuses` | Board nacheinander auf `Blocked`, `Cancelled`, `Done` | jeweils Board-Status |
+| `sync` | nur falls der Sync-Lauf fehlschlägt: Board auf `In Review` setzen | Status `In Review` (automatisch), nach 20 s weiterhin `In Review` |
+| `statuses` | Board von `In Review` auf `Done` setzen (kein Flow und kein Workflow schreibt `Done`) | Status `In Review`, danach `Done` |
 
-Die Phasen `repo`, `squad`, `plugin`, `companion`, `push`, `verify` und der Sync-Lauf bleiben automatisch. Voraussetzungen: ein TTY (sonst Abbruch mit Exit 64; mit `--preflight-only` nicht nötig) und kein `--yes-manual`. Der Befehl für die drei Flows steht jeweils im Erklärblock; im Stage `stubs` enthält er die Stub-Umgebung (`PATH`, `E2E_STUB_*`, `--notmux --noprompt`), im Stage `real` ist es der blanke `npm run start-…`-Befehl mit der Copilot-Sitzung. Aufräumen bleibt unverändert: am Ende, auch bei Abbruch oder Strg+C, wird das Testrepo gelöscht. Deshalb empfiehlt das Script `--keep` und fragt beim Start danach (Standard: nein); die Löschbefehle nennt es dann am Ende.
+Die Phasen `repo`, `squad`, `plugin`, `companion`, `push`, `verify` und der Sync-Lauf bleiben automatisch. Im `approve` bleibt das Label `go:yes` automatisch (Tony); der Mensch setzt nur den Board-Status. Voraussetzungen: ein TTY (sonst Abbruch mit Exit 64; mit `--preflight-only` nicht nötig) und kein `--yes-manual`. Der Befehl für die drei Flows steht jeweils im Erklärblock; im Stage `stubs` enthält er die Stub-Umgebung (`PATH`, `E2E_STUB_*`, `--notmux --noprompt`), im Stage `real` ist es der blanke `npm run start-…`-Befehl mit der Copilot-Sitzung. Aufräumen bleibt unverändert: am Ende, auch bei Abbruch oder Strg+C, wird das Testrepo gelöscht. Deshalb empfiehlt das Script `--keep` und fragt beim Start danach (Standard: nein); die Löschbefehle nennt es dann am Ende.
 
 ## Voraussetzungen
 
@@ -56,7 +56,7 @@ Preflight (`--preflight-only`): Node ≥ 20, git, gh, Squad CLI ≥ 2.0.0, optio
 
 ## Repository und Squad
 
-Phase `repo`: privates Testrepo anlegen und klonen, Token des aktiven Accounts nach Rückfrage als Secret `HEROES_PROJECT_TOKEN` setzen, Labels `squad`, `squad:<member>` und `go:yes` anlegen. Phase `squad`: `squad init`, `squad upgrade`. Erwartet: Repo existiert, Squad-Marker ≥ 2.0.0.
+Phase `repo`: privates Testrepo anlegen und klonen, Token des aktiven Accounts nach Rückfrage als Secret `HEROES_PROJECT_TOKEN` setzen, Labels `squad`, `squad:<member>`, `go:yes`, `go:no` und `go:needs-research` anlegen. Phase `squad`: `squad init`, `squad upgrade`. Erwartet: Repo existiert, Squad-Marker ≥ 2.0.0.
 
 ## Plugin und Companion installieren
 
@@ -64,7 +64,7 @@ Phase `plugin`: `squad plugin validate`, `dry-run`, `install`, `enable`, `verify
 
 ## Project und Board-Sync
 
-Phase `project-manual`: das Script pausiert und erklärt die manuellen Schritte (sechs Built-in-Workflows deaktivieren, „Item added to project“ auf Set Status → Backlog, Spalten `Done`/`Cancelled` ausblenden); ohne TTY braucht es `--yes-manual`. Erwartet: Bestätigung der Schritte.
+Phase `project-manual`: das Script pausiert und erklärt die manuellen Schritte (sechs Built-in-Workflows deaktivieren, „Item added to project“ auf Set Status → Backlog, Spalten `Done`/`Cancelled` ausblenden, Labels in der Board-Ansicht sichtbar); ohne TTY braucht es `--yes-manual`. Danach prüft das Script per GraphQL, dass kein Built-in-Workflow mehr aktiv ist (sonst Fehler, auch mit `--yes-manual`), dass die Board-Ansicht das Feld `Labels` zeigt und nach `Status` gruppiert (der Installer setzt das per API; weicht es ab, gibt es eine Pause `view-labels`). Nicht per API prüfbar: das Ziel von „Item added to project“ und „Pull request linked to issue“.
 
 ## Issue anlegen
 
@@ -73,19 +73,19 @@ Phase `issue`: Issue aus `docs/de/testplan-snake-issue.md` mit den Labels `squad
 ## Flows durchlaufen
 
 - Phase `reqeng`: Status `Needs Research` setzen, `start-reqeng IS<n>`; Erwartet: Status bleibt `Needs Research`.
-- Phase `approve`: Label `go:yes` und Status `Ready to Implement` setzen (Mensch-Schritt); Erwartet: Status `Ready to Implement`.
-- Phase `work`: `start-work IS<n>` (Stage `stubs` mit deterministischem Ersatz, `real` mit `mai-code-2`); Erwartet: Status `In Progress`, offener Draft-PR, Snake-Dateien im Worktree, `npm test` grün, `npm run dev` startet (im Hintergrund auf freiem Port, `PORT` gesetzt) und liefert `index.html`; der Server wird danach beendet.
+- Phase `approve`: doppelte Freigabe. Das Script setzt in der Rolle von Tony (Lead) das Label `go:yes` (entfernt `go:no`/`go:needs-research`); der Mensch setzt den Status `Ready to Implement` (im automatischen Modus ersetzt das Script den Menschen per API). Erwartet: Label `go:yes` und Status `Ready to Implement`; `start-work` startet nur mit beidem.
+- Phase `work`: `start-work IS<n>` (Stage `stubs` mit deterministischem Ersatz, `real` mit `mai-code-2`); Erwartet: Status `In Progress`, offener Draft-PR, Snake-Dateien im Worktree, `npm test` grün, `npm run dev` startet (im Hintergrund auf freiem Port, `PORT` gesetzt), liefert `index.html` samt aller referenzierten Skripte und Styles und das Spiel ist spielbar (Tastendruck bewegt die Schlange, Schleife läuft); der Server wird danach beendet.
 - Phase `pr`: das Script setzt `release:no` (`gh pr edit --add-label`; im interaktiven Modus tut das der Mensch), `gh pr ready`, wartet auf den durch das Label neu gestarteten Lauf von `heroes-release-label.yml` (nicht auf den alten, fehlgeschlagenen) und dann `gh pr checks --watch`; Erwartet: Checks grün. Das Release-Gate verlangt genau eines von `release:yes`/`release:no`; `release:no` verlangt dieselbe `package.json`-Version wie der Merge-Base.
-- Phase `review`: mit `--reviewer-account` Einladung, Reviewer-Anfrage, `start-review IS<n>` und Approve; ohne Account ein Kommentar-Review und `start-review` entfällt (Meldung).
+- Phase `review`: Voraussetzung wird geprüft (Issue `In Progress`, PR kein Draft). Mit `--reviewer-account` Einladung, Reviewer-Anfrage, `start-review IS<n>` und Approve (Stubs approven selbst, `real` ein Mensch oder per API); ohne Account lehnt das Gate den PR-Autor ab (wird erwartet und geloggt), danach ein Kommentar-Review als Ersatz. `start-review` schreibt keinen Status; der Status bleibt `In Progress`.
 - Phase `merge`: `gh pr merge --squash` (`--admin`), sonst manueller Merge nach Pause; Erwartet: PR `MERGED`.
 
 ## Board-Status und Sync
 
-Phase `sync`: wartet auf den Lauf von `heroes-sync-project-board.yml` und beobachtet ihn (`gh run watch`); Erwartet: Status `In Review`. Schlägt der Lauf fehl, bietet das Script nach Rückfrage das manuelle Weitermachen an. Phase `statuses`: setzt nacheinander `Blocked`, `Cancelled`, `Done` und prüft jeden per GraphQL.
+Phase `sync`: wartet auf den Lauf von `heroes-sync-project-board.yml` und beobachtet ihn (`gh run watch`); Erwartet: Status `In Review` automatisch, nach 20 s weiterhin `In Review` (kein Built-in-Workflow überschreibt ihn). Schlägt der Lauf fehl, bietet das Script nach Rückfrage das manuelle Weitermachen an. Phase `statuses`: erwartet `In Review`; danach setzt ein Mensch `Done` (im automatischen Modus per API als Stellvertreter), das Script prüft es per GraphQL. Kein Flow und kein Workflow schreibt `Done` oder `Cancelled`.
 
 ## Snake prüfen
 
-Phase `verify`: `main` aktualisieren, `src/snake.mjs` und `src/snake.test.mjs` prüfen, `npm ci` (`npm install`, falls das Repo kein Lockfile hat), `npm test`, PR `MERGED`, Status `Done`, `npm run dev` auf `main` starten (im Hintergrund, freier Port) und `index.html` abrufen, Server beenden. Erwartet: alles grün; die Browser-Sichtprüfung des manuellen Plans entfällt. Bei einem behaltenen Lauf (`--keep`) nennt das Script am Ende, wie du das Spiel spielst: `cd <Repo> && npm run dev`, dann `http://localhost:5173` im Browser öffnen.
+Phase `verify`: frischer Klon von `main` (`<Arbeitsverzeichnis>/<Name>_verify`; der Haupt-Checkout bleibt unberührt, ein dort liegendes, nicht versioniertes `package-lock.json` würde sonst `git pull --ff-only` abbrechen), `src/snake.mjs` und `src/snake.test.mjs` prüfen, `npm ci` (`npm install`, falls das Repo kein Lockfile hat), `npm test`, PR `MERGED`, Status `Done`, Dev-Check auf dem gemergten `main` (`npm run dev` im Hintergrund, freier Port, Seite samt Assets, Spielbarkeit), Server beenden. Erwartet: alles grün; die Browser-Sichtprüfung des manuellen Plans entfällt. Bei einem behaltenen Lauf (`--keep`) nennt das Script am Ende Befehl und URL zum Spielen: `cd <Name>_verify && npm run dev`, dann die ausgegebene URL (Standard `http://localhost:5173`) im Browser öffnen.
 
 ## Aufräumen
 
@@ -131,13 +131,13 @@ Der Account braucht die Scopes `repo`, `project` und `delete_repo`; fehlen sie, 
 | Project-Einstellungen | Settings > Workflows (Klicks) | Phase `project-manual` (Anleitung, Pause; `--yes-manual`) |
 | Issue | `gh issue create`, `gh project item-add` | Phase `issue` |
 | ReqEng | `start-reqeng IS<n>` | Phase `reqeng` |
-| Freigabe `go:yes`, Ready to Implement | Mensch | Phase `approve` |
+| Freigabe `go:yes` (Tony), Ready to Implement (Mensch) | Label und Board | Phase `approve` (Script setzt `go:yes` als Tony, Mensch das Board) |
 | Work und Draft-PR | `start-work IS<n>` | Phase `work` |
 | PR bereit, Checks | `gh pr edit --add-label release:no`, `gh pr ready`, `gh pr checks --watch` | Phase `pr` |
-| Review | `start-review IS<n>` als zweiter Account | Phase `review` (`--reviewer-account`, sonst Kommentar; ruft `start-review IS<n>` auf) |
+| Review | `start-review IS<n>` als zweiter Account | Phase `review` (Voraussetzung In Progress und kein Draft; `--reviewer-account`, sonst Ablehnung des Autors und Kommentar; ruft `start-review IS<n>` auf) |
 | Merge | `gh pr merge --squash` | Phase `merge` (`--admin`) |
-| Sync auf `In Review` | `gh run list`, Board prüfen | Phase `sync` |
-| Blocked, Cancelled, Done | Mensch im Board | Phase `statuses` |
-| Snake prüfen | `npm test`, `npm run dev`, Browser | Phase `verify` (Tests, Dev-Server liefert die Seite; Spielen im Browser von Hand) |
+| Sync auf `In Review` (automatisch) | `gh run list`, Board prüfen | Phase `sync` |
+| Done | Mensch im Board | Phase `statuses` |
+| Snake prüfen | `npm test`, `npm run dev`, Browser | Phase `verify` (frischer Klon, Tests, Dev-Check; Spielen im Browser von Hand) |
 | Aufräumen | `gh repo delete` usw. | automatisch am Ende (außer `--keep`) |
 | alle Mensch-Schritte (Board, Flows, Review, Merge) | von Hand | `--interactive`: Pausen mit Erklärung und Prüfung |
