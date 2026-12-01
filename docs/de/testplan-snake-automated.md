@@ -91,6 +91,8 @@ Phase `verify`: `main` aktualisieren, `src/snake.mjs` und `src/snake.test.mjs` p
 
 Repo, Project, Arbeitsverzeichnis, Worktrees und tmux-Sitzungen dieses Laufs werden am Ende gelöscht, auch bei Abbruch oder Fehler (außer mit `--keep`, dann nennt das Script die Löschbefehle).
 
+Fortsetzen eines behaltenen Laufs: `npm run e2e -- --resume NAME --stage real --interactive --keep` (NAME steht im Log und in `e2e-logs/state-NAME.json`; bereits erledigte Phasen werden übersprungen). Schreibzugriffe auf das Project (`item-add`, `item-edit`) wiederholt das Script bei vorübergehenden GitHub-Fehlern („temporary conflict … Please try again“, 5xx, Secondary Rate Limit) bis zu 5-mal mit Backoff und fügt ein Issue, das schon im Project ist, nicht erneut hinzu. Die Phase `issue` legt bei `--resume` kein zweites Issue an, sondern verwendet das gespeicherte.
+
 ## Gegenüberstellung
 
 | Schritt | manuell | automatisiert (`npm run e2e`) |

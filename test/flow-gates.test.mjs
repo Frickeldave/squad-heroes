@@ -84,6 +84,31 @@ test('status write sends the option id of the target status; scope check needs p
   assert.doesNotThrow(scoped("'repo', 'project'"));
 });
 
+test('status write retries transient Project conflicts with backoff and keeps permanent errors', () => {
+  const conflict = { status: 1, stdout: '', stderr: 'GraphQL: Your attempt to move this item created a temporary conflict. Please try again.' };
+  const found = gates.readIssueStatus(fakeGh().gh, config, 5);
+  const run = (answers) => {
+    const delays = [];
+    const logs = [];
+    let writes = 0;
+    const gh = (args) => (args.join(' ').includes('updateProjectV2ItemFieldValue') ? answers[Math.min(writes++, answers.length - 1)] : ok({}));
+    const call = () => gates.writeIssueStatus(gh, found.item, 'In Progress', { sleep: (ms) => delays.push(ms), log: (line) => logs.push(line) });
+    return { call, delays, logs, writes: () => writes };
+  };
+  const recovered = run([conflict, conflict, ok({})]);
+  recovered.call();
+  assert.deepEqual([recovered.writes(), recovered.delays], [3, [1000, 2000]]);
+  assert.equal(recovered.logs.length, 2);
+  const exhausted = run([conflict]);
+  assert.throws(exhausted.call, /temporary conflict/u);
+  assert.deepEqual([exhausted.writes(), exhausted.delays], [5, [1000, 2000, 4000, 8000]]);
+  const permanent = run([{ status: 1, stdout: '', stderr: 'GraphQL: Could not resolve to a node' }]);
+  assert.throws(permanent.call, /Could not resolve/u);
+  assert.deepEqual([permanent.writes(), permanent.delays], [1, []]);
+  for (const text of ['secondary rate limit', 'HTTP 502: Bad Gateway', 'HTTP 503']) assert.equal(gates.isTransientGhError(text), true, text);
+  for (const text of ['Could not resolve to a node', 'HTTP 404: Not Found', 'HTTP 403: Forbidden']) assert.equal(gates.isTransientGhError(text), false, text);
+});
+
 test('branch slugs, branch names and canonical worktree and tmux names', () => {
   assert.equal(workspace.normalizeBranchSlug('Fix_Login'), 'fix-login');
   assert.equal(workspace.normalizeBranchSlug('Fix Login!'), null);

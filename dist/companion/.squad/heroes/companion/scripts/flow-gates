@@ -22,6 +22,31 @@ export function defaultGh(args) {
   return { status: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 }
 
+// GitHub answers concurrent Project writes with transient errors ("Your attempt to move this item created a temporary conflict.
+// Please try again."), 5xx responses and secondary rate limits. Only these are retried; everything else fails at once.
+const TRANSIENT_GH_ERROR = /temporary conflict|please try again|try again later|secondary rate limit|abuse detection|\b50[0234]\b|bad gateway|service unavailable|gateway time-?out|timed? ?out|ETIMEDOUT|ECONNRESET|EAI_AGAIN/iu;
+
+export function isTransientGhError(text) {
+  return TRANSIENT_GH_ERROR.test(String(text ?? ''));
+}
+
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+// Runs `run` (returns { status, stdout, stderr }) up to `attempts` times with exponential backoff while it fails transiently.
+// Returns the last result unchanged, so a permanent failure keeps its original error.
+export function retryTransient(run, { attempts = 5, baseMs = 1000, maxMs = 8000, sleep = sleepSync, log = (line) => console.error(line), label = 'gh' } = {}) {
+  let result;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    result = run(attempt);
+    if (result.status === 0 || !isTransientGhError(`${result.stderr}\n${result.stdout}`)) return result;
+    if (attempt === attempts) break;
+    const delay = Math.min(maxMs, baseMs * 2 ** (attempt - 1));
+    log(`${label}: transient error (attempt ${attempt}/${attempts}), retrying in ${delay} ms: ${redact(result.stderr || result.stdout).trim().split(/\r?\n/u)[0]}`);
+    sleep(delay);
+  }
+  return result;
+}
+
 export function ghJson(gh, args, what) {
   const result = gh(args);
   if (result.status !== 0) throw new Error(`${what} failed. ${redact(result.stderr).trim()}`.trim());
@@ -104,15 +129,15 @@ export function readIssueStatus(gh, config, issue) {
   return { kind: 'status', status, item: items[0], board };
 }
 
-export function writeIssueStatus(gh, item, desired) {
+export function writeIssueStatus(gh, item, desired, retry = {}) {
   const field = item?.project?.field;
   const optionId = field?.options?.find((option) => option.name === desired)?.id;
   if (!field?.id || !optionId) throw new Error(`The Project is missing the Status option "${desired}".`);
   const mutation = 'mutation($p:ID!,$i:ID!,$f:ID!,$o:String!){updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:{singleSelectOptionId:$o}}){projectV2Item{id}}}';
-  const result = gh([
+  const result = retryTransient(() => gh([
     'api', 'graphql', '-f', `query=${mutation}`,
     '-F', `p=${item.project.id}`, '-F', `i=${item.id}`, '-F', `f=${field.id}`, '-F', `o=${optionId}`,
-  ]);
+  ]), { label: 'Project status write', ...retry });
   if (result.status !== 0) throw new Error(`Failed to set the status to "${desired}". ${redact(result.stderr).trim()}`);
 }
 

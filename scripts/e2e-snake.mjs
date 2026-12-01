@@ -4,8 +4,9 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, w
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
+import { retryTransient } from '../.squad/heroes/companion/scripts/flow-gates.mjs';
 import {
-  BUILTIN_WORKFLOWS, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, UsageError, defaultRun, guardCleanupTarget,
+  BUILTIN_WORKFLOWS, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
   parseArgs, preflightPassed, redact, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
   teamMemberSlug, timestampName,
 } from './e2e-helpers.mjs';
@@ -35,6 +36,13 @@ function main_run(ctx, command, args, options = {}) {
 
 function must(ctx, command, args, options = {}) {
   const result = main_run(ctx, command, args, options);
+  if (result.status !== 0) throw new PhaseError(`${command} ${args.slice(0, 3).join(' ')} schlug fehl (Exit ${result.status}): ${redact(result.stderr || result.stdout).trim().split('\n').slice(-3).join(' | ')}`);
+  return result;
+}
+
+// Like must(), for Project writes: transient GitHub conflicts are retried with backoff, each attempt is logged.
+function mustRetry(ctx, command, args) {
+  const result = retryTransient(() => main_run(ctx, command, args), { log: say, label: `${command} ${args.slice(0, 2).join(' ')}` });
   if (result.status !== 0) throw new PhaseError(`${command} ${args.slice(0, 3).join(' ')} schlug fehl (Exit ${result.status}): ${redact(result.stderr || result.stdout).trim().split('\n').slice(-3).join(' | ')}`);
   return result;
 }
@@ -138,7 +146,7 @@ function setStatus(ctx, name) {
   const info = projectInfo(ctx);
   const { item } = readStatus(ctx);
   if (!item) throw new PhaseError('Das Issue ist nicht im Project.');
-  must(ctx, 'gh', ['project', 'item-edit', '--id', item, '--project-id', info.id, '--field-id', info.fieldId, '--single-select-option-id', info.options[name]]);
+  mustRetry(ctx, 'gh', ['project', 'item-edit', '--id', item, '--project-id', info.id, '--field-id', info.fieldId, '--single-select-option-id', info.options[name]]);
   say(`  (Mensch-Schritt per API) Status → ${name}`);
 }
 
@@ -253,12 +261,23 @@ const phases = {
     const english = ctx.options.language === 'en';
     const body = path.join(heroesDir, `docs/${ctx.options.language}/testplan-snake-issue.md`);
     const title = english ? 'Implement a browser-based Snake game' : 'Browserbasiertes Snake-Spiel implementieren';
-    const url = must(ctx, 'gh', ['issue', 'create', '--repo', slug(ctx), '--title', title,
-      '--body-file', body, '--label', 'squad', '--label', `squad:${ctx.state.member}`, '--assignee', '@me']).stdout.trim();
-    ctx.state.issue = Number(url.match(/\/issues\/(\d+)/u)?.[1]);
-    if (!ctx.state.issue) throw new PhaseError(`Issue-Nummer nicht lesbar: ${url}`);
-    saveState(ctx.state);
-    must(ctx, 'gh', ['project', 'item-add', String(ctx.state.project), '--owner', ctx.owner, '--url', url]);
+    // A resumed run reuses the issue created before the failing project step instead of opening a second one.
+    const known = ctx.state.issue ? main_run(ctx, 'gh', ['issue', 'view', String(ctx.state.issue), '--repo', slug(ctx), '--json', 'url']) : null;
+    let url = known?.status === 0 ? JSON.parse(known.stdout).url : null;
+    if (url) say(`  Issue #${ctx.state.issue} existiert bereits, wird wiederverwendet.`);
+    else {
+      url = must(ctx, 'gh', ['issue', 'create', '--repo', slug(ctx), '--title', title,
+        '--body-file', body, '--label', 'squad', '--label', `squad:${ctx.state.member}`, '--assignee', '@me']).stdout.trim();
+      ctx.state.issue = Number(url.match(/\/issues\/(\d+)/u)?.[1]);
+      if (!ctx.state.issue) throw new PhaseError(`Issue-Nummer nicht lesbar: ${url}`);
+      saveState(ctx.state);
+    }
+    const added = addIssueToProject({
+      run: (command, args) => main_run(ctx, command, args), project: ctx.state.project, owner: ctx.owner,
+      repo: ctx.state.name, issue: ctx.state.issue, url, retry: { log: say },
+    });
+    if (added.present) say(`  Issue #${ctx.state.issue} ist bereits im Project #${ctx.state.project}, kein erneutes Hinzufügen.`);
+    if (added.status !== 0) throw new PhaseError(`gh project item-add ${ctx.state.project} schlug fehl (Exit ${added.status}): ${redact(added.stderr || added.stdout).trim().split('\n').slice(-3).join(' | ')}`);
     try { await assertStatus(ctx, 'Backlog', { wait: 30_000 }); } catch (error) {
       if (ctx.options.interactive) {
         say(`  ! ${error.message} "Item added to project" setzt Backlog offenbar nicht.`);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  UsageError, parseArgs, parseScopes, preflightPassed, redact, refreshCommand, renderPreflight, renderResults,
+  UsageError, addIssueToProject, parseArgs, parseScopes, preflightPassed, redact, refreshCommand, renderPreflight, renderResults,
   runPreflight, semverAtLeast, statusFromIssueQuery, teamMemberSlug, timestampName, guardCleanupTarget,
 } from '../scripts/e2e-helpers.mjs';
 
@@ -143,4 +143,66 @@ test('--preflight-only with the fake gh reports problems in one report and calls
     assert.match(result.stdout, /nichts angelegt/u);
     assert.doesNotMatch(readFileSync(log, 'utf8'), /"create"|createProjectV2|"delete"/u);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+const ISSUE_URL = 'https://github.com/o/r/issues/1';
+const CONFLICT = fail('GraphQL: Your attempt to move this item created a temporary conflict. Please try again. (addProjectV2ItemById)');
+
+// Fake gh for the Project add: `adds` are the answers to item-add in order; `members` the item-list contents per call.
+function fakeProject({ adds = [ok()], members = [[]] } = {}) {
+  const calls = [];
+  let lists = 0;
+  let addCount = 0;
+  const run = (command, args) => {
+    calls.push(args.slice(0, 2).join(' '));
+    if (args[1] === 'item-list') return ok(JSON.stringify({ items: members[Math.min(lists++, members.length - 1)] }));
+    if (args[1] === 'item-add') return adds[Math.min(addCount++, adds.length - 1)];
+    throw new Error(`unexpected gh call: ${args.join(' ')}`);
+  };
+  return { run, calls, adds: () => addCount };
+}
+const present = [{ id: 'I1', content: { number: 1, repository: 'O/R', url: ISSUE_URL } }];
+const add = (project, extra = {}) => {
+  const delays = [];
+  const result = addIssueToProject({ run: project.run, project: 12, owner: 'o', repo: 'r', issue: 1, url: ISSUE_URL, retry: { sleep: (ms) => delays.push(ms), log: () => {}, ...extra } });
+  return { result, delays };
+};
+
+test('addIssueToProject retries a transient conflict and then succeeds', () => {
+  const project = fakeProject({ adds: [CONFLICT, CONFLICT, ok()] });
+  const { result, delays } = add(project);
+  assert.deepEqual([result.status, result.present, project.adds(), delays], [0, false, 3, [1000, 2000]]);
+});
+
+test('addIssueToProject treats an add that went through despite the conflict as done and does not add twice', () => {
+  const project = fakeProject({ adds: [CONFLICT], members: [[], present] });
+  const { result } = add(project);
+  assert.deepEqual([result.status, result.present, project.adds()], [0, true, 1]);
+});
+
+test('addIssueToProject does not re-add an issue that is already an item', () => {
+  const project = fakeProject({ members: [present] });
+  const { result, delays } = add(project);
+  assert.deepEqual([result.status, result.present, project.adds(), delays], [0, true, 0, []]);
+});
+
+test('addIssueToProject fails with the original error after the last attempt', () => {
+  const project = fakeProject({ adds: [CONFLICT] });
+  const { result, delays } = add(project, { attempts: 4 });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /temporary conflict/u);
+  assert.deepEqual([project.adds(), delays], [4, [1000, 2000, 4000]]);
+});
+
+test('addIssueToProject does not retry permanent errors', () => {
+  const project = fakeProject({ adds: [fail('GraphQL: Could not resolve to a ProjectV2 with the number 12.')] });
+  const { result, delays } = add(project);
+  assert.deepEqual([result.status, project.adds(), delays], [1, 1, []]);
+});
+
+test('addIssueToProject still adds when the item list is unreadable', () => {
+  const project = fakeProject();
+  const run = (command, args) => (args[1] === 'item-list' ? fail('boom') : project.run(command, args));
+  const result = addIssueToProject({ run, project: 12, owner: 'o', repo: 'r', issue: 1, url: ISSUE_URL, retry: { sleep: () => {}, log: () => {} } });
+  assert.deepEqual([result.status, project.adds()], [0, 1]);
 });

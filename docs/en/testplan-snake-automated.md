@@ -91,6 +91,8 @@ Phase `verify`: update `main`, check `src/snake.mjs` and `src/snake.test.mjs`, `
 
 Repo, Project, working directory, worktrees, and tmux sessions of this run are deleted at the end, also after an abort or failure (except with `--keep`, where the script prints the delete commands).
 
+Resuming a kept run: `npm run e2e -- --resume NAME --stage real --interactive --keep` (NAME is in the log and in `e2e-logs/state-NAME.json`; finished phases are skipped). Project writes (`item-add`, `item-edit`) are retried up to 5 times with backoff on transient GitHub errors ("temporary conflict … Please try again", 5xx, secondary rate limit), and an issue that is already on the Project is not added again. On `--resume` the `issue` phase reuses the stored issue instead of creating a second one.
+
 ## Comparison
 
 | Step | manual | automated (`npm run e2e`) |

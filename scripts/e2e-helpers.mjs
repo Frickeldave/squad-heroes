@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync, statfsSync } from 'node:fs';
 import path from 'node:path';
+import { retryTransient } from '../.squad/heroes/companion/scripts/flow-gates.mjs';
 
 export const DEFAULT_ACCOUNT = 'Frickeldave';
 export const REQUIRED_SCOPES = ['repo', 'project', 'delete_repo', 'workflow'];
@@ -240,4 +241,24 @@ export function guardCleanupTarget(workdir, target) {
   const root = path.resolve(workdir);
   const resolved = path.resolve(target);
   return resolved !== root && resolved.startsWith(`${root}${path.sep}`);
+}
+
+// Adds an issue to a Project idempotently: skips the add when the issue is already an item and re-checks before every retry,
+// because a transient "temporary conflict" can mean the add went through. Returns { status, stderr, stdout, present }.
+export function addIssueToProject({ run = defaultRun, project, owner, repo, issue, url, retry = {} }) {
+  const wanted = `${owner}/${repo}`.toLowerCase();
+  const isMember = () => {
+    const listed = run('gh', ['project', 'item-list', String(project), '--owner', owner, '--limit', '10000', '--format', 'json']);
+    if (listed.status !== 0) return false;
+    try {
+      return (JSON.parse(listed.stdout).items ?? []).some(({ content }) => content?.url === url
+        || (Number(content?.number) === Number(issue) && String(content?.repository ?? '').toLowerCase() === wanted));
+    } catch { return false; }
+  };
+  let present = false;
+  const result = retryTransient(() => {
+    if (isMember()) { present = true; return { status: 0, stdout: '', stderr: '' }; }
+    return run('gh', ['project', 'item-add', String(project), '--owner', owner, '--url', url]);
+  }, { label: 'gh project item-add', ...retry });
+  return { ...result, present };
 }
