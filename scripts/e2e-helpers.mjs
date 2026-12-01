@@ -1,7 +1,7 @@
 // Pure helpers of scripts/e2e-snake.mjs (argument parsing, preflight, reports). No side effects except
 // through the injected `run` function, so they can be tested with a fake gh.
 import { spawnSync } from 'node:child_process';
-import { accessSync, constants, existsSync, statfsSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { retryTransient } from '../.squad/heroes/companion/scripts/flow-gates.mjs';
 
@@ -96,6 +96,8 @@ Läuft NICHT in npm run check und nicht in CI.
   --language de|en         Sprache von Companion und Issue-Vorlage (Standard de)
   --name NAME              Repo-Name (Standard squad-heroes-e2e-<Zeitstempel>)
   --help
+
+Alte Versuche aufräumen (Repos, Projects, Arbeitsverzeichnisse, Logs): npm run e2e:cleanup -- --help
 
 Ohne TTY braucht jede Rückfrage ihren Schalter (--yes-manual, --switch-account, --admin); --interactive braucht ein TTY.
 Exit-Code: 0 ok, 1 Phase fehlgeschlagen, 2 Voraussetzung rot, 64 Aufruffehler.
@@ -235,6 +237,26 @@ export function teamMemberSlug(teamMarkdown) {
 
 export function redact(text) {
   return String(text).replace(/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github[_]pat[_][A-Za-z0-9_]{20,})\b/gu, '[redacted]');
+}
+
+// A run holds e2e-logs/lock-NAME.json while it is active, so `npm run e2e:cleanup` never removes a running attempt.
+export const lockPath = (logDir, name) => path.join(logDir, `lock-${name}.json`);
+
+export function writeLock(logDir, name, { pid = process.pid, now = new Date() } = {}) {
+  writeFileSync(lockPath(logDir, name), `${JSON.stringify({ pid, startedAt: now.toISOString() })}\n`);
+}
+
+export function removeLock(logDir, name) {
+  rmSync(lockPath(logDir, name), { force: true });
+}
+
+export function readLock(file) {
+  try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; }
+}
+
+export function pidAlive(pid) {
+  if (!Number.isInteger(pid) || pid < 1) return false;
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
 }
 
 export function guardCleanupTarget(workdir, target) {

@@ -93,6 +93,32 @@ Repo, Project, working directory, worktrees, and tmux sessions of this run are d
 
 Resuming a kept run: `npm run e2e -- --resume NAME --stage real --interactive --keep` (NAME is in the log and in `e2e-logs/state-NAME.json`; finished phases are skipped). Project writes (`item-add`, `item-edit`) are retried up to 5 times with backoff on transient GitHub errors ("temporary conflict … Please try again", 5xx, secondary rate limit), and an issue that is already on the Project is not added again. On `--resume` the `issue` phase reuses the stored issue instead of creating a second one.
 
+### Clean up old attempts (`npm run e2e:cleanup`)
+
+Failed attempts, `--keep` runs, and aborted runs leave repos, Projects, working directories, and logs behind. `scripts/e2e-cleanup.mjs` finds them on its own and removes them locally and remotely:
+
+```bash
+npm run e2e:cleanup -- --dry-run                     # only list
+npm run e2e:cleanup                                  # show the plan, ask [y/N] (default No), then delete
+npm run e2e:cleanup -- --yes --older-than 1d         # no prompt, only attempts older than 1 day
+npm run e2e:cleanup -- --only squad-heroes-e2e-20261201112732 --switch-account --yes
+```
+
+Sources: `e2e-logs/` (log, state, lock), `e2e-work/<name>`, repos and Projects of the E2E account (`Frickeldave`; Project title = repo name), tmux sessions and worktrees located in `e2e-work/<name>`. The repo secret disappears with the repo.
+
+Safety: only names matching **exactly** `squad-heroes-e2e-<YYYYMMDDHHMMSS>` are touched, only on the E2E account, and only private repos; `squad-heroes`, `squad-heroes-snake`, other accounts, or organizations stay untouched. A running attempt (`e2e-logs/lock-NAME.json` with a live process; the E2E script creates the file) is skipped. If the remote traces cannot be listed, nothing is deleted. Single failures do not stop the run; logs and state of an attempt that was not fully removed stay in place.
+
+| Switch | Effect |
+| --- | --- |
+| `--dry-run` | only list, delete nothing |
+| `--yes` | skip the prompt (required without a TTY) |
+| `--only NAME` | only this attempt (repeatable or comma-separated) |
+| `--older-than DURATION` | only attempts older than `30m`, `12h`, `2d`, `1w` (age from the timestamp in the name) |
+| `--local-only`, `--remote-only` | local traces only or remote traces only |
+| `--account NAME`, `--switch-account` | E2E account (default `Frickeldave`); run `gh auth switch -u NAME` itself when the active account is wrong and restore the previous account afterwards |
+
+The account needs the scopes `repo`, `project`, and `delete_repo`; if they are missing, the script only prints the command (it never runs `gh auth refresh`) and deletes nothing. Exit code: 0 ok, 1 something remained (repeat the call, the script is idempotent), 2 prerequisite red, 64 usage error.
+
 ## Comparison
 
 | Step | manual | automated (`npm run e2e`) |

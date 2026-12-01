@@ -93,6 +93,32 @@ Repo, Project, Arbeitsverzeichnis, Worktrees und tmux-Sitzungen dieses Laufs wer
 
 Fortsetzen eines behaltenen Laufs: `npm run e2e -- --resume NAME --stage real --interactive --keep` (NAME steht im Log und in `e2e-logs/state-NAME.json`; bereits erledigte Phasen werden übersprungen). Schreibzugriffe auf das Project (`item-add`, `item-edit`) wiederholt das Script bei vorübergehenden GitHub-Fehlern („temporary conflict … Please try again“, 5xx, Secondary Rate Limit) bis zu 5-mal mit Backoff und fügt ein Issue, das schon im Project ist, nicht erneut hinzu. Die Phase `issue` legt bei `--resume` kein zweites Issue an, sondern verwendet das gespeicherte.
 
+### Alte Versuche aufräumen (`npm run e2e:cleanup`)
+
+Fehlversuche, `--keep`-Läufe und abgebrochene Läufe hinterlassen Repos, Projects, Arbeitsverzeichnisse und Logs. `scripts/e2e-cleanup.mjs` findet sie selbst und entfernt sie lokal und remote:
+
+```bash
+npm run e2e:cleanup -- --dry-run                     # nur auflisten
+npm run e2e:cleanup                                  # Plan zeigen, Rückfrage [j/N] (Standard Nein), dann löschen
+npm run e2e:cleanup -- --yes --older-than 1d         # ohne Rückfrage, nur Versuche älter als 1 Tag
+npm run e2e:cleanup -- --only squad-heroes-e2e-20261201112732 --switch-account --yes
+```
+
+Quellen: `e2e-logs/` (Log, State, Lock), `e2e-work/<Name>`, Repos und Projects des E2E-Accounts (`Frickeldave`; Project-Titel = Repo-Name), tmux-Sessions und Worktrees, die in `e2e-work/<Name>` liegen. Der Repo-Secret verschwindet mit dem Repo.
+
+Sicherheit: Angefasst werden nur Namen, die **exakt** auf `squad-heroes-e2e-<YYYYMMDDHHMMSS>` passen, nur beim E2E-Account und nur private Repos; `squad-heroes`, `squad-heroes-snake`, andere Accounts oder Organisationen bleiben unberührt. Ein laufender Versuch (`e2e-logs/lock-NAME.json` mit lebendem Prozess; das E2E-Script legt die Datei an) wird übersprungen. Ist das Listen der Remote-Spuren nicht möglich, wird nichts gelöscht. Einzelne Fehler stoppen den Lauf nicht; Logs und State eines nicht vollständig entfernten Versuchs bleiben liegen.
+
+| Schalter | Wirkung |
+| --- | --- |
+| `--dry-run` | nur auflisten, nichts löschen |
+| `--yes` | Rückfrage überspringen (ohne TTY Pflicht) |
+| `--only NAME` | nur diesen Versuch (mehrfach oder kommagetrennt) |
+| `--older-than DAUER` | nur Versuche älter als `30m`, `12h`, `2d`, `1w` (Alter laut Zeitstempel im Namen) |
+| `--local-only`, `--remote-only` | nur lokale bzw. nur Remote-Spuren |
+| `--account NAME`, `--switch-account` | E2E-Account (Standard `Frickeldave`); bei falschem aktivem Account selbst `gh auth switch -u NAME` ausführen und danach den vorherigen Account wiederherstellen |
+
+Der Account braucht die Scopes `repo`, `project` und `delete_repo`; fehlen sie, nennt das Script nur den Befehl (`gh auth refresh` führt es nie aus) und löscht nichts. Exit-Code: 0 ok, 1 etwas blieb übrig (Aufruf wiederholen, das Script ist idempotent), 2 Voraussetzung rot, 64 Aufruffehler.
+
 ## Gegenüberstellung
 
 | Schritt | manuell | automatisiert (`npm run e2e`) |

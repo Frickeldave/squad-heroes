@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { retryTransient } from '../.squad/heroes/companion/scripts/flow-gates.mjs';
 import {
   BUILTIN_WORKFLOWS, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
-  parseArgs, preflightPassed, redact, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
-  teamMemberSlug, timestampName,
+  parseArgs, preflightPassed, redact, removeLock, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
+  teamMemberSlug, timestampName, writeLock,
 } from './e2e-helpers.mjs';
 import { PauseAborted, buildStep, humanPause, interactiveProblem, introLines, keepOffer } from './e2e-interactive.mjs';
 
@@ -460,10 +460,11 @@ async function scenario(options, stage, resumeState) {
   }
   const rows = [];
   let aborted = false;
-  const onSignal = (signal) => { aborted = true; say(`\n${signal} empfangen – räume auf.`); cleanup(state, options); process.exit(130); };
+  const onSignal = (signal) => { aborted = true; say(`\n${signal} empfangen – räume auf.`); cleanup(state, options); removeLock(logDir, name); process.exit(130); };
   process.once('SIGINT', onSignal);
   process.once('SIGTERM', onSignal);
   let code = 0;
+  writeLock(logDir, name);
   try {
     say(`\n=== Stage ${stage}: ${slug(ctx)} ===`);
     for (const [index, phase] of PHASES.entries()) {
@@ -491,6 +492,7 @@ async function scenario(options, stage, resumeState) {
       if (code !== 0 && !options.keep) say('\nFehler: Testrepo wird trotzdem aufgeräumt (mit --keep behalten).');
       cleanup(state, options);
     }
+    removeLock(logDir, name);
   }
   return { code, rows };
 }
