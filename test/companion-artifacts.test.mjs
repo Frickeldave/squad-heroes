@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { applyPlan, buildInstallPlan } from '../src/installer.mjs';
@@ -83,6 +83,36 @@ test('Companion installation does not create the removed passive skill', () => {
     const removedSkill = ['squad-heroes', 'flow', 'safety'].join('-');
     applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
     assert.equal(existsSync(path.join(root, '.github/skills', removedSkill, 'SKILL.md')), false);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('issue template installs as Heroes Ticket, stays idempotent and respects local edits', () => {
+  const root = fixture();
+  try {
+    const target = '.github/ISSUE_TEMPLATE/standard.yaml';
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    const installed = readFileSync(path.join(root, target), 'utf8');
+    assert.match(installed, /^name: Heroes Ticket$/mu);
+    assert.match(installed, /^description: Standard ticket for heroes development tasks$/mu);
+    assert.match(installed, /^labels: \['go:no', 'squad', 'priority:p1', 'type:feature'\]$/mu);
+    assert.doesNotMatch(installed, /CRAFT/iu);
+    for (const id of ['goal', 'technical', 'acceptance_criteria', 'scope_out_of_scope', 'affected_components', 'open_questions', 'risk']) {
+      assert.match(installed, new RegExp(`id: ${id}$`, 'mu'));
+    }
+
+    assert.equal(applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected).changed, 0);
+
+    const local = `${installed}# local edit\n`;
+    writeFileSync(path.join(root, target), local);
+    const drift = buildInstallPlan(root, options(), injected);
+    assert.deepEqual(drift.conflicts.find((entry) => entry.target === target)?.options, ['use', 'keep', 'abort']);
+    assert.throws(() => applyPlan(root, drift, {}, injected), /unresolved conflicts/u);
+    const kept = buildInstallPlan(root, options({ decisions: { [target]: 'keep' } }), injected);
+    assert.equal(kept.conflicts.length, 0);
+    applyPlan(root, kept, {}, injected);
+    assert.equal(readFileSync(path.join(root, target), 'utf8'), local);
   } finally {
     cleanup(root);
   }

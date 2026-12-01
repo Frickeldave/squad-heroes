@@ -136,7 +136,7 @@ Für ein neu vom Companion angelegtes Project konfiguriert der Installer die Sta
 ## Troubleshooting
 
 - **Squad-Version, CLI vs. Repo.** Der Flow prüft den Marker `<!-- version: X.Y.Z -->` in `.github/agents/squad.agent.md`. Ist er zu alt oder fehlt er, wird zusätzlich die CLI geprüft und der Fehler nennt beide Stände. Ist die CLI alt: `squad upgrade --self` als normaler Benutzer (nie `sudo squad`). Ist das Repository alt: `squad upgrade` im Repository.
-- **Konflikte bei Neuinstallation.** Der Installer fragt einmal für alle Konfliktdateien. „Zusammenführen“ ersetzt nur Heroes-Abschnitte (Marker) in geteilten Dateien wie `.squad/team.md`, `README.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/copilot-instructions.md` und den Workflows; Heroes-eigene Ganzdateien (Prompts, Skripte, Skills, `PR_REQUIREMENTS.md`) werden durch die Heroes-Fassung ersetzt, ohne Backup. Eigene Anpassungen daher in `.github/prompts/addon-layers/` ablegen.
+- **Konflikte bei Neuinstallation.** Der Installer fragt einmal für alle Konfliktdateien. „Zusammenführen“ ersetzt nur Heroes-Abschnitte (Marker) in geteilten Dateien wie `.squad/team.md`, `README.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/copilot-instructions.md` und den Workflows; Heroes-eigene Ganzdateien (Prompts, Skripte, Skills, `PR_REQUIREMENTS.md`, `.github/ISSUE_TEMPLATE/standard.yaml`) werden durch die Heroes-Fassung ersetzt, ohne Backup. Eigene Anpassungen daher in `.github/prompts/addon-layers/` ablegen.
 - **Update/Neuinstallation.** `squad plugin install` neu ausführen, dann den Installer erneut starten (zuerst `--dry-run`). Eine alte `.squad/heroes.json` aus einem früheren Stand vorher löschen.
 - Weitere Fehlerbilder: [Recovery](recovery.md).
 

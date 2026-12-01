@@ -34,7 +34,7 @@ currently displayed options.
 
 ## Active additions in the consumer
 
-Besides workflows and scripts, the Companion installs `.github/PULL_REQUEST_TEMPLATE.md` and `.github/copilot-instructions.md` (each as a marker section), `.github/PR_REQUIREMENTS.md`, the prompts `startreqeng`, `startwork`, `startreview`, `fixreviewcomments`, `gettimes`, and `BLUEPRINT.md` under `.github/prompts/`, the prompt layers (`addon.config.json`, `addon-layers/`), four skills under `.github/skills/` (`tmux-session-management`, `worktree-naming-conventions`, `intent-extraction-grilling`, `pr-screenshots`), `.husky/pre-push`, and the `npm run` entries in `package.json`.
+Besides workflows and scripts, the Companion installs `.github/PULL_REQUEST_TEMPLATE.md` and `.github/copilot-instructions.md` (each as a marker section), `.github/PR_REQUIREMENTS.md`, the issue form `.github/ISSUE_TEMPLATE/standard.yaml` ("Heroes Ticket", whole file), the prompts `startreqeng`, `startwork`, `startreview`, `fixreviewcomments`, `gettimes`, and `BLUEPRINT.md` under `.github/prompts/`, the prompt layers (`addon.config.json`, `addon-layers/`), four skills under `.github/skills/` (`tmux-session-management`, `worktree-naming-conventions`, `intent-extraction-grilling`, `pr-screenshots`), `.husky/pre-push`, and the `npm run` entries in `package.json`. The issue form sets the labels `squad`, `go:no`, `priority:p1`, and `type:feature`; the installer only creates `squad`, and GitHub silently ignores labels that do not exist. Create the other labels in the repository if you want to use them.
 
 ## Starting the flows
 

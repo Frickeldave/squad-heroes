@@ -35,7 +35,7 @@ wertet gesammelte Antworten nur gegen aktuell angezeigte Optionen aus.
 
 ## Aktive Ergänzungen im Consumer
 
-Neben Workflows und Skripten installiert der Companion `.github/PULL_REQUEST_TEMPLATE.md` und `.github/copilot-instructions.md` (je als Marker-Abschnitt), `.github/PR_REQUIREMENTS.md`, die Prompts `startreqeng`, `startwork`, `startreview`, `fixreviewcomments`, `gettimes` und `BLUEPRINT.md` unter `.github/prompts/`, die Prompt-Layer (`addon.config.json`, `addon-layers/`), vier Skills unter `.github/skills/` (`tmux-session-management`, `worktree-naming-conventions`, `intent-extraction-grilling`, `pr-screenshots`), `.husky/pre-push` und die `npm run`-Einträge in `package.json`.
+Neben Workflows und Skripten installiert der Companion `.github/PULL_REQUEST_TEMPLATE.md` und `.github/copilot-instructions.md` (je als Marker-Abschnitt), `.github/PR_REQUIREMENTS.md`, das Issue-Formular `.github/ISSUE_TEMPLATE/standard.yaml` („Heroes Ticket“, Ganzdatei), die Prompts `startreqeng`, `startwork`, `startreview`, `fixreviewcomments`, `gettimes` und `BLUEPRINT.md` unter `.github/prompts/`, die Prompt-Layer (`addon.config.json`, `addon-layers/`), vier Skills unter `.github/skills/` (`tmux-session-management`, `worktree-naming-conventions`, `intent-extraction-grilling`, `pr-screenshots`), `.husky/pre-push` und die `npm run`-Einträge in `package.json`. Das Issue-Formular setzt die Labels `squad`, `go:no`, `priority:p1` und `type:feature`; der Installer legt nur `squad` an, GitHub ignoriert nicht vorhandene Labels im Formular still. Wer die übrigen Labels nutzen will, legt sie im Repository an.
 
 ## Flows starten
 

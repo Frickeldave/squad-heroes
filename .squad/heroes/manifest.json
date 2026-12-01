@@ -134,7 +134,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "3560081ac6421dd00bed9aa7bb5b57e3e695c3e554712be2a4ca974931a6663e"
+      "sha256": "f6151d79a6ccd999725e632869363d1a1c8bd075238d5b9447a4eedd80c8fe01"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.md",
@@ -191,6 +191,13 @@
       "target": ".squad/heroes/companion/husky-pre-push",
       "owner": "companion",
       "sha256": "3126ce02fc0328676ab1fb93b1d087989fec6174319b77898aa3197b91549c2c"
+    },
+    {
+      "id": ".squad:heroes:companion:issue-template-standard.yaml",
+      "source": ".squad/heroes/companion/issue-template-standard.yaml",
+      "target": ".squad/heroes/companion/issue-template-standard.yaml",
+      "owner": "companion",
+      "sha256": "f82056d9bdb086a51b41750ce187dc67953068954a298b3575400258adb07841"
     },
     {
       "id": ".squad:heroes:companion:pr-requirements.de.md",

@@ -18,6 +18,7 @@
     { "id": "prompt-blueprint", "source": ".squad/heroes/prompts/BLUEPRINT.{{language}}.md", "target": ".github/prompts/BLUEPRINT.md", "mode": "whole-file" },
     { "id": "pr-template", "source": ".squad/heroes/companion/pr-template.{{language}}.md", "target": ".github/PULL_REQUEST_TEMPLATE.md", "mode": "managed-section", "section": "pr-template" },
     { "id": "pr-requirements", "source": ".squad/heroes/companion/pr-requirements.{{language}}.md", "target": ".github/PR_REQUIREMENTS.md", "mode": "whole-file" },
+    { "id": "issue-template-standard", "source": ".squad/heroes/companion/issue-template-standard.yaml", "target": ".github/ISSUE_TEMPLATE/standard.yaml", "mode": "whole-file" },
     { "id": "copilot-instructions", "source": ".squad/heroes/companion/copilot-instructions.{{language}}.md", "target": ".github/copilot-instructions.md", "mode": "managed-section", "section": "copilot-instructions" },
     { "id": "skill-tmux-session-management", "source": ".squad/heroes/skills/tmux-session-management.{{language}}.md", "target": ".github/skills/tmux-session-management/SKILL.md", "mode": "whole-file" },
     { "id": "skill-worktree-naming-conventions", "source": ".squad/heroes/skills/worktree-naming-conventions.{{language}}.md", "target": ".github/skills/worktree-naming-conventions/SKILL.md", "mode": "whole-file" },

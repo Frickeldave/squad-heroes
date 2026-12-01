@@ -108,6 +108,12 @@
       "mode": "whole-file"
     },
     {
+      "id": "issue-template-standard",
+      "source": ".squad/heroes/companion/issue-template-standard.yaml",
+      "target": ".github/ISSUE_TEMPLATE/standard.yaml",
+      "mode": "whole-file"
+    },
+    {
       "id": "copilot-instructions",
       "source": ".squad/heroes/companion/copilot-instructions.{{language}}.md",
       "target": ".github/copilot-instructions.md",

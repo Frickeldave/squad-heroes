@@ -149,6 +149,11 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/issue-template-standard.yaml",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/issue-template-standard.yaml",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/pr-requirements.de.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/pr-requirements.de.md",
       "type": "template"

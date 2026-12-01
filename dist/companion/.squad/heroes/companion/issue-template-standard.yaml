@@ -1,0 +1,70 @@
+name: Heroes Ticket
+description: Standard ticket for heroes development tasks
+title: '[FEATURE][BUG][TASK][CHORE]'
+labels: ['go:no', 'squad', 'priority:p1', 'type:feature']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Standard ticket for heroes development tasks.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should the change achieve, and for whom?
+      placeholder: 'Describe what the change should achieve'
+    validations:
+      required: true
+  - type: textarea
+    id: technical
+    attributes:
+      label: Technical description
+      description: Technical details of the change, including permissions and access control.
+      placeholder: 'Describe your ideas, how to implement the change technically'
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance criteria
+      description: Conditions that must be met for the change to be considered correct.
+      placeholder: 'Describe the acceptance criteria for the change'
+    validations:
+      required: false
+  - type: textarea
+    id: scope_out_of_scope
+    attributes:
+      label: Scope / Out of scope
+      description: What is included and what is explicitly excluded from the change.
+      placeholder: 'Describe the scope and out of scope for the change'
+    validations:
+      required: false
+  - type: checkboxes
+    id: affected_components
+    attributes:
+      label: Affected components
+      description: Which components are affected by the change.
+      options:
+        - label: Application code
+        - label: Infrastructure
+        - label: CICD workflow
+        - label: Dev automation
+        - label: Agent improvement
+        - label: Dev documentation
+        - label: User documentation
+        - label: Other
+  - type: textarea
+    id: open_questions
+    attributes:
+      label: Open questions
+      description: What still needs to be clarified before implementation starts.
+      placeholder: 'Which edge cases or decisions are still open?'
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk
+      description: What risk class does the change carry?
+      options:
+        - low
+        - medium
+        - high
