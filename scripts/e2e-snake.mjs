@@ -6,10 +6,11 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { retryTransient } from '../.squad/heroes/companion/scripts/flow-gates.mjs';
 import {
-  BUILTIN_WORKFLOWS, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
+  BUILTIN_WORKFLOWS, E2E_RELEASE_LABEL, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
   parseArgs, preflightPassed, redact, removeLock, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
-  teamMemberSlug, timestampName, writeLock,
+  teamMemberSlug, timestampName, waitForFreshReleaseRun, withBaselineVersion, writeLock,
 } from './e2e-helpers.mjs';
+import { playHint, verifyDevServer } from './e2e-devcheck.mjs';
 import { PauseAborted, buildStep, humanPause, interactiveProblem, introLines, keepOffer } from './e2e-interactive.mjs';
 
 const heroesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -98,6 +99,7 @@ function interactiveApi(ctx) {
     labels: () => (ghTry(ctx, ['issue', 'view', String(ctx.state.issue), '--repo', repo, '--json', 'labels'])?.labels ?? []).map(({ name }) => name),
     prs: () => ghTry(ctx, ['pr', 'list', '--repo', repo, '--state', 'open', '--json', 'number,headRefName']) ?? [],
     pr: () => ghTry(ctx, ['pr', 'view', String(ctx.state.pr), '--repo', repo, '--json', 'state,isDraft']),
+    prLabels: () => (ghTry(ctx, ['pr', 'view', String(ctx.state.pr), '--repo', repo, '--json', 'labels'])?.labels ?? []).map(({ name }) => name),
     reviews: () => (ghTry(ctx, ['pr', 'view', String(ctx.state.pr), '--repo', repo, '--json', 'reviews'])?.reviews ?? []).map((review) => ({ author: review.author?.login ?? '', state: review.state })),
     permission: (login) => main_run(ctx, 'gh', ['api', `repos/${repo}/collaborators/${login}/permission`, '--jq', '.permission']).stdout,
     exists: (target) => existsSync(target),
@@ -148,6 +150,15 @@ function setStatus(ctx, name) {
   if (!item) throw new PhaseError('Das Issue ist nicht im Project.');
   mustRetry(ctx, 'gh', ['project', 'item-edit', '--id', item, '--project-id', info.id, '--field-id', info.fieldId, '--single-select-option-id', info.options[name]]);
   say(`  (Mensch-Schritt per API) Status → ${name}`);
+}
+
+// The generated game must be playable in a browser: `npm run dev` has to serve the page (started in the background, then stopped).
+async function checkDevServer(ctx, dir) {
+  const manifest = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  if (!existsSync(path.join(dir, 'node_modules')) && (manifest.dependencies || manifest.devDependencies)) must({ ...ctx, repoDir: dir }, 'npm', ['install']);
+  const result = await verifyDevServer({ dir, say, sleep, timeoutMs: ctx.stage === 'real' ? 45_000 : 20_000 });
+  if (!result.ok) throw new PhaseError(`npm run dev: ${result.problem}`);
+  say(`  ✔ npm run dev liefert die Spielseite (${result.url})`);
 }
 
 function stubEnv(ctx, flow, extra = {}) {
@@ -230,6 +241,11 @@ const phases = {
     for (const file of ['scripts/start-work.mjs', '.github/workflows/heroes-ci.yml', '.github/workflows/heroes-sync-project-board.yml', '.squad/heroes.json']) {
       if (!existsSync(path.join(ctx.repoDir, file))) throw new PhaseError(`Datei fehlt nach der Installation: ${file}`);
     }
+    // Baseline of a real consumer project: name, strict version (release gate) and a lockfile (consumer CI runs npm ci).
+    const manifestFile = path.join(ctx.repoDir, 'package.json');
+    const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : {};
+    writeFileSync(manifestFile, `${JSON.stringify(withBaselineVersion(manifest, ctx.state.name), null, 2)}\n`);
+    must(ctx, 'npm', ['install', '--package-lock-only', '--ignore-scripts']);
     must(ctx, 'git', ['add', '-A']);
     must(ctx, 'git', ['commit', '-m', 'Install squad-heroes']);
     must(ctx, 'git', ['push', '-u', 'origin', 'HEAD:main']);
@@ -320,10 +336,22 @@ const phases = {
       if (!existsSync(path.join(tree, file))) throw new PhaseError(`Snake-Datei fehlt im Worktree: ${file}`);
     }
     must({ ...ctx, repoDir: tree }, 'npm', ['test']);
+    await checkDevServer(ctx, tree);
   },
   async pr(ctx) {
-    if (ctx.options.interactive) await human(ctx, 'pr-ready');
-    else main_run(ctx, 'gh', ['pr', 'ready', String(ctx.state.pr), '--repo', slug(ctx)]);
+    if (ctx.options.interactive) {
+      await human(ctx, 'pr-release-label');
+      await human(ctx, 'pr-ready');
+    } else {
+      // The release gate needs exactly one release label; start-work opens the PR without one.
+      must(ctx, 'gh', ['pr', 'edit', String(ctx.state.pr), '--repo', slug(ctx), '--add-label', E2E_RELEASE_LABEL]);
+      main_run(ctx, 'gh', ['pr', 'ready', String(ctx.state.pr), '--repo', slug(ctx)]);
+    }
+    const fresh = await waitForFreshReleaseRun({
+      run: (command, args) => main_run(ctx, command, args), repo: slug(ctx), pr: ctx.state.pr, branch: ctx.state.branch, sleep, log: say,
+    });
+    if (fresh.run) say(`  ✔ Release-Check nach dem Label neu gestartet (Lauf ${fresh.run.databaseId}).`);
+    else say('  ! Kein neuer Lauf des Release-Checks nach dem Label gefunden; es werden die aktuellen Checks abgewartet.');
     const checks = main_run(ctx, 'gh', ['pr', 'checks', String(ctx.state.pr), '--repo', slug(ctx), '--watch', '--fail-fast'], { timeout: 20 * 60_000 });
     if (checks.status !== 0 && !/no checks reported/iu.test(checks.stderr + checks.stdout)) throw new PhaseError('CI-Checks des PR sind nicht grün.');
   },
@@ -411,6 +439,11 @@ const phases = {
     const pr = ghJson(ctx, ['pr', 'view', String(ctx.state.pr), '--repo', slug(ctx), '--json', 'state']);
     if (pr.state !== 'MERGED') throw new PhaseError('PR ist nicht gemergt.');
     await assertStatus(ctx, 'Done');
+    await checkDevServer(ctx, ctx.repoDir);
+    if (ctx.options.keep) {
+      say('');
+      for (const line of playHint(ctx.options.language, ctx.repoDir)) say(line);
+    }
   },
 };
 

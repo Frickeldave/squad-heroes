@@ -92,9 +92,10 @@ Expected: ReqEng questions are answered, status `Needs Research`. A human then s
 npm run start-work IS{snake-issue}
 ```
 
-Gates: label `squad:<member>`, you are the sole assignee, status `Ready to Implement`, `Branch-Slug (EN)` in the issue, `go:yes`. Expected: branch `squad/{snake-issue}-<slug>`, worktree, draft PR with `Closes #{snake-issue}`, status `In Progress`. Implement and push, then mark the PR ready:
+Gates: label `squad:<member>`, you are the sole assignee, status `Ready to Implement`, `Branch-Slug (EN)` in the issue, `go:yes`. Expected: branch `squad/{snake-issue}-<slug>`, worktree, draft PR with `Closes #{snake-issue}`, status `In Progress`. Implement and push. Then a human sets the release label (the release gate "Heroes release label" requires exactly one of `release:yes`/`release:no`; `start-work` opens the PR without a label; `release:no` requires the same `package.json` version as the merge base) and marks the PR ready:
 
 ```bash
+gh pr edit {snake-pr} --add-label release:no
 gh pr ready {snake-pr}
 gh pr checks {snake-pr} --watch --fail-fast
 npm run start-review IS{snake-issue}   # as the second account (not the author, requested reviewer)
@@ -117,9 +118,10 @@ Expected: after the merge the issue is `In Review` (sync workflow, `In Progress`
 ```bash
 git checkout main && git pull --ff-only
 npm ci && npm test && npm run build
+npm run dev   # local development server, default port 5173
 ```
 
-Expected: `src/snake.mjs` and `src/snake.test.mjs` are on `main`, tests green (seeded determinism, axis-aligned movement only, reversal blocked, growth and score, wall and self collision, restart without a second loop). Briefly play in the browser (desktop and narrow window): controls, score, game over, restart, no console errors.
+Expected: `src/snake.mjs` and `src/snake.test.mjs` are on `main`, tests green (seeded determinism, axis-aligned movement only, reversal blocked, growth and score, wall and self collision, restart without a second loop). `npm run dev` starts the server; open `http://localhost:5173` in a browser and briefly play (desktop and narrow window): controls, score, game over, restart, no console errors.
 
 ## Cleanup
 
@@ -146,10 +148,10 @@ Expected: only your own worktrees and sessions removed; delete the test reposito
 | ReqEng | `start-reqeng IS<n>` | phase `reqeng` |
 | Approval `go:yes`, Ready to Implement | human | phase `approve` |
 | Work and draft PR | `start-work IS<n>` | phase `work` |
-| PR ready, checks | `gh pr ready`, `gh pr checks --watch` | phase `pr` |
+| PR ready, checks | `gh pr edit --add-label release:no`, `gh pr ready`, `gh pr checks --watch` | phase `pr` |
 | Review | `start-review IS<n>` as the second account | phase `review` (`--reviewer-account`, otherwise a comment; calls `start-review PR<n>`) |
 | Merge | `gh pr merge --squash` | phase `merge` (`--admin`) |
 | Sync to `In Review` | `gh run list`, check the board | phase `sync` |
 | Blocked, Cancelled, Done | human in the board | phase `statuses` |
-| Verify Snake | `npm test`, browser | phase `verify` (tests, no browser) |
+| Verify Snake | `npm test`, `npm run dev`, browser | phase `verify` (tests, dev server serves the page; playing in the browser by hand) |
 | Cleanup | `gh repo delete` etc. | automatic at the end (unless `--keep`) |

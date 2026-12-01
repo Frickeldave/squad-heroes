@@ -79,6 +79,13 @@ verwenden.
 - Verwende die im Consumer-Repository etablierte Frontend-/Build-Struktur.
   Es gibt keine neue Backend-Abhängigkeit.
 - Ergänze minimale, verständliche Start- und Testkommandos in der README.
+- `npm run dev` startet einen lokalen Entwicklungsserver, der das Browser-Spiel
+  ausliefert (Standardport `5173`, optional per Umgebungsvariable `PORT`
+  änderbar). Der Server braucht keine zusätzliche Laufzeit-Abhängigkeit außer
+  Node, zum Beispiel ein kleines statisches Node-Server-Skript. Das Spiel wird
+  nach `npm run dev` im Browser unter `http://localhost:5173` geöffnet und
+  gespielt.
+- `npm test` führt die automatisierten Tests aus.
 - Halte Secrets, externe Services und produktionsspezifische Konfiguration aus
   der Implementierung heraus.
 - Führe abhängige Zustandsänderungen atomar pro Tick aus.
@@ -86,6 +93,10 @@ verwenden.
 ## Akzeptanzkriterien
 
 - Das Spiel ist lokal startbar und im Browser spielbar.
+- `npm run dev` startet den lokalen Entwicklungsserver (Standardport `5173`,
+  `PORT` optional), ohne zusätzliche Laufzeit-Abhängigkeit außer Node; die
+  Seite mit dem Spiel ist danach im Browser erreichbar und spielbar.
+- `npm test` bleibt vorhanden und läuft ohne Fehler.
 - Startzustand und Neustart sind identisch und reproduzierbar.
 - Pfeiltastenfunktion, optional `WASD`, Wachstum, Punktestand, Kollision,
   Game Over und Restart funktionieren gemäß den Regeln.
@@ -95,7 +106,7 @@ verwenden.
 - Responsive UI und definierte Zugriffsmöglichkeiten sind nachvollziehbar
   geprüft.
 - Build, Check und automatisierte Tests laufen ohne Fehler.
-- README dokumentiert Start, Steuerung, Test und technische Grenzen.
+- README dokumentiert Start (`npm run dev`, URL und Port), Steuerung, Test und technische Grenzen.
 
 ## Tests
 

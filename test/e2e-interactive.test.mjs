@@ -16,6 +16,7 @@ const fakeApi = (state = {}) => ({
   status: async () => ({ item: 'I1', status: state.status ?? 'Backlog' }),
   issue: async () => state.issue ?? { body: 'a', comments: 0 },
   labels: async () => state.labels ?? [],
+  prLabels: async () => state.prLabels ?? [],
   prs: async () => state.prs ?? [],
   pr: async () => state.pr ?? { state: 'OPEN', isDraft: true },
   reviews: async () => state.reviews ?? [],
@@ -123,4 +124,27 @@ test('start-work, review and approve are verified through PR, worktree and revie
   assert.match(await approve.check(), /go:yes/u);
   assert.match(await buildStep('approve-pr', view(), fakeApi({ reviews: [{ author: 'bob', state: 'COMMENTED' }] })).check(), /Kein APPROVED-Review von bob/u);
   assert.equal(await buildStep('approve-pr', view(), fakeApi({ reviews: [{ author: 'Bob', state: 'APPROVED' }] })).check(), null);
+});
+
+test('the pr phase makes the human set exactly one release label before Ready for review', async () => {
+  assert.deepEqual(PAUSE_PLAN.pr, ['pr-release-label', 'pr-ready']);
+  const state = { prLabels: ['squad'] };
+  const step = buildStep('pr-release-label', view(), fakeApi(state));
+  assert.match(await step.check(), /weder release:yes noch release:no/u);
+  state.prLabels = ['squad', 'release:yes', 'release:no'];
+  assert.match(await step.check(), /gleichzeitig/u);
+  state.prLabels = ['squad', 'release:no'];
+  assert.equal(await step.check(), null);
+  state.prLabels = ['release:yes'];
+  assert.equal(await step.check(), null);
+  const text = renderStep('en', buildStep('pr-release-label', view({ lang: 'en' }), fakeApi()));
+  assert.match(text, /release:no/u);
+  assert.match(text, /github\.com\/me\/demo\/pull\/9/u);
+});
+
+test('no pause text shows an unresolved link or value', () => {
+  for (const [lang, ids] of ['de', 'en'].flatMap((l) => Object.values(PAUSE_PLAN).flat().map((id) => [l, [id]]))) {
+    const text = renderStep(lang, buildStep(ids[0], view({ lang }), fakeApi()));
+    assert.doesNotMatch(text, /undefined|\[object/u, `${lang}:${ids[0]}`);
+  }
 });

@@ -1,10 +1,12 @@
 // Interactive mode of scripts/e2e-snake.mjs (`--interactive`): everything a human normally does (board moves,
-// go:yes approval, starting the three flows, PR ready, review, merge) is done by the human. The script pauses with an
+// go:yes approval, starting the three flows, release label and PR ready, review, merge) is done by the human. The script pauses with an
 // explanation block and verifies the outcome afterwards. Pure functions: all I/O goes through the injected `io`
 // (say, ask) and `api` (gh and file lookups), so the pauses can be tested without GitHub.
 import path from 'node:path';
 
 export class PauseAborted extends Error {}
+
+export const RELEASE_LABELS = ['release:yes', 'release:no'];
 
 export const REVIEW_SCRIPT = { reqeng: 'start-reqeng', work: 'start-work', review: 'start-review' };
 
@@ -15,7 +17,7 @@ export const PAUSE_PLAN = {
   reqeng: ['board-needs-research', 'run-reqeng'],
   approve: ['approve'],
   work: ['run-work'],
-  pr: ['pr-ready'],
+  pr: ['pr-release-label', 'pr-ready'],
   review: ['accept-invitation', 'run-review', 'approve-pr', 'review-comment'],
   merge: ['merge'],
   sync: ['board-in-review'],
@@ -109,10 +111,25 @@ const TEXT = {
       ],
       expected: (v) => `Branch squad/${v.issue}-<slug>, Worktree ${v.worktree}, offener Draft-PR mit „Closes #${v.issue}“, Status „In Progress“.`,
       why: 'start-work prüft die Gates (go:yes, Ready to Implement, alleiniger Assignee), setzt In Progress und startet die Umsetzung. Das Starten ist ein Mensch-Schritt.',
-      verifies: 'Board-Status „In Progress“, offener PR auf squad/<n>-…, Worktree vorhanden (danach: Snake-Dateien und npm test).',
+      verifies: 'Board-Status „In Progress“, offener PR auf squad/<n>-…, Worktree vorhanden (danach: Snake-Dateien, npm test und npm run dev liefert die Spielseite).',
       problems: {
         pr: (v) => `Kein offener PR auf einem Branch squad/${v.issue}-… gefunden.`,
         worktree: (v) => `Worktree ${v.worktree} fehlt.`,
+      },
+    },
+    'pr-release-label': {
+      title: 'Release-Label am PR setzen (release:no oder release:yes)',
+      steps: (v) => [
+        `Öffne den PR ${v.prUrl} und setze rechts unter „Labels“ genau eines der beiden Labels: release:no (Empfehlung für den Snake-Test, keine Versionsänderung) oder release:yes.`,
+        `Oder: gh pr edit ${v.pr} --repo ${v.slug} --add-label release:no`,
+        'release:no verlangt dieselbe package.json-Version wie der Merge-Base (der Snake-PR ändert sie nicht); release:yes verlangt eine höhere Version als alle Releases und die Repository-Variable HEROES_RELEASE_TAG_PREFIX.',
+      ],
+      expected: 'Am PR hängt genau eines der Labels release:yes und release:no; der Check „Heroes release label“ startet dadurch neu.',
+      why: 'Das Release-Gate (Check „Heroes release label“, scripts/check-release-label.mjs) verlangt an jedem PR genau eines von release:yes und release:no und schlägt sonst fehl. Ob der PR eine neue Version ausliefert, entscheidet ein Mensch; start-work legt den PR ohne Label an.',
+      verifies: 'Genau ein Release-Label am PR. Danach wartet das Script auf den durch das Label neu gestarteten Lauf des Checks (nicht auf den alten, fehlgeschlagenen) und auf alle Checks.',
+      problems: {
+        none: 'Am PR hängt weder release:yes noch release:no.',
+        both: 'Am PR hängen release:yes und release:no gleichzeitig – entferne eines der beiden.',
       },
     },
     'pr-ready': {
@@ -120,7 +137,7 @@ const TEXT = {
       steps: (v) => [`Markiere PR #${v.pr} als „Ready for review“: ${v.prUrl} (oder: gh pr ready ${v.pr} --repo ${v.slug}).`],
       expected: 'Der PR ist kein Draft mehr.',
       why: 'start-review akzeptiert nur bereite PRs; das Freigeben zum Review ist ein Mensch-Schritt. Danach wartet das Script auf die Checks.',
-      verifies: 'PR ist nicht mehr Draft (danach: gh pr checks --watch).',
+      verifies: 'PR ist nicht mehr Draft (danach: auf frischen Lauf des Release-Checks warten, dann gh pr checks --watch).',
       problems: { draft: 'Der PR ist noch ein Draft.' },
     },
     'accept-invitation': {
@@ -260,10 +277,25 @@ const TEXT = {
       ],
       expected: (v) => `Branch squad/${v.issue}-<slug>, worktree ${v.worktree}, open draft PR with "Closes #${v.issue}", status "In Progress".`,
       why: 'start-work checks the gates (go:yes, Ready to Implement, sole assignee), sets In Progress, and starts the implementation. Starting it is a human step.',
-      verifies: 'Board status "In Progress", open PR on squad/<n>-…, worktree present (afterwards: Snake files and npm test).',
+      verifies: 'Board status "In Progress", open PR on squad/<n>-…, worktree present (afterwards: Snake files, npm test, and npm run dev serves the game page).',
       problems: {
         pr: (v) => `No open PR on a branch squad/${v.issue}-… found.`,
         worktree: (v) => `Worktree ${v.worktree} is missing.`,
+      },
+    },
+    'pr-release-label': {
+      title: 'Set the release label on the PR (release:no or release:yes)',
+      steps: (v) => [
+        `Open the PR ${v.prUrl} and set exactly one of the two labels under "Labels" on the right: release:no (recommended for the Snake test, no version change) or release:yes.`,
+        `Or: gh pr edit ${v.pr} --repo ${v.slug} --add-label release:no`,
+        'release:no requires the same package.json version as the merge base (the Snake PR does not change it); release:yes requires a version above every release and the repository variable HEROES_RELEASE_TAG_PREFIX.',
+      ],
+      expected: 'The PR carries exactly one of the labels release:yes and release:no; this restarts the check "Heroes release label".',
+      why: 'The release gate (check "Heroes release label", scripts/check-release-label.mjs) requires exactly one of release:yes and release:no on every PR and fails otherwise. A human decides whether the PR ships a new version; start-work creates the PR without a label.',
+      verifies: 'Exactly one release label on the PR. Afterwards the script waits for the check run restarted by the label (not for the old failed one) and for all checks.',
+      problems: {
+        none: 'The PR carries neither release:yes nor release:no.',
+        both: 'The PR carries release:yes and release:no at the same time – remove one of them.',
       },
     },
     'pr-ready': {
@@ -271,7 +303,7 @@ const TEXT = {
       steps: (v) => [`Mark PR #${v.pr} as "Ready for review": ${v.prUrl} (or: gh pr ready ${v.pr} --repo ${v.slug}).`],
       expected: 'The PR is no longer a draft.',
       why: 'start-review only accepts ready PRs; releasing for review is a human step. The script then waits for the checks.',
-      verifies: 'The PR is no longer a draft (afterwards: gh pr checks --watch).',
+      verifies: 'The PR is no longer a draft (afterwards: wait for the fresh release check run, then gh pr checks --watch).',
       problems: { draft: 'The PR is still a draft.' },
     },
     'accept-invitation': {
@@ -356,7 +388,10 @@ export const worktreePath = (v, kind, number) => path.join(v.workdir, `${v.repo}
 // Builds the pause definition for one step id. `v` is the run view (see viewOf in e2e-snake.mjs), `api` the injected lookups.
 export function buildStep(id, v, api) {
   const lang = v.lang === 'en' ? 'en' : 'de';
-  const t = (...keys) => text(lang, keys, v);
+  const issueUrl = `https://github.com/${v.slug}/issues/${v.issue}`;
+  const prUrl = `https://github.com/${v.slug}/pull/${v.pr}`;
+  const view = { ...v, issueUrl, prUrl, reviewWorktree: worktreePath(v, 'PR', v.pr), worktree: worktreePath(v, 'IS', v.issue), builtins: v.builtins ?? [] };
+  const t = (...keys) => text(lang, keys, view);
   const wrongStatus = (found, wanted) => TEXT[lang].wrongStatus(found, wanted);
   const statusProblem = async (wanted) => {
     const found = await api.status();
@@ -367,9 +402,6 @@ export function buildStep(id, v, api) {
     for (const check of checks) { const problem = await check(); if (problem) return problem; }
     return null;
   };
-  const issueUrl = `https://github.com/${v.slug}/issues/${v.issue}`;
-  const prUrl = `https://github.com/${v.slug}/pull/${v.pr}`;
-  const view = { ...v, issueUrl, prUrl, reviewWorktree: worktreePath(v, 'PR', v.pr), worktree: worktreePath(v, 'IS', v.issue), builtins: v.builtins ?? [] };
   const base = { id, links: [v.projectUrl, v.issue ? issueUrl : null, v.pr ? prUrl : null].filter(Boolean) };
   const stageNote = t('stages', v.stage);
   const flowStep = (flow, key, extra) => ({
@@ -427,6 +459,14 @@ export function buildStep(id, v, api) {
           () => (api.exists(view.worktree) ? null : p(id, 'worktree')),
         ),
       });
+    case 'pr-release-label':
+      return {
+        ...base, title: t(id, 'title'), where: prUrl, steps: t(id, 'steps'), expected: t(id, 'expected'), why: t(id, 'why'), verifies: t(id, 'verifies'),
+        check: async () => {
+          const found = (await api.prLabels()).filter((name) => RELEASE_LABELS.includes(name));
+          return found.length === 1 ? null : p(id, found.length ? 'both' : 'none');
+        },
+      };
     case 'pr-ready':
       return {
         ...base, title: t(id, 'title'), where: prUrl, steps: t(id, 'steps'), expected: t(id, 'expected'), why: t(id, 'why'), verifies: t(id, 'verifies'),
@@ -460,7 +500,7 @@ export function buildStep(id, v, api) {
 }
 
 export function introLines(lang, phases = Object.keys(PAUSE_PLAN)) {
-  const names = { de: 'Board-Übergänge, Freigabe go:yes, Start von start-reqeng/start-work/start-review, PR bereit, Review, Merge', en: 'board transitions, go:yes approval, starting start-reqeng/start-work/start-review, PR ready, review, merge' };
+  const names = { de: 'Board-Übergänge, Freigabe go:yes, Start von start-reqeng/start-work/start-review, Release-Label und „Ready for review“ am PR, Review, Merge', en: 'board transitions, go:yes approval, starting start-reqeng/start-work/start-review, release label and "Ready for review" on the PR, review, merge' };
   return TEXT[lang === 'en' ? 'en' : 'de'].intro({ pauses: names[lang === 'en' ? 'en' : 'de'], phases });
 }
 

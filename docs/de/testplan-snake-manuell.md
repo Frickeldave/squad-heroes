@@ -92,9 +92,10 @@ Erwartet: ReqEng-Fragen sind beantwortet, Status `Needs Research`. Ein Mensch se
 npm run start-work IS{snake-issue}
 ```
 
-Gates: Label `squad:<member>`, du bist alleinige:r Assignee, Status `Ready to Implement`, `Branch-Slug (EN)` im Issue, `go:yes`. Erwartet: Branch `squad/{snake-issue}-<slug>`, Worktree, Draft-PR mit `Closes #{snake-issue}`, Status `In Progress`. Implementieren und pushen, PR als bereit markieren:
+Gates: Label `squad:<member>`, du bist alleinige:r Assignee, Status `Ready to Implement`, `Branch-Slug (EN)` im Issue, `go:yes`. Erwartet: Branch `squad/{snake-issue}-<slug>`, Worktree, Draft-PR mit `Closes #{snake-issue}`, Status `In Progress`. Implementieren und pushen. Dann setzt ein Mensch das Release-Label (das Release-Gate „Heroes release label“ verlangt genau eines von `release:yes`/`release:no`; `start-work` legt den PR ohne Label an; `release:no` verlangt dieselbe `package.json`-Version wie der Merge-Base) und markiert den PR als bereit:
 
 ```bash
+gh pr edit {snake-pr} --add-label release:no
 gh pr ready {snake-pr}
 gh pr checks {snake-pr} --watch --fail-fast
 npm run start-review IS{snake-issue}   # als zweiter Account (nicht Autor, angefragter Reviewer)
@@ -117,9 +118,10 @@ Erwartet: Das Issue steht nach dem Merge auf `In Review` (Sync-Workflow, `In Pro
 ```bash
 git checkout main && git pull --ff-only
 npm ci && npm test && npm run build
+npm run dev   # lokaler Entwicklungsserver, Standardport 5173
 ```
 
-Erwartet: `src/snake.mjs` und `src/snake.test.mjs` liegen auf `main`, Tests grün (seed-deterministisch, nur achsenparallele Bewegung, Umkehr blockiert, Wachstum und Score, Wand- und Selbstkollision, Restart ohne zweite Schleife). Kurz im Browser (Desktop und schmales Fenster) spielen: Steuerung, Score, Game Over, Restart, keine Konsolenfehler.
+Erwartet: `src/snake.mjs` und `src/snake.test.mjs` liegen auf `main`, Tests grün (seed-deterministisch, nur achsenparallele Bewegung, Umkehr blockiert, Wachstum und Score, Wand- und Selbstkollision, Restart ohne zweite Schleife). `npm run dev` startet den Server; `http://localhost:5173` im Browser öffnen und kurz spielen (Desktop und schmales Fenster): Steuerung, Score, Game Over, Restart, keine Konsolenfehler.
 
 ## Aufräumen
 
@@ -146,10 +148,10 @@ Erwartet: nur eigene Worktrees und Sitzungen entfernt; Testrepo und Project nur 
 | ReqEng | `start-reqeng IS<n>` | Phase `reqeng` |
 | Freigabe `go:yes`, Ready to Implement | Mensch | Phase `approve` |
 | Work und Draft-PR | `start-work IS<n>` | Phase `work` |
-| PR bereit, Checks | `gh pr ready`, `gh pr checks --watch` | Phase `pr` |
+| PR bereit, Checks | `gh pr edit --add-label release:no`, `gh pr ready`, `gh pr checks --watch` | Phase `pr` |
 | Review | `start-review IS<n>` als zweiter Account | Phase `review` (`--reviewer-account`, sonst Kommentar; ruft `start-review PR<n>` auf) |
 | Merge | `gh pr merge --squash` | Phase `merge` (`--admin`) |
 | Sync auf `In Review` | `gh run list`, Board prüfen | Phase `sync` |
 | Blocked, Cancelled, Done | Mensch im Board | Phase `statuses` |
-| Snake prüfen | `npm test`, Browser | Phase `verify` (Tests, ohne Browser) |
+| Snake prüfen | `npm test`, `npm run dev`, Browser | Phase `verify` (Tests, Dev-Server liefert die Seite; Spielen im Browser von Hand) |
 | Aufräumen | `gh repo delete` usw. | automatisch am Ende (außer `--keep`) |

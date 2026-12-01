@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   UsageError, addIssueToProject, parseArgs, parseScopes, preflightPassed, redact, refreshCommand, renderPreflight, renderResults,
   runPreflight, semverAtLeast, statusFromIssueQuery, teamMemberSlug, timestampName, guardCleanupTarget,
+  latestReleaseLabelTime, waitForFreshReleaseRun, withBaselineVersion,
 } from '../scripts/e2e-helpers.mjs';
 
 const ok = (stdout = '') => ({ status: 0, stdout, stderr: '' });
@@ -205,4 +206,58 @@ test('addIssueToProject still adds when the item list is unreadable', () => {
   const run = (command, args) => (args[1] === 'item-list' ? fail('boom') : project.run(command, args));
   const result = addIssueToProject({ run, project: 12, owner: 'o', repo: 'r', issue: 1, url: ISSUE_URL, retry: { sleep: () => {}, log: () => {} } });
   assert.deepEqual([result.status, project.adds()], [0, 1]);
+});
+
+test('baseline fixture keeps a valid version and adds name and 0.1.0 only when missing', () => {
+  assert.deepEqual(Object.keys(withBaselineVersion({ scripts: { a: 'b' } }, 'demo')), ['name', 'version', 'scripts']);
+  assert.deepEqual(withBaselineVersion({ scripts: {} }, 'demo'), { name: 'demo', version: '0.1.0', scripts: {} });
+  assert.equal(withBaselineVersion({ name: 'x', version: '2.3.4' }, 'demo').version, '2.3.4');
+  assert.equal(withBaselineVersion({ name: 'x', version: '1.0' }, 'demo').version, '0.1.0');
+});
+
+const labelEvents = [
+  { event: 'labeled', label: { name: 'squad' }, created_at: '2026-12-01T10:05:00Z' },
+  { event: 'labeled', label: { name: 'release:no' }, created_at: '2026-12-01T10:01:00Z' },
+  { event: 'unlabeled', label: { name: 'release:no' }, created_at: '2026-12-01T10:02:00Z' },
+  { event: 'labeled', label: { name: 'release:yes' }, created_at: '2026-12-01T10:03:00Z' },
+];
+
+test('latestReleaseLabelTime ignores other labels and unlabel events', () => {
+  assert.equal(latestReleaseLabelTime(labelEvents), '2026-12-01T10:03:00Z');
+  assert.equal(latestReleaseLabelTime([{ event: 'labeled', label: { name: 'squad' }, created_at: 'x' }]), null);
+  assert.equal(latestReleaseLabelTime(null), null);
+});
+
+function releaseRuns({ events = labelEvents, batches }) {
+  let poll = 0;
+  const calls = [];
+  const run = (command, args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'api') return ok(JSON.stringify(events));
+    return ok(JSON.stringify(batches[Math.min(poll++, batches.length - 1)]));
+  };
+  return { run, calls };
+}
+
+test('waitForFreshReleaseRun skips the stale failed run and returns the one started by the label', async () => {
+  const stale = { databaseId: 1, createdAt: '2026-12-01T10:00:30Z', conclusion: 'failure' };
+  const fresh = { databaseId: 2, createdAt: '2026-12-01T10:03:02Z', conclusion: null };
+  const { run, calls } = releaseRuns({ batches: [[stale], [fresh, stale]] });
+  let clock = 0;
+  const result = await waitForFreshReleaseRun({ run, repo: 'me/demo', pr: 2, branch: 'squad/1-snake', sleep: async () => { clock += 5000; }, now: () => clock });
+  assert.equal(result.run.databaseId, 2);
+  assert.equal(result.since, '2026-12-01T10:03:00Z');
+  assert.ok(calls.some((call) => /--workflow heroes-release-label\.yml/u.test(call) && /--branch squad\/1-snake/u.test(call)));
+});
+
+test('waitForFreshReleaseRun gives up after the timeout and does nothing without a release label event', async () => {
+  let clock = 0;
+  const stale = { databaseId: 1, createdAt: '2026-12-01T10:00:30Z' };
+  const { run } = releaseRuns({ batches: [[stale]] });
+  const timedOut = await waitForFreshReleaseRun({ run, repo: 'me/demo', pr: 2, sleep: async () => { clock += 5000; }, now: () => clock, timeoutMs: 20_000 });
+  assert.equal(timedOut.run, null);
+  assert.equal(timedOut.since, '2026-12-01T10:03:00Z');
+  const none = releaseRuns({ events: [], batches: [[stale]] });
+  assert.deepEqual(await waitForFreshReleaseRun({ run: none.run, repo: 'me/demo', pr: 2, sleep: async () => {} }), { run: null, since: null });
+  assert.equal(none.calls.length, 1);
 });

@@ -70,6 +70,12 @@ keep the core logic clearly separate from presentation.
 - Use the frontend and build structure already established in the consumer
   repository. Do not add a backend dependency.
 - Add concise, clear start and test commands to the README.
+- `npm run dev` starts a local development server that serves the browser game
+  (default port `5173`, optionally changed through the environment variable
+  `PORT`). The server needs no additional runtime dependency beyond Node, for
+  example a small static Node server script. After `npm run dev`, the game is
+  opened and played in a browser at `http://localhost:5173`.
+- `npm test` runs the automated tests.
 - Keep secrets, external services, and production-specific configuration out
   of the implementation.
 - Apply dependent state changes atomically for each tick.
@@ -77,6 +83,10 @@ keep the core logic clearly separate from presentation.
 ## Acceptance criteria
 
 - The game can be started locally and played in a browser.
+- `npm run dev` starts the local development server (default port `5173`,
+  `PORT` optional) without any additional runtime dependency beyond Node; the
+  page with the game is then reachable and playable in a browser.
+- `npm test` remains available and passes.
 - Initial state and restart are identical and reproducible.
 - Arrow keys, optional `WASD`, growth, score, collisions, game over, and restart
   follow the specified rules.
@@ -85,7 +95,7 @@ keep the core logic clearly separate from presentation.
 - The same seed and action sequence produces byte-for-byte equivalent state.
 - Responsive UI and defined accessibility behavior have been checked.
 - Build, check, and automated tests complete without errors.
-- The README documents startup, controls, tests, and technical limits.
+- The README documents startup (`npm run dev`, URL and port), controls, tests, and technical limits.
 
 ## Tests
 

@@ -90,7 +90,7 @@ Läuft NICHT in npm run check und nicht in CI.
   --switch-account         bei falschem aktivem Account selbst 'gh auth switch -u NAME' ausführen
   --reviewer-account NAME  zweiter gh-Account für Review/Approve (ohne: Kommentar-Review und manueller Merge-Schritt)
   --admin                  PR mit 'gh pr merge --admin' mergen
-  --interactive            interaktiver Modus: der Mensch macht, was ein Mensch sonst macht (Board-Übergänge, go:yes, 'npm run start-reqeng|start-work|start-review', PR bereit, Review, Merge); das Script pausiert mit Erklärung und prüft danach (braucht TTY, nicht mit --yes-manual; --keep empfohlen)
+  --interactive            interaktiver Modus: der Mensch macht, was ein Mensch sonst macht (Board-Übergänge, go:yes, 'npm run start-reqeng|start-work|start-review', Release-Label und PR bereit, Review, Merge); das Script pausiert mit Erklärung und prüft danach (braucht TTY, nicht mit --yes-manual; --keep empfohlen)
   --yes-manual             alle manuellen Schritte und Rückfragen als erledigt/bejaht annehmen (auch --assume-manual-done)
   --timeout-minutes N      Zeitlimit je Modell-Phase im Stage real (Standard 20)
   --language de|en         Sprache von Companion und Issue-Vorlage (Standard de)
@@ -283,4 +283,45 @@ export function addIssueToProject({ run = defaultRun, project, owner, repo, issu
     return run('gh', ['project', 'item-add', String(project), '--owner', owner, '--url', url]);
   }, { label: 'gh project item-add', ...retry });
   return { ...result, present };
+}
+
+// The automated run labels the PR itself; Snake never changes the package version, which is what release:no requires.
+export const E2E_RELEASE_LABEL = 'release:no';
+
+// The installer only merges scripts into package.json, but a real consumer project has a name and a strict X.Y.Z version.
+// The release gate (check-release-label.mjs) fails on a missing version, so the test repo starts from a project that has one.
+export function withBaselineVersion(manifest, name) {
+  const { name: current, version, ...rest } = manifest;
+  return { name: current || name, version: /^\d+\.\d+\.\d+$/u.test(String(version ?? '')) ? version : '0.1.0', ...rest };
+}
+
+// Newest `labeled` event of a release:* label from `GET /repos/{repo}/issues/{pr}/events`, or null.
+export function latestReleaseLabelTime(events) {
+  const times = (Array.isArray(events) ? events : [])
+    .filter((entry) => entry?.event === 'labeled' && String(entry.label?.name ?? '').startsWith('release:') && entry.created_at)
+    .map((entry) => entry.created_at)
+    .sort();
+  return times.at(-1) ?? null;
+}
+
+// Labeling restarts the "Heroes release label" check. Waits until that restarted run exists, so `gh pr checks --watch`
+// never reports the stale failed run from before the label. Returns { run, since }; run is null if none showed up in time.
+export async function waitForFreshReleaseRun({ run = defaultRun, repo, pr, branch, sleep, timeoutMs = 90_000, intervalMs = 5000, now = Date.now, log = () => {} }) {
+  const events = run('gh', ['api', `repos/${repo}/issues/${pr}/events?per_page=100`]);
+  let parsed = [];
+  try { parsed = events.status === 0 ? JSON.parse(events.stdout || '[]') : []; } catch { parsed = []; }
+  const since = latestReleaseLabelTime(parsed);
+  if (!since) return { run: null, since: null };
+  const deadline = now() + timeoutMs;
+  for (;;) {
+    const listed = run('gh', ['run', 'list', '--repo', repo, '--workflow', 'heroes-release-label.yml', '--event', 'pull_request',
+      ...(branch ? ['--branch', branch] : []), '--limit', '20', '--json', 'databaseId,createdAt,status,conclusion']);
+    let runs = [];
+    try { runs = listed.status === 0 ? JSON.parse(listed.stdout || '[]') : []; } catch { runs = []; }
+    const fresh = runs.find((entry) => entry.createdAt >= since);
+    if (fresh) return { run: fresh, since };
+    if (now() >= deadline) return { run: null, since };
+    log(`  Warte auf den durch das Release-Label gestarteten Lauf (seit ${since}) …`);
+    await sleep(intervalMs);
+  }
 }

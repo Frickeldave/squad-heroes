@@ -121,9 +121,38 @@ test('same seed gives the same food sequence', () => {
 });
 `);
   writeFileSync('index.html', '<!doctype html><meta charset="utf-8"><title>Snake</title><canvas id="board" width="200" height="200"></canvas><p>Score: <span id="score">0</span></p><script type="module" src="src/snake.mjs"></script>\n');
+  mkdirSync('scripts', { recursive: true });
+  writeFileSync('scripts/dev-server.mjs', `// Minimal static dev server (Node only): serves index.html and src/ on http://localhost:$PORT (default 5173).
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const port = Number(process.env.PORT) || 5173;
+const types = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+
+createServer(async (request, response) => {
+  const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+  const relative = pathname === '/' ? 'index.html' : pathname.slice(1);
+  const file = path.resolve(root, relative);
+  const allowed = relative === 'index.html' || file.startsWith(path.join(root, 'src') + path.sep);
+  try {
+    if (!allowed) throw new Error('not served');
+    const body = await readFile(file);
+    response.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' });
+    response.end(body);
+  } catch {
+    response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    response.end('Not found');
+  }
+}).listen(port, () => console.log('Snake dev server: http://localhost:' + port));
+`);
   const pkg = existsSync('package.json') ? JSON.parse(readFileSync('package.json', 'utf8')) : { name: 'snake', version: '0.0.0', private: true, type: 'module' };
-  pkg.scripts = { ...pkg.scripts, test: 'node --test src/snake.test.mjs' };
+  pkg.scripts = { ...pkg.scripts, dev: 'node scripts/dev-server.mjs', test: 'node --test src/snake.test.mjs' };
   writeFileSync('package.json', `${JSON.stringify(pkg, null, 2)}\n`);
+  const readme = existsSync('README.md') ? readFileSync('README.md', 'utf8').trimEnd() : '# Snake';
+  writeFileSync('README.md', `${readme}\n\n## Snake\n\n- Play: npm run dev, then open http://localhost:5173 (set PORT to change the port).\n- Controls: arrow keys.\n- Test: npm test.\n- Limits: stub implementation without rendering loop.\n`);
   sh('npm', ['install', '--package-lock-only', '--ignore-scripts']);
   sh('git', ['add', '-A']);
   sh('git', ['commit', '-m', `feat: add Snake game (#${issue})`]);
