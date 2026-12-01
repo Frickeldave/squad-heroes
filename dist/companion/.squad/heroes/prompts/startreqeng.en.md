@@ -10,7 +10,8 @@ there. This flow produces a clarified, testable issue, not code.
 
 Turn the issue into an unambiguous specification a human can approve: scope,
 acceptance criteria, edge cases, open decisions, a branch slug and a recommended
-owner. The human approves by moving the issue to `Ready to Implement` and setting `go:yes`.
+owner. Approval is dual: Tony (Lead) sets `go:yes` once the requirements are clarified; the human
+moves the issue to `Ready to Implement`. `start-work` requires both.
 
 ## Inputs
 
@@ -35,7 +36,9 @@ owner. The human approves by moving the issue to `Ready to Implement` and settin
 3. Evaluate the answers. Ask a second block only for questions that the answers made necessary.
 4. Write the specification into the issue: scope and non-goals, acceptance criteria,
    edge cases, risks, `Branch-Slug (EN): <lower-kebab-case>` and the responsible `squad:<member>`.
-5. State clearly that a human must approve: move the status to `Ready to Implement` and set `go:yes`.
+5. Once the requirements are clarified and the specification is in the issue, Tony (Lead) sets the label `go:yes`
+   (replacing `go:needs-research`/`go:no`) and asks the human to move the status to `Ready to Implement`.
+   `start-work` does not start without `go:yes` AND `Ready to Implement`.
 
 ## Hard limits
 

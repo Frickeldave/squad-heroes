@@ -78,7 +78,7 @@ function statusOf(item) {
 
 const pr = pullRequest();
 if (!pr?.merged_at && pr?.merged !== true) {
-  console.log('Pull request is not merged; nothing to sync');
+  console.log('Pull request was closed without a merge; the status stays unchanged (a human decides: Blocked, Cancelled, Backlog or a new PR); Done is never written');
   process.exit(0);
 }
 if (pr.base?.ref !== baseBranch) {

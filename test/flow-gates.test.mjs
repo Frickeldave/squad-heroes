@@ -54,12 +54,21 @@ test('work gate refuses wrong status, Blocked, labels, assignees, closed issues 
   assert.throws(run({ status: 'In Progress' }), /requires "Ready to Implement"/u);
   assert.throws(run({ status: 'Blocked' }, { resume: true }), /Blocked/u);
   assert.throws(run({ labels: ['bug', 'go:yes'] }), /squad:<member>/u);
-  assert.throws(run({ labels: ['squad:nick'] }), /go:yes/u);
-  assert.throws(run({ labels: ['squad:nick', 'go:needs-research'], status: 'In Progress' }, { resume: true }), /go:yes/u);
+  assert.throws(run({ labels: ['squad:nick'] }), /go:yes is missing \(Tony/u);
+  assert.throws(run({ labels: ['squad:nick'], status: 'Needs Research' }), /go:yes is missing.*board status is "Needs Research"/u);
+  assert.throws(run({ status: 'Needs Research' }), /requires "Ready to Implement" \(the human approval\)/u);
   assert.throws(run({ assignees: ['me', 'you'] }), /sole assignee/u);
   assert.throws(run({ state: 'CLOSED' }), /not OPEN/u);
   assert.throws(run({ items: 0 }), /not on Project/u);
   assert.throws(run({ status: null }), /no readable Status/u);
+});
+
+test('initial start needs go:yes (Tony) AND Ready to Implement (human); resuming In Progress does not need go:yes again', () => {
+  const run = (opts, extra = {}) => gates.validateWorkStartGate({ ...fakeGh(opts), config, issue: 5, login: 'me', ...extra });
+  assert.throws(() => run({ labels: ['squad:nick', 'go:needs-research'] }, { resume: true }), /go:yes is missing/u);
+  assert.equal(run({ labels: ['squad:nick', 'go:needs-research'], status: 'In Progress' }, { resume: true }).write, null);
+  assert.throws(() => run({ labels: ['squad:nick', 'go:needs-research'], status: 'In Progress' }), /go:yes is missing/u);
+  assert.throws(() => run({ labels: ['squad:nick'] }, { config: { repository: 'o/r' } }), /go:yes/u);
 });
 
 test('requirements gate accepts Needs Research and Ready to Implement only', () => {
@@ -120,6 +129,26 @@ test('branch slugs, branch names and canonical worktree and tmux names', () => {
   assert.equal(workspace.tmuxSessionName('issue', 329), 'IS329');
   assert.equal(workspace.tmuxSessionName('pr', 12), 'PR12');
   assert.equal(workspace.canonicalWorktreePath('/w/repo', 'issue', 329), '/w/repo_IS_329');
+});
+
+test('going back to requirements work swaps go:yes/go:no for go:needs-research and creates the label on demand', () => {
+  const calls = [];
+  gates.swapGoYesForNeedsResearch((args) => { calls.push(args.join(' ')); return ok(''); }, 5, ['squad', 'go:yes']);
+  assert.deepEqual(calls, ['issue edit 5 --remove-label go:yes --add-label go:needs-research']);
+
+  const retried = [];
+  let first = true;
+  gates.swapGoYesForNeedsResearch((args) => {
+    retried.push(args[0]);
+    if (args[0] === 'issue' && first) { first = false; return { status: 1, stdout: '', stderr: "'go:needs-research' not found" }; }
+    return ok('');
+  }, 5, ['go:no']);
+  assert.deepEqual(retried, ['issue', 'label', 'issue']);
+
+  const untouched = [];
+  gates.swapGoYesForNeedsResearch((args) => { untouched.push(args); return ok(''); }, 5, ['go:needs-research']);
+  assert.deepEqual(untouched, []);
+  assert.throws(() => gates.swapGoYesForNeedsResearch(() => ({ status: 1, stdout: '', stderr: 'boom' }), 5, ['go:yes']), /Failed to replace go:yes/u);
 });
 
 test('tmux session conflicts abort unless --notmux or already inside tmux', () => {

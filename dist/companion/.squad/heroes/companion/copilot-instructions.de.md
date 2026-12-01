@@ -6,7 +6,8 @@
   (`<repo>_IS_<n>`, tmux-Session `IS<n>`), auf dem Branch `squad/<n>-<slug>`. Nie im Haupt-Checkout arbeiten.
 - **Start-Flows**: `npm run start-reqeng IS<n>`, `npm run start-work IS<n>`, `npm run start-review IS<n>` (oder `PR<n>`).
   Flags brauchen `--`: `npm run start-work -- --model <id> IS<n>`.
-- **Statusmodell**: Der Status im Project-Board ist führend (zusammen mit der menschlichen Freigabe `go:yes`).
+- **Statusmodell**: Der Status im Project-Board ist führend (zusammen mit `go:yes`).
+  Doppelte Freigabe vor der Umsetzung: Tony (Lead) vergibt `go:yes`, sobald die Anforderungen geklärt sind; der Mensch setzt `Ready to Implement`. Der erste `start-work` verlangt beides (Fortsetzen von `In Progress` nicht erneut `go:yes`).
   Status: Backlog, Needs Research, Ready to Implement, In Progress, In Review, Blocked, Done, Cancelled.
   Labels steuern nie einen Status. Menschen verschieben Issues an den Gates; automatisch schreiben nur die
   Start-Skripte (`Ready to Implement` -> `In Progress` / `Needs Research`) und der Status-Sync-Workflow

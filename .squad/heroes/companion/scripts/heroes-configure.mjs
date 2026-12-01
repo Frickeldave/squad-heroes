@@ -164,7 +164,9 @@ const labels = [
     description: `Assigned to Squad member ${slug}`,
   })),
   { name: 'squad', color: '5319e7', description: 'Squad triage inbox' },
-  { name: 'go:yes', color: '0e8a16', description: 'Specification approved by a human; start-work may run' },
+  { name: 'go:no', color: 'b60205', description: 'Not approved yet (default of the issue form); Tony replaces it' },
+  { name: 'go:needs-research', color: 'fbca04', description: 'Requirements are being clarified; Tony sets go:yes afterwards' },
+  { name: 'go:yes', color: '0e8a16', description: 'Set by Tony (Lead) once the requirements are clarified; start-work also needs Ready to Implement from the human' },
   { name: 'release:yes', color: '0e8a16', description: 'Versioned release' },
   { name: 'release:no', color: '6a737d', description: 'No release version change' },
 ];

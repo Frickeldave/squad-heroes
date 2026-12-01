@@ -24,7 +24,7 @@ change outside the approved scope.
 
 1. The issue is OPEN, has a `squad:<member>` label and the executor is the sole assignee.
 2. The Project board status is the leading gate: a human moved the issue to
-   `Ready to Implement` (together with the approval `go:yes`). Labels never replace the status.
+   `Ready to Implement`, and Tony (Lead) has set `go:yes` (dual approval; when resuming `In Progress`, `go:yes` is not required again). Labels never replace the status.
 3. The script moved the status `Ready to Implement` -> `In Progress`. Resuming
    an existing worktree requires `In Progress`. `Blocked`, `Done` and `Cancelled` refuse the start.
 4. If a gate cannot be verified, stop without changing anything and report the reason.

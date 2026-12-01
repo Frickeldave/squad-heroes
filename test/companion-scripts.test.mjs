@@ -476,7 +476,7 @@ esac
     assert.equal(result.status, 0, result.stderr);
     const created = readFileSync(log, 'utf8').split('\n').filter(Boolean)
       .map((line) => line.match(/label create (\S+)/u)[1]).sort();
-    assert.deepEqual(created, ['go:yes', 'release:no', 'release:yes', 'squad:copilot', 'squad:nick']);
+    assert.deepEqual(created, ['go:needs-research', 'go:no', 'go:yes', 'release:no', 'release:yes', 'squad:copilot', 'squad:nick']);
   } finally {
     cleanup(root);
   }

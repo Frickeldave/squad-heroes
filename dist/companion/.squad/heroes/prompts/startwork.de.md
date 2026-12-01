@@ -24,7 +24,7 @@ Tests, die das Verhalten belegen, eine PR-Beschreibung nach dem PR-Template und 
 
 1. Das Issue ist OPEN, hat ein Label `squad:<member>` und der Ausführende ist alleiniger Assignee.
 2. Der Status im Project-Board ist das führende Gate: Ein Mensch hat das Issue auf
-   `Ready to Implement` gesetzt (zusammen mit der Freigabe `go:yes`). Labels ersetzen den Status nie.
+   `Ready to Implement` gesetzt, und Tony (Lead) hat `go:yes` vergeben (doppelte Freigabe; beim Fortsetzen von `In Progress` ist `go:yes` nicht erneut nötig). Labels ersetzen den Status nie.
 3. Das Skript hat den Status `Ready to Implement` -> `In Progress` gesetzt. Das
    Wiederaufnehmen eines vorhandenen Worktrees verlangt `In Progress`. `Blocked`, `Done`
    und `Cancelled` verweigern den Start.

@@ -148,6 +148,21 @@ export function setSoleAssignee(gh, issue, login, current = []) {
   if (result.status !== 0) throw new Error(`Failed to set ${login} as the sole assignee of #${issue}. ${redact(result.stderr).trim()}`);
 }
 
+// Going back from Ready to Implement to requirements work withdraws Tony's approval: go:yes (and go:no) are replaced by
+// go:needs-research, so that the dual approval has to be given again after the requirements are clarified.
+export function swapGoYesForNeedsResearch(gh, issue, labelNames = []) {
+  const args = ['issue', 'edit', String(issue)];
+  for (const name of ['go:yes', 'go:no']) if (labelNames.includes(name)) args.push('--remove-label', name);
+  if (!labelNames.includes('go:needs-research')) args.push('--add-label', 'go:needs-research');
+  if (args.length === 3) return;
+  let result = gh(args);
+  if (result.status !== 0 && /not found|could not add label/iu.test(`${result.stderr}${result.stdout}`)) {
+    const created = gh(['label', 'create', 'go:needs-research', '--color', 'fbca04', '--description', 'Requirements are being clarified; Tony sets go:yes afterwards']);
+    if (created.status === 0) result = gh(args);
+  }
+  if (result.status !== 0) throw new Error(`Failed to replace go:yes with go:needs-research on #${issue}. ${redact(result.stderr).trim()}`);
+}
+
 function statusFailure(issue, found, required) {
   const board = found.board ? `Project ${found.board.owner}#${found.board.number}` : 'the Project';
   const hint = {
@@ -167,16 +182,15 @@ function issueFacts(gh, issue) {
   };
 }
 
-// Implementation gate: OPEN, a squad:* owner label, sole assignee = executor, board status
-// Ready to Implement (initial start) or In Progress (resume of the same issue). Returns what to write.
+// Implementation gate: OPEN, a squad:* owner label, sole assignee = executor and the DUAL APPROVAL for the initial start:
+// the label go:yes (set by Tony, the Lead, after the requirements are clarified) AND board status Ready to Implement
+// (set by the human). A resume of the same issue (status In Progress, existing worktree) needs neither a fresh approval
+// nor go:yes again. Returns what to write.
 export function validateWorkStartGate({ gh = defaultGh, config, issue, resume = false, login }) {
   const facts = issueFacts(gh, issue);
   if (String(facts.state).toUpperCase() !== 'OPEN') throw new Error(`Issue #${issue} is not OPEN; refusing implementation setup.`);
   if (!facts.labelNames.some((name) => name.startsWith('squad:'))) {
     throw new Error(`Issue #${issue} is not ready: it needs a squad:<member> label that names the responsible member.`);
-  }
-  if (!facts.labelNames.includes('go:yes')) {
-    throw new Error(`Issue #${issue} is not approved: the label go:yes (the human specification approval) is missing.`);
   }
   const me = login ?? currentLogin(gh);
   if (facts.assigneeLogins.length !== 1 || facts.assigneeLogins[0] !== me) {
@@ -185,13 +199,24 @@ export function validateWorkStartGate({ gh = defaultGh, config, issue, resume = 
   const allowed = resume ? [STATUS.ready, STATUS.inProgress] : [STATUS.ready];
   const required = resume ? `${STATUS.ready}" or "${STATUS.inProgress}` : STATUS.ready;
   const found = readIssueStatus(gh, config, issue);
-  if (found.kind === 'no-board') return { issue: facts, status: null, write: null, board: false };
+  const hasGoYes = facts.labelNames.includes('go:yes');
+  const goYesMissing = `the label go:yes is missing (Tony, the Lead, sets it after the requirements are clarified)`;
+  if (found.kind === 'no-board') {
+    if (!hasGoYes) throw new Error(`Issue #${issue} is not approved: ${goYesMissing}.`);
+    return { issue: facts, status: null, write: null, board: false };
+  }
   if (found.kind !== 'status') throw statusFailure(issue, found, required);
   if (found.status === STATUS.blocked) {
     throw new Error(`Issue #${issue} is "${STATUS.blocked}"; refusing setup. A human resolves the block and sets "${required}" before the flow is rerun.`);
   }
-  if (!allowed.includes(found.status)) {
-    throw new Error(`Issue #${issue} is not ready: board status is "${found.status}", but ${resume ? 'resuming' : 'starting'} requires "${required}". ${found.status === STATUS.needsResearch ? 'Use start-reqeng for requirements work. ' : ''}A human sets the status at the gate; labels cannot replace it.`);
+  const resuming = found.status === STATUS.inProgress && resume;
+  const statusOk = allowed.includes(found.status);
+  if (!hasGoYes && !resuming) {
+    const both = statusOk ? '' : ` and the board status is "${found.status}" instead of "${STATUS.ready}" (the human sets it on the board)`;
+    throw new Error(`Issue #${issue} is not approved for implementation: ${goYesMissing}${both}. Both approvals are required: go:yes from Tony and "${STATUS.ready}" from the human.`);
+  }
+  if (!statusOk) {
+    throw new Error(`Issue #${issue} is not ready: board status is "${found.status}", but ${resume ? 'resuming' : 'starting'} requires "${required}" (the human approval). ${found.status === STATUS.needsResearch ? 'Use start-reqeng for requirements work. ' : ''}A human sets the status at the gate; labels cannot replace it.`);
   }
   return {
     issue: facts,

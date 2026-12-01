@@ -6,7 +6,8 @@
   (`<repo>_IS_<n>`, tmux session `IS<n>`), on the branch `squad/<n>-<slug>`. Never work in the main checkout.
 - **Start flows**: `npm run start-reqeng IS<n>`, `npm run start-work IS<n>`, `npm run start-review IS<n>` (or `PR<n>`).
   Flags need `--`: `npm run start-work -- --model <id> IS<n>`.
-- **Status model**: the Project board status is leading (together with the human approval `go:yes`).
+- **Status model**: the Project board status is leading (together with `go:yes`).
+  Dual approval before implementation: Tony (Lead) sets `go:yes` once the requirements are clarified; the human sets `Ready to Implement`. The first `start-work` requires both (resuming `In Progress` does not need `go:yes` again).
   Statuses: Backlog, Needs Research, Ready to Implement, In Progress, In Review, Blocked, Done, Cancelled.
   Labels never drive a status. Humans move issues at the gates; only the start scripts
   (`Ready to Implement` -> `In Progress` / `Needs Research`) and the status-sync workflow (`In Progress` -> `In Review`
