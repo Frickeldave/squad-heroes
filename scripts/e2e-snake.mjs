@@ -6,8 +6,8 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { retryTransient } from '../.squad/heroes/companion/scripts/flow-gates.mjs';
 import {
-  BUILTIN_WORKFLOWS, E2E_RELEASE_LABEL, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
-  parseArgs, preflightPassed, redact, removeLock, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
+  BUILTIN_WORKFLOWS, E2E_RELEASE_LABEL, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, PROJECT_SETTINGS_QUERY, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
+  parseArgs, preflightPassed, projectSettingsProblems, redact, removeLock, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
   packageProblem, teamMemberSlug, timestampName, waitForFreshReleaseRun, writeLock,
 } from './e2e-helpers.mjs';
 import { playHint, verifyDevServer } from './e2e-devcheck.mjs';
@@ -103,7 +103,15 @@ function interactiveApi(ctx) {
     reviews: () => (ghTry(ctx, ['pr', 'view', String(ctx.state.pr), '--repo', repo, '--json', 'reviews'])?.reviews ?? []).map((review) => ({ author: review.author?.login ?? '', state: review.state })),
     permission: (login) => main_run(ctx, 'gh', ['api', `repos/${repo}/collaborators/${login}/permission`, '--jq', '.permission']).stdout,
     exists: (target) => existsSync(target),
+    projectSettings: () => projectSettings(ctx),
   };
+}
+
+// Reads which built-in workflows are enabled and how the Board view looks (see projectSettingsProblems in e2e-helpers.mjs).
+function projectSettings(ctx) {
+  const info = projectInfo(ctx);
+  const response = JSON.parse(main_run(ctx, 'gh', ['api', 'graphql', '-f', `query=${PROJECT_SETTINGS_QUERY}`, '-F', `projectId=${info.id}`]).stdout || '{}');
+  return projectSettingsProblems(response);
 }
 
 // One pause of the interactive mode: explanation, wait for the human, verification (see scripts/e2e-interactive.mjs).
@@ -205,6 +213,7 @@ const phases = {
     mkdirSync(path.join(ctx.workdir, 'stub-bin'), { recursive: true });
     const stub = path.join(ctx.workdir, 'stub-bin', 'copilot');
     copyFileSync(path.join(heroesDir, 'scripts/e2e-stub-copilot.mjs'), stub);
+    copyFileSync(path.join(heroesDir, 'scripts/e2e-snake-stub.mjs'), path.join(ctx.workdir, 'stub-bin', 'e2e-snake-stub.mjs'));
     chmodSync(stub, 0o755);
   },
   async squad(ctx) {
@@ -249,7 +258,9 @@ const phases = {
     if (problem) throw new PhaseError(problem);
     must(ctx, 'git', ['add', '-A']);
     must(ctx, 'git', ['commit', '-m', 'Install squad-heroes']);
-    must(ctx, 'git', ['push', '-u', 'origin', 'HEAD:main']);
+    // The local branch is named like the remote one, so the main checkout never carries a stale second main.
+    must(ctx, 'git', ['branch', '-M', 'main']);
+    must(ctx, 'git', ['push', '-u', 'origin', 'main']);
     if (!await confirm(ctx, `Das Token des aktiven gh-Accounts (${ctx.owner}) als Repository-Secret HEROES_PROJECT_TOKEN im Testrepo setzen? (Das Repo wird am Ende gelöscht.)`)) {
       throw new PhaseError('Ohne HEROES_PROJECT_TOKEN kann der Sync-Workflow nicht prüfen.');
     }
@@ -266,13 +277,24 @@ const phases = {
     const info = projectInfo(ctx);
     ctx.state.projectUrl = info.url;
     saveState(ctx.state);
-    if (ctx.options.interactive) return human(ctx, 'project-settings');
-    await manual(ctx, 'Project-Workflows einstellen', [
-      `Öffne ${info.url} → Einstellungen (…) → Workflows.`,
-      `Deaktiviere: ${BUILTIN_WORKFLOWS.map((name) => `"${name}"`).join(', ')}.`,
-      '"Item added to project": aktiviert lassen, Ziel „Set Status → Backlog“ einstellen.',
-      'Spalten „Done“ und „Cancelled“ in der Board-Ansicht ausblenden (optional).',
-    ]);
+    if (ctx.options.interactive) await human(ctx, 'project-settings');
+    else {
+      await manual(ctx, 'Project-Workflows einstellen', [
+        `Öffne ${info.url} → Einstellungen (…) → Workflows.`,
+        `Deaktiviere: ${BUILTIN_WORKFLOWS.map((name) => `"${name}"`).join(', ')}.`,
+        '"Item added to project": aktiviert lassen, Ziel „Set Status → Backlog“ einstellen (per API nicht lesbar, nicht geprüft).',
+        'Spalten „Done“ und „Cancelled“ in der Board-Ansicht ausblenden (optional).',
+      ], () => projectSettings(ctx).workflows[0] ?? null);
+    }
+    say('  ✔ Keiner der Built-in-Workflows, die Status schreiben würden, ist aktiv (Ziel von „Item added to project“ und „Pull request linked to issue“ sind per API nicht lesbar).');
+    // The installer shows Labels on the Board view via the API; this verifies it and asks for the manual step only if it is missing.
+    const view = projectSettings(ctx).view;
+    if (!view.length) return say('  ✔ Board-Ansicht: Feld „Labels“ sichtbar, Gruppierung nach „Status“.');
+    say(`  ! ${view.join(' ')}`);
+    if (ctx.options.interactive) return human(ctx, 'view-labels');
+    return manual(ctx, 'Board-Ansicht: Feld „Labels“ einblenden', [
+      `Öffne ${info.url} → Ansicht „Board“ → Menü → „Fields“ → „Labels“ einschalten; Gruppierung nach „Status“ beibehalten.`,
+    ], () => projectSettings(ctx).view[0] ?? null);
   },
   async issue(ctx) {
     const english = ctx.options.language === 'en';
@@ -316,11 +338,21 @@ const phases = {
     await runFlow(ctx, 'reqeng', `IS${ctx.state.issue}`);
     await assertStatus(ctx, 'Needs Research');
   },
+  // Dual approval: go:yes comes from Tony (the Lead, once the requirements are clarified), "Ready to Implement" from the human.
+  // The script plays Tony for the label; the human part is the board move (interactive) or its API stand-in.
   async approve(ctx) {
-    if (ctx.options.interactive) return human(ctx, 'approve');
+    say('  (Rolle Tony/Lead, automatisiert – kein Mensch-Schritt) Anforderungen geklärt → Label go:yes setzen.');
+    for (const stale of ['go:no', 'go:needs-research']) main_run(ctx, 'gh', ['issue', 'edit', String(ctx.state.issue), '--repo', slug(ctx), '--remove-label', stale]);
     must(ctx, 'gh', ['issue', 'edit', String(ctx.state.issue), '--repo', slug(ctx), '--add-label', 'go:yes']);
-    setStatus(ctx, 'Ready to Implement');
+    if (ctx.options.interactive) await human(ctx, 'approve');
+    else {
+      say('  (Mensch-Schritt per API) Karte auf „Ready to Implement“ setzen.');
+      setStatus(ctx, 'Ready to Implement');
+    }
+    const labels = interactiveApi(ctx).labels();
+    if (!labels.includes('go:yes')) throw new PhaseError('Das Label go:yes (Tonys Freigabe) fehlt am Issue.');
     await assertStatus(ctx, 'Ready to Implement');
+    say('  ✔ Doppelte Freigabe vorhanden: go:yes (Tony) und „Ready to Implement“ (Mensch).');
   },
   async work(ctx) {
     if (ctx.options.interactive) await human(ctx, 'run-work');
@@ -346,8 +378,11 @@ const phases = {
     } else {
       // The release gate needs exactly one release label; start-work opens the PR without one.
       must(ctx, 'gh', ['pr', 'edit', String(ctx.state.pr), '--repo', slug(ctx), '--add-label', E2E_RELEASE_LABEL]);
-      main_run(ctx, 'gh', ['pr', 'ready', String(ctx.state.pr), '--repo', slug(ctx)]);
+      must(ctx, 'gh', ['pr', 'ready', String(ctx.state.pr), '--repo', slug(ctx)]);
     }
+    if (interactiveApi(ctx).pr()?.isDraft !== false) throw new PhaseError('Der PR ist noch ein Draft.');
+    await assertStatus(ctx, 'In Progress');
+    say('  ✔ PR bereit (kein Draft), Issue „In Progress“: Voraussetzung für start-review erfüllt.');
     const fresh = await waitForFreshReleaseRun({
       run: (command, args) => main_run(ctx, command, args), repo: slug(ctx), pr: ctx.state.pr, branch: ctx.state.branch, sleep, log: say,
     });
@@ -358,15 +393,27 @@ const phases = {
   },
   async review(ctx) {
     const reviewer = ctx.options.reviewerAccount;
-    if (!reviewer && ctx.options.interactive) {
-      await human(ctx, 'review-comment');
-      say('  ! start-review übersprungen: ohne zweiten Account darf der PR-Autor das Review nicht starten (--reviewer-account).');
-      ctx.state.reviewSkipped = true;
-      return;
-    }
+    const api = interactiveApi(ctx);
+    const reviewTree = path.join(ctx.workdir, `${ctx.state.name}_PR_${ctx.state.pr}`);
+    // Precondition of start-review (gate): PR ready for review, issue "In Progress".
+    if (api.pr()?.isDraft !== false) throw new PhaseError('Der PR ist noch ein Draft; start-review braucht einen bereiten PR (gh pr ready).');
+    await assertStatus(ctx, 'In Progress');
     if (!reviewer) {
-      must(ctx, 'gh', ['pr', 'review', String(ctx.state.pr), '--repo', slug(ctx), '--comment', '--body', 'E2E-Review (Kommentar): keine Findings.']);
-      say('  ! start-review übersprungen: ohne zweiten Account darf der PR-Autor das Review nicht starten (--reviewer-account).');
+      // One account only: the human would run `npm run start-review IS<n>` as the PR author and the gate refuses it; a review comment replaces the approval.
+      if (ctx.options.interactive) await human(ctx, 'run-review-refused');
+      else {
+        const refused = main_run(ctx, 'npm', ['run', 'start-review', '--', '--notmux', '--noprompt', `IS${ctx.state.issue}`], { env: stubEnv(ctx, 'review'), timeout: 120_000 });
+        if (refused.status === 0 || !/cannot review their own PR/u.test(`${refused.stdout}${refused.stderr}`)) {
+          throw new PhaseError('start-review hätte den PR-Autor ablehnen müssen („cannot review their own PR“).');
+        }
+        say('  ✔ start-review als PR-Autor abgelehnt (erwartet: eigener PR kann nicht reviewt werden).');
+        if (existsSync(reviewTree)) throw new PhaseError(`Review-Worktree ${reviewTree} existiert trotz Ablehnung.`);
+        await assertStatus(ctx, 'In Progress');
+      }
+      if (ctx.options.interactive) await human(ctx, 'review-comment');
+      else must(ctx, 'gh', ['pr', 'review', String(ctx.state.pr), '--repo', slug(ctx), '--comment', '--body', 'E2E-Review (Kommentar): keine Findings.']);
+      if (!api.reviews().length) throw new PhaseError('Am PR gibt es kein Review.');
+      say('  ! Ersatz ohne zweiten Account (--reviewer-account): Review-Kommentar statt Approve.');
       ctx.state.reviewSkipped = true;
       return;
     }
@@ -378,13 +425,22 @@ const phases = {
     });
     const token = ctx.options.interactive ? null : must(ctx, 'gh', ['auth', 'token', '-u', reviewer]).stdout.trim();
     must(ctx, 'gh', ['pr', 'edit', String(ctx.state.pr), '--repo', slug(ctx), '--add-reviewer', reviewer]);
+    const approved = () => api.reviews().some((review) => review.state === 'APPROVED' && review.author.toLowerCase() === reviewer.toLowerCase());
     if (ctx.options.interactive) {
       await human(ctx, 'run-review');
-      await human(ctx, 'approve-pr');
-      return;
+      // The stub copilot submits the approval itself (as the reviewer); with the real model the human approves.
+      if (ctx.stage === 'real') await human(ctx, 'approve-pr');
+    } else {
+      await runFlow(ctx, 'review', `IS${ctx.state.issue}`, { env: { GH_TOKEN: token } });
+      if (!approved() && ctx.stage === 'real') {
+        say('  (Mensch-Schritt per API) Approve als Reviewer.');
+        must(ctx, 'gh', ['pr', 'review', String(ctx.state.pr), '--repo', slug(ctx), '--approve'], { env: { ...process.env, GH_TOKEN: token } });
+      }
     }
-    await runFlow(ctx, 'review', `IS${ctx.state.issue}`, { env: { GH_TOKEN: token } });
-    must(ctx, 'gh', ['pr', 'review', String(ctx.state.pr), '--repo', slug(ctx), '--approve'], { env: { ...process.env, GH_TOKEN: token } });
+    if (!approved()) throw new PhaseError(`Kein APPROVED-Review von ${reviewer} am PR.`);
+    if (!existsSync(reviewTree)) throw new PhaseError(`Review-Worktree ${reviewTree} fehlt.`);
+    await assertStatus(ctx, 'In Progress');
+    say('  ✔ Review abgegeben (APPROVED); start-review schreibt keinen Status, das Issue bleibt „In Progress“.');
   },
   async merge(ctx) {
     const args = ['pr', 'merge', String(ctx.state.pr), '--repo', slug(ctx), '--squash', ...(ctx.options.admin ? ['--admin'] : [])];
@@ -421,30 +477,42 @@ const phases = {
       else setStatus(ctx, 'In Review');
     }
     await assertStatus(ctx, 'In Review', { wait: 30_000 });
+    // No built-in workflow and no other run may move the card on its own afterwards (Done and Cancelled are human decisions).
+    say('  Stabilitätsprüfung: 20 s warten, Status erneut lesen …');
+    await sleep(20_000);
+    await assertStatus(ctx, 'In Review');
   },
   async statuses(ctx) {
-    for (const name of ['Blocked', 'Cancelled', 'Done']) {
-      if (ctx.options.interactive) { await human(ctx, `board-${name.toLowerCase()}`); continue; }
-      setStatus(ctx, name);
-      await assertStatus(ctx, name);
+    await assertStatus(ctx, 'In Review');
+    if (ctx.options.interactive) await human(ctx, 'board-done');
+    else {
+      say('  (Mensch-Schritt per API) Nach der Review-Runde setzt der Mensch „Done“.');
+      setStatus(ctx, 'Done');
     }
+    await assertStatus(ctx, 'Done');
   },
+  // Verifies the merged main in a fresh clone: the main checkout may carry local files (for example a lockfile created by a manual
+  // npm install) that would make `git pull --ff-only` abort, and it is never touched by this phase.
   async verify(ctx) {
-    main_run(ctx, 'git', ['checkout', 'main']);
-    must(ctx, 'git', ['pull', '--ff-only', 'origin', 'main']);
+    const dir = path.join(ctx.workdir, `${ctx.state.name}_verify`);
+    const sub = { ...ctx, repoDir: dir };
+    if (existsSync(dir)) must(sub, 'git', ['pull', '--ff-only', 'origin', 'main']);
+    else must({ ...ctx, repoDir: ctx.workdir }, 'gh', ['repo', 'clone', slug(ctx), dir, '--', '--branch', 'main']);
+    ctx.state.verifyDir = dir;
+    saveState(ctx.state);
     for (const file of ['src/snake.mjs', 'src/snake.test.mjs']) {
-      if (!existsSync(path.join(ctx.repoDir, file))) throw new PhaseError(`Nach dem Merge fehlt auf main: ${file}`);
+      if (!existsSync(path.join(dir, file))) throw new PhaseError(`Nach dem Merge fehlt auf main: ${file}`);
     }
     // Same rule as the consumer CI: npm ci needs a lockfile, otherwise npm install.
-    must(ctx, 'npm', [existsSync(path.join(ctx.repoDir, 'package-lock.json')) ? 'ci' : 'install']);
-    must(ctx, 'npm', ['test']);
+    must(sub, 'npm', [existsSync(path.join(dir, 'package-lock.json')) ? 'ci' : 'install']);
+    must(sub, 'npm', ['test']);
     const pr = ghJson(ctx, ['pr', 'view', String(ctx.state.pr), '--repo', slug(ctx), '--json', 'state']);
     if (pr.state !== 'MERGED') throw new PhaseError('PR ist nicht gemergt.');
     await assertStatus(ctx, 'Done');
-    await checkDevServer(ctx, ctx.repoDir);
+    await checkDevServer(ctx, dir);
     if (ctx.options.keep) {
       say('');
-      for (const line of playHint(ctx.options.language, ctx.repoDir)) say(line);
+      for (const line of playHint(ctx.options.language, dir)) say(line);
     }
   },
 };

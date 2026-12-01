@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import path from 'node:path';
-import { DEV_DEFAULT_PORT, httpGet, playHint, portsFromOutput, verifyDevServer } from '../scripts/e2e-devcheck.mjs';
+import { DEV_DEFAULT_PORT, assetReferences, crawlGamePage, httpGet, playHint, portsFromOutput, verifyDevServer } from '../scripts/e2e-devcheck.mjs';
+import { DEV_SERVER_MJS, INDEX_HTML, STUB_FILES, STUB_SCRIPTS } from '../scripts/e2e-snake-stub.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const workRoot = path.join(root, 'e2e-work');
@@ -19,13 +22,8 @@ function project(scripts, files = {}) {
   return dir;
 }
 
-// The dev server the stub writes into the generated Snake project, taken verbatim from the stub source.
-const stubDevServer = () => {
-  const source = readFileSync(path.join(root, 'scripts/e2e-stub-copilot.mjs'), 'utf8');
-  const match = /writeFileSync\('scripts\/dev-server\.mjs', `([\s\S]*?)`\);/u.exec(source);
-  assert.ok(match, 'dev-server.mjs template not found in the stub');
-  return match[1];
-};
+// The Snake project exactly as the stub copilot writes it for the work flow (see scripts/e2e-snake-stub.mjs).
+const stubProject = () => project(STUB_SCRIPTS, STUB_FILES);
 
 test('portsFromOutput reads announced URLs and the play hint names command and URL', () => {
   assert.deepEqual(portsFromOutput('  ➜  Local:   http://localhost:5173/\n  http://127.0.0.1:5173 and http://0.0.0.0:8080'), [5173, 8080]);
@@ -45,18 +43,73 @@ test('a project without a dev script fails without starting anything', async () 
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the stub dev server passes the check on a free port and is stopped afterwards', async () => {
-  const dir = project({ dev: 'node scripts/dev-server.mjs' }, {
-    'scripts/dev-server.mjs': stubDevServer(),
-    'index.html': '<!doctype html><canvas id="board"></canvas><script type="module" src="src/snake.mjs"></script>',
-    'src/snake.mjs': 'export const ok = true;\n',
-  });
+test('the stub Snake project passes npm test and npm run dev, serves every asset and is stopped afterwards', async () => {
+  const dir = stubProject();
   try {
+    const tested = spawnSync('npm', ['test'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(tested.status, 0, `${tested.stdout}${tested.stderr}`);
     const result = await verifyDevServer({ dir, timeoutMs: 15_000 });
     assert.equal(result.ok, true, result.problem);
     assert.match(result.url, /^http:\/\/(127\.0\.0\.1|localhost):\d+\/$/u);
     assert.equal(await httpGet(result.url, 500), null, 'the server must be stopped after the check');
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a page that loads but is blank or misses assets fails the check with the reason', async () => {
+  const hollow = project({ dev: 'node scripts/dev-server.mjs' }, {
+    'scripts/dev-server.mjs': DEV_SERVER_MJS,
+    'index.html': '<!doctype html><canvas id="board"></canvas><script type="module" src="src/snake.mjs"></script>',
+    'src/snake.mjs': 'export const core = true;\n',
+  });
+  const missing = project({ dev: 'node scripts/dev-server.mjs' }, {
+    'scripts/dev-server.mjs': DEV_SERVER_MJS, 'index.html': INDEX_HTML, 'src/main.mjs': STUB_FILES['src/main.mjs'], 'src/snake.mjs': STUB_FILES['src/snake.mjs'],
+  });
+  try {
+    const blank = await verifyDevServer({ dir: hollow, timeoutMs: 15_000 });
+    assert.equal(blank.ok, false);
+    assert.match(blank.problem, /nicht spielbar.*keydown.*Darstellung.*Spielschleife/u);
+    const lost = await verifyDevServer({ dir: missing, timeoutMs: 15_000 });
+    assert.equal(lost.ok, false);
+    assert.match(lost.problem, /lädt src\/style\.css nicht \(Status 404\)/u);
+  } finally {
+    rmSync(hollow, { recursive: true, force: true });
+    rmSync(missing, { recursive: true, force: true });
+  }
+});
+
+test('crawl follows scripts, styles and static imports and rejects a wrong module content type', async () => {
+  assert.deepEqual(
+    assetReferences('', '<link rel="stylesheet" href="a.css"><script type="module" src="/m.mjs"></script><script src="https://cdn/x.js"></script>'),
+    ['/m.mjs', 'a.css'],
+  );
+  assert.deepEqual(assetReferences('m.mjs', "import { a } from './a.mjs';\nimport './b.mjs';\nexport * from './c.mjs';\nimport fs from 'node:fs';"), ['./a.mjs', './b.mjs', './c.mjs']);
+  const files = {
+    '/': { status: 200, type: 'text/html', body: '<script type="module" src="src/main.mjs"></script>' },
+    '/src/main.mjs': { status: 200, type: 'text/plain', body: "import './core.mjs'; addEventListener('keydown', () => {}); setInterval(() => {}); document.body.textContent = 'x';" },
+    '/src/core.mjs': { status: 200, type: 'text/javascript', body: 'export {};' },
+  };
+  const get = async (url) => files[new URL(url).pathname] ?? { status: 404, type: '', body: '' };
+  assert.match(await crawlGamePage('http://x/', get), /Content-Type "text\/plain"/u);
+  files['/src/main.mjs'].type = 'text/javascript; charset=utf-8';
+  assert.equal(await crawlGamePage('http://x/', get), null);
+  delete files['/src/core.mjs'];
+  assert.match(await crawlGamePage('http://x/', get), /lädt src\/core\.mjs nicht/u);
+});
+
+test('the stub dev server reports a busy explicit PORT instead of crashing', async () => {
+  const dir = project({ dev: 'node scripts/dev-server.mjs' }, { 'scripts/dev-server.mjs': DEV_SERVER_MJS });
+  const blocker = createServer();
+  try {
+    await new Promise((resolve) => blocker.listen(0, resolve));
+    const { port } = blocker.address();
+    const result = spawnSync('node', ['scripts/dev-server.mjs'], { cwd: dir, encoding: 'utf8', env: { ...process.env, PORT: String(port) }, timeout: 10_000 });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, new RegExp(`Port ${port} is already in use.*PORT=${port + 1}`, 'u'));
+    assert.doesNotMatch(result.stderr, /at .*node:/u);
+  } finally {
+    blocker.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('a dev server that exits early or serves no page is reported with its output', async () => {

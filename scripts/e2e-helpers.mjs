@@ -88,9 +88,9 @@ Läuft NICHT in npm run check und nicht in CI.
   --only PHASE             nur diese Phase ausführen (braucht --resume); Phasen: ${PHASES.join(', ')}
   --account NAME           erwarteter gh-Account (Standard ${DEFAULT_ACCOUNT})
   --switch-account         bei falschem aktivem Account selbst 'gh auth switch -u NAME' ausführen
-  --reviewer-account NAME  zweiter gh-Account für Review/Approve (ohne: Kommentar-Review und manueller Merge-Schritt)
+  --reviewer-account NAME  zweiter gh-Account für Review/Approve (ohne: start-review wird als PR-Autor ausgeführt und vom Gate abgelehnt, ersatzweise Kommentar-Review)
   --admin                  PR mit 'gh pr merge --admin' mergen
-  --interactive            interaktiver Modus: der Mensch macht, was ein Mensch sonst macht (Board-Übergänge, go:yes, 'npm run start-reqeng|start-work|start-review', Release-Label und PR bereit, Review, Merge); das Script pausiert mit Erklärung und prüft danach (braucht TTY, nicht mit --yes-manual; --keep empfohlen)
+  --interactive            interaktiver Modus: der Mensch macht, was ein Mensch sonst macht (Board-Übergänge, 'npm run start-reqeng|start-work|start-review', Release-Label, PR bereit, Review, Merge; go:yes setzt das Script in der Rolle von Tony); das Script pausiert mit Erklärung und prüft danach (braucht TTY, nicht mit --yes-manual; --keep empfohlen)
   --yes-manual             alle manuellen Schritte und Rückfragen als erledigt/bejaht annehmen (auch --assume-manual-done)
   --timeout-minutes N      Zeitlimit je Modell-Phase im Stage real (Standard 20)
   --language de|en         Sprache von Companion und Issue-Vorlage (Standard de)
@@ -229,6 +229,26 @@ export function statusFromIssueQuery(payload, projectNumber) {
 }
 
 export const ISSUE_STATUS_QUERY = 'query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){issue(number:$number){projectItems(first:20){nodes{id project{id number} fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}}}}';
+
+// Project settings the script can read: which workflows are enabled and how the Board view looks (Labels visible, Status grouping).
+export const PROJECT_SETTINGS_QUERY = 'query($projectId:ID!){node(id:$projectId){... on ProjectV2{workflows(first:50){nodes{name enabled}} views(first:20){nodes{number name layout configuration{visibleFields(first:100){nodes{... on ProjectV2FieldCommon{name dataType}}}} groupByFields(first:10){nodes{... on ProjectV2FieldCommon{name}}} verticalGroupByFields(first:10){nodes{... on ProjectV2FieldCommon{name}}}}}}}}';
+
+// Problems of the project settings in the human's terms; the target of a built-in workflow ("Set Status → Backlog", "Pull request linked to issue") is not readable via the API.
+export function projectSettingsProblems(payload, builtins = BUILTIN_WORKFLOWS) {
+  const node = payload?.data?.node;
+  if (!node) return { workflows: ['Die Project-Einstellungen sind per API nicht lesbar.'], view: [] };
+  const enabled = (node.workflows?.nodes ?? []).filter((workflow) => workflow?.enabled && builtins.includes(workflow.name)).map((workflow) => workflow.name);
+  const board = (node.views?.nodes ?? []).find((view) => Number(view?.number) === 1);
+  const view = [];
+  if (!board) view.push('Die Board-Ansicht (#1) wurde nicht gefunden.');
+  else {
+    const visible = (board.configuration?.visibleFields?.nodes ?? []).map((field) => field?.name);
+    if (!visible.includes('Labels')) view.push('Das Feld „Labels“ ist in der Board-Ansicht nicht sichtbar.');
+    const grouped = [...(board.groupByFields?.nodes ?? []), ...(board.verticalGroupByFields?.nodes ?? [])].map((field) => field?.name);
+    if (board.layout !== 'BOARD_LAYOUT' || grouped.some((name) => name !== 'Status')) view.push('Die Board-Ansicht ist kein Board mit Gruppierung nach „Status“.');
+  }
+  return { workflows: enabled.length ? [`Built-in-Workflows aktiv: ${enabled.join(', ')} – bitte deaktivieren.`] : [], view };
+}
 
 export function teamMemberSlug(teamMarkdown) {
   const rows = [...String(teamMarkdown).matchAll(/^\|\s*([a-z0-9][a-z0-9-]*)\s*\|/gmu)].map((match) => match[1]);

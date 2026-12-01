@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   UsageError, addIssueToProject, parseArgs, parseScopes, preflightPassed, redact, refreshCommand, renderPreflight, renderResults,
   runPreflight, semverAtLeast, statusFromIssueQuery, teamMemberSlug, timestampName, guardCleanupTarget,
-  latestReleaseLabelTime, packageProblem, waitForFreshReleaseRun,
+  latestReleaseLabelTime, packageProblem, projectSettingsProblems, waitForFreshReleaseRun,
 } from '../scripts/e2e-helpers.mjs';
 
 const ok = (stdout = '') => ({ status: 0, stdout, stderr: '' });
@@ -87,6 +87,17 @@ test('status query parsing picks the configured project item', () => {
   ] } } } } };
   assert.deepEqual(statusFromIssueQuery(payload, 7), { item: 'B', status: 'In Review', projectId: 'P2' });
   assert.deepEqual(statusFromIssueQuery(payload, 9), { item: null, status: null });
+});
+
+test('project settings: enabled status-writing built-ins and a hidden Labels field are reported, a Status-grouped Board with Labels is fine', () => {
+  const view = (extra = {}) => ({ number: 1, layout: 'BOARD_LAYOUT', configuration: { visibleFields: { nodes: [{ name: 'Title' }, { name: 'Labels' }] } }, groupByFields: { nodes: [] }, verticalGroupByFields: { nodes: [{ name: 'Status' }] }, ...extra });
+  const payload = (workflows, views) => ({ data: { node: { workflows: { nodes: workflows }, views: { nodes: views } } } });
+  const clean = projectSettingsProblems(payload([{ name: 'Item added to project', enabled: true }, { name: 'Item closed', enabled: false }], [view()]));
+  assert.deepEqual(clean, { workflows: [], view: [] });
+  const bad = projectSettingsProblems(payload([{ name: 'Item closed', enabled: true }, { name: 'Pull request merged', enabled: true }], [view({ configuration: { visibleFields: { nodes: [{ name: 'Title' }] } }, groupByFields: { nodes: [{ name: 'Assignees' }] } })]));
+  assert.match(bad.workflows[0], /Item closed, Pull request merged/u);
+  assert.equal(bad.view.length, 2);
+  assert.match(projectSettingsProblems({}).workflows[0], /nicht lesbar/u);
 });
 
 test('report, names, redaction and cleanup guard', () => {

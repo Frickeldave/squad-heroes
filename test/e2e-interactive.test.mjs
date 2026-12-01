@@ -60,7 +60,7 @@ test('pause plan names only known phases and every step is documented in both la
       }
     }
   }
-  assert.deepEqual(PAUSE_PLAN.statuses, ['board-blocked', 'board-cancelled', 'board-done']);
+  assert.deepEqual(PAUSE_PLAN.statuses, ['board-done']);
 });
 
 test('flow commands are the exact npm scripts; stubs add the stub environment, review uses the reviewer token', () => {
@@ -76,7 +76,7 @@ test('an explanation block says what, where, why and what is verified afterwards
   for (const part of ['DU BIST DRAN', 'Wo: /w/demo/demo', 'npm run start-work IS7', '/w/demo/demo_IS_7', 'Warum:', 'Danach prüft das Script:', 'https://github.com/me/demo/issues/7']) {
     assert.ok(text.includes(part), part);
   }
-  assert.match(renderStep('en', buildStep('board-done', view({ lang: 'en' }), fakeApi())), /YOUR TURN: Board: set issue #7 to "Done"[\s\S]*Cancelled/u);
+  assert.match(renderStep('en', buildStep('board-done', view({ lang: 'en' }), fakeApi())), /YOUR TURN: Board: set issue #7 to "Done"[\s\S]*only a human sets "Done"/u);
 });
 
 test('a board move waits for the human, then verifies the status and offers retry or abort', async () => {
@@ -122,6 +122,11 @@ test('start-work, review and approve are verified through PR, worktree and revie
 
   const approve = buildStep('approve', view(), fakeApi(state));
   assert.match(await approve.check(), /go:yes/u);
+  state.labels = ['squad', 'go:yes'];
+  assert.match(await approve.check(), /erwartet „Ready to Implement“/u);
+  state.status = 'Ready to Implement';
+  assert.equal(await approve.check(), null);
+  state.status = 'In Progress';
   assert.match(await buildStep('approve-pr', view(), fakeApi({ reviews: [{ author: 'bob', state: 'COMMENTED' }] })).check(), /Kein APPROVED-Review von bob/u);
   assert.equal(await buildStep('approve-pr', view(), fakeApi({ reviews: [{ author: 'Bob', state: 'APPROVED' }] })).check(), null);
 });
@@ -140,6 +145,54 @@ test('the pr phase makes the human set exactly one release label before Ready fo
   const text = renderStep('en', buildStep('pr-release-label', view({ lang: 'en' }), fakeApi()));
   assert.match(text, /release:no/u);
   assert.match(text, /github\.com\/me\/demo\/pull\/9/u);
+});
+
+test('the approve pause is only the human half of the dual approval: go:yes is Tony\'s and set by the script', () => {
+  const de = renderStep('de', buildStep('approve', view(), fakeApi()));
+  assert.match(de, /Rolle von Tony \(Lead\) gesetzt – automatisiert, KEIN Mensch-Schritt/u);
+  assert.match(de, /„Ready to Implement“/u);
+  assert.doesNotMatch(de, /gh issue edit .*go:yes/u);
+  assert.match(renderStep('en', buildStep('approve', view({ lang: 'en' }), fakeApi())), /role of Tony \(the Lead\)[\s\S]*NOT a human step/u);
+});
+
+test('Ready for review needs a non-draft PR and an issue still In Progress; start-review leaves the status alone', async () => {
+  const state = { status: 'In Progress', pr: { state: 'OPEN', isDraft: true } };
+  const ready = buildStep('pr-ready', view(), fakeApi(state));
+  assert.match(await ready.check(), /noch ein Draft/u);
+  state.pr = { state: 'OPEN', isDraft: false };
+  assert.equal(await ready.check(), null);
+  state.status = 'Ready to Implement';
+  assert.match(await ready.check(), /erwartet „In Progress“/u);
+
+  state.status = 'In Progress';
+  const run = buildStep('run-review', view({ stage: 'stubs' }), fakeApi({ ...state, exists: ['/w/demo/demo_PR_9'] }));
+  assert.equal(await run.check(), null);
+  assert.match(run.where + run.steps.join(' '), /Voraussetzung[\s\S]*kein Draft[\s\S]*Stage stubs/u);
+  assert.match(await buildStep('run-review', view(), fakeApi({ ...state, exists: ['/w/demo/demo_PR_9'], status: 'In Review' })).check(), /erwartet „In Progress“/u);
+});
+
+test('without a reviewer account the author is refused by start-review: the check expects no review worktree', async () => {
+  assert.deepEqual(PAUSE_PLAN.review.filter((id) => id.startsWith('run-review')), ['run-review', 'run-review-refused']);
+  const solo = view({ reviewer: null, stage: 'stubs' });
+  const state = { status: 'In Progress', exists: [] };
+  const step = buildStep('run-review-refused', solo, fakeApi(state));
+  assert.match(step.command, /npm run start-review -- --notmux --noprompt IS7$/u);
+  assert.doesNotMatch(step.command, /GH_TOKEN/u);
+  assert.match(renderStep('de', step), /cannot review their own PR/u);
+  assert.equal(await step.check(), null);
+  state.exists = ['/w/demo/demo_PR_9'];
+  assert.match(await step.check(), /Gate hätte den Autor ablehnen müssen/u);
+});
+
+test('project settings are checked through the API: enabled built-ins fail project-settings, a hidden Labels field opens board-view', async () => {
+  const settings = { workflows: ['Built-in-Workflows aktiv: Item closed – bitte deaktivieren.'], view: ['Das Feld „Labels“ ist in der Board-Ansicht nicht sichtbar.'] };
+  const api = { ...fakeApi(), projectSettings: async () => settings };
+  assert.match(await buildStep('project-settings', view(), api).check(), /Item closed/u);
+  assert.match(await buildStep('view-labels', view(), api).check(), /Labels/u);
+  settings.workflows = []; settings.view = [];
+  assert.equal(await buildStep('project-settings', view(), api).check(), null);
+  assert.equal(await buildStep('view-labels', view(), api).check(), null);
+  assert.equal(buildStep('project-settings', view(), fakeApi()).check, null);
 });
 
 test('no pause text shows an unresolved link or value', () => {

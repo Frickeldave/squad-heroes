@@ -1,5 +1,6 @@
 // Interactive mode of scripts/e2e-snake.mjs (`--interactive`): everything a human normally does (board moves,
-// go:yes approval, starting the three flows, release label and PR ready, review, merge) is done by the human. The script pauses with an
+// starting the three flows, release label and PR ready, review, merge, Done) is done by the human. The label go:yes is NOT a human step:
+// the script sets it in the role of Tony (the Lead). The script pauses with an
 // explanation block and verifies the outcome afterwards. Pure functions: all I/O goes through the injected `io`
 // (say, ask) and `api` (gh and file lookups), so the pauses can be tested without GitHub.
 import path from 'node:path';
@@ -11,21 +12,23 @@ export const RELEASE_LABELS = ['release:yes', 'release:no'];
 export const REVIEW_SCRIPT = { reqeng: 'start-reqeng', work: 'start-work', review: 'start-review' };
 
 // Pause points per phase in order (conditional ones are marked in the phase code of e2e-snake.mjs).
+// With a reviewer account: accept-invitation, run-review, approve-pr (stubs approve themselves). Without: run-review-refused, review-comment.
+// view-labels (Labels visible) and board-in-review (sync fallback) only appear when their automatic check fails.
 export const PAUSE_PLAN = {
-  'project-manual': ['project-settings'],
+  'project-manual': ['project-settings', 'view-labels'],
   issue: ['board-backlog'],
   reqeng: ['board-needs-research', 'run-reqeng'],
   approve: ['approve'],
   work: ['run-work'],
   pr: ['pr-release-label', 'pr-ready'],
-  review: ['accept-invitation', 'run-review', 'approve-pr', 'review-comment'],
+  review: ['accept-invitation', 'run-review', 'approve-pr', 'run-review-refused', 'review-comment'],
   merge: ['merge'],
   sync: ['board-in-review'],
-  statuses: ['board-blocked', 'board-cancelled', 'board-done'],
+  statuses: ['board-done'],
 };
 
-const BOARD_FROM = { backlog: null, 'needs-research': 'Backlog', 'in-review': 'In Progress', blocked: 'In Review', cancelled: 'Blocked', done: 'Cancelled' };
-const BOARD_NAME = { backlog: 'Backlog', 'needs-research': 'Needs Research', 'in-review': 'In Review', blocked: 'Blocked', cancelled: 'Cancelled', done: 'Done' };
+const BOARD_FROM = { backlog: null, 'needs-research': 'Backlog', 'in-review': 'In Progress', done: 'In Review' };
+const BOARD_NAME = { backlog: 'Backlog', 'needs-research': 'Needs Research', 'in-review': 'In Review', done: 'Done' };
 
 const TEXT = {
   de: {
@@ -55,8 +58,19 @@ const TEXT = {
         'Spalten „Done“ und „Cancelled“ in der Board-Ansicht ausblenden (optional).',
       ],
       expected: 'Nur der Workflow „Item added to project“ ist aktiv und setzt Backlog.',
-      why: 'Built-in-Workflows würden den Board-Status hinter dem Rücken der Flows ändern; der Status gehört den Flows und dem Menschen.',
-      verifies: 'Keine API-Prüfung möglich; du bestätigst den Schritt.',
+      why: 'Built-in-Workflows würden den Board-Status hinter dem Rücken der Flows ändern (z. B. Item closed / Pull request merged → Done oder Cancelled); der Status gehört den Flows und dem Menschen.',
+      verifies: 'Das Script liest per GraphQL, dass keiner der genannten Built-ins aktiv ist. Das Ziel von „Item added to project“ („Set Status → Backlog“) und der Workflow „Pull request linked to issue“ sind per API nicht lesbar: das bestätigst du selbst.',
+    },
+    'view-labels': {
+      title: 'Board-Ansicht: Feld „Labels“ sichtbar machen',
+      where: (v) => `Im Browser: ${v.projectUrl ?? 'Project des Testrepos'} → Ansicht „Board“`,
+      steps: () => [
+        'Öffne in der Ansicht „Board“ das Menü (▾ am Ansichts-Namen oder Ansichts-Einstellungen) → „Fields“.',
+        'Schalte das Feld „Labels“ ein (die Karten zeigen dann die Issue-Labels, z. B. squad, go:yes). Die Gruppierung bleibt „Status“.',
+      ],
+      expected: 'Die Ansicht „Board“ zeigt das Feld „Labels“ und gruppiert nach „Status“.',
+      why: 'Der Installer setzt die sichtbaren Felder per API (updateProjectV2View, Labels inklusive); dieser Schritt erscheint nur, wenn das Script das Gegenteil liest. Ohne Labels sieht man auf dem Board nicht, ob go:yes (Tonys Freigabe) gesetzt ist.',
+      verifies: 'Das Script liest die Sichtbarkeit von „Labels“ und die Gruppierung der Board-Ansicht per GraphQL.',
     },
     'board-status': {
       title: (v) => `Board: Issue #${v.issue} auf „${v.to}“ setzen`,
@@ -69,10 +83,8 @@ const TEXT = {
       why: {
         backlog: 'Neue Issues starten im Backlog. „Item added to project“ setzt das normalerweise; hat es nicht gegriffen, setzt du den Status von Hand.',
         'needs-research': 'Der Board-Status ist führend. start-reqeng startet nur ab „Needs Research“ (oder „Ready to Implement“); die Freigabe zur Anforderungsarbeit ist ein menschlicher Übergang.',
-        'in-review': 'Der Sync-Workflow hat In Progress → In Review nicht gesetzt; ersatzweise setzt du den Status.',
-        blocked: 'Blocked, Cancelled und Done setzt ausschließlich ein Mensch; kein Flow und kein Workflow schreibt sie.',
-        cancelled: 'Blocked, Cancelled und Done setzt ausschließlich ein Mensch; kein Flow und kein Workflow schreibt sie.',
-        done: 'Done ist der menschliche Abschluss nach Merge und Abnahme; kein Flow und kein Workflow schreibt ihn.',
+        'in-review': 'Der Sync-Workflow hat nach dem Merge „In Review“ nicht gesetzt; ersatzweise setzt du den Status. Normalerweise setzt ihn der Workflow automatisch.',
+        done: '„In Review“ heißt: das Issue wird dem Team in einer Review-Runde vorgestellt. Danach setzt ausschließlich ein Mensch „Done“; kein Flow und kein Workflow schreibt es.',
       },
     },
     'run-reqeng': {
@@ -91,16 +103,16 @@ const TEXT = {
       },
     },
     approve: {
-      title: 'Spezifikation freigeben (go:yes + Ready to Implement)',
+      title: 'Karte auf „Ready to Implement“ setzen (zweite Freigabe)',
       steps: (v) => [
         `Lies die Spezifikation im Issue: ${v.issueUrl}`,
-        `Setze das Label go:yes (Issue-Seite → Labels, oder: gh issue edit ${v.issue} --repo ${v.slug} --add-label go:yes).`,
+        'Das Label go:yes (erste Freigabe) wurde soeben vom Script in der Rolle von Tony (Lead) gesetzt – automatisiert, KEIN Mensch-Schritt. Tony setzt es im echten Ablauf, sobald die Anforderungen geklärt sind.',
         `Setze Issue #${v.issue} im Board von „Needs Research“ auf „Ready to Implement“: ${v.projectUrl ?? '(Project des Testrepos)'}`,
       ],
-      expected: 'Label go:yes gesetzt und Board-Status „Ready to Implement“.',
-      why: 'go:yes und „Ready to Implement“ sind die menschliche Freigabe; start-work verweigert den Start ohne beides (Gate).',
+      expected: 'Label go:yes (von Tony) gesetzt und Board-Status „Ready to Implement“ (von dir).',
+      why: 'Doppelte Freigabe: go:yes setzt Tony (Lead), „Ready to Implement“ setzt der Mensch. start-work startet nur mit beidem und nennt sonst die fehlende Freigabe.',
       verifies: 'Label go:yes am Issue und Board-Status „Ready to Implement“.',
-      problems: { label: 'Das Label go:yes fehlt am Issue.' },
+      problems: { label: 'Das Label go:yes (Tonys Freigabe) fehlt am Issue.' },
     },
     'run-work': {
       title: 'Workflow 2/3 starten: npm run start-work',
@@ -108,9 +120,10 @@ const TEXT = {
         'Führe den Befehl aus. Das Script legt Branch, Worktree und Draft-PR an und setzt den Status auf „In Progress“.',
         'Lass Copilot die Aufgabe in der Sitzung umsetzen (Snake inkl. Tests), committen und pushen.',
         'Beende die Sitzung (/exit oder Strg+C), dann hier Enter drücken.',
+        'Wichtig: Führe im Haupt-Checkout kein npm install aus (Lockfile würde dort untracked liegen und den späteren Pull von main blockieren); Abhängigkeiten gehören in den Worktree.',
       ],
       expected: (v) => `Branch squad/${v.issue}-<slug>, Worktree ${v.worktree}, offener Draft-PR mit „Closes #${v.issue}“, Status „In Progress“.`,
-      why: 'start-work prüft die Gates (go:yes, Ready to Implement, alleiniger Assignee), setzt In Progress und startet die Umsetzung. Das Starten ist ein Mensch-Schritt.',
+      why: 'start-work prüft die Gates (go:yes von Tony UND Status „Ready to Implement“ vom Menschen, alleiniger Assignee), setzt In Progress und startet die Umsetzung. Das Starten ist ein Mensch-Schritt.',
       verifies: 'Board-Status „In Progress“, offener PR auf squad/<n>-…, Worktree vorhanden (danach: Snake-Dateien, npm test und npm run dev liefert die Spielseite).',
       problems: {
         pr: (v) => `Kein offener PR auf einem Branch squad/${v.issue}-… gefunden.`,
@@ -133,11 +146,11 @@ const TEXT = {
       },
     },
     'pr-ready': {
-      title: 'Draft-PR als bereit markieren',
+      title: 'Draft-PR als bereit markieren („Ready for review“)',
       steps: (v) => [`Markiere PR #${v.pr} als „Ready for review“: ${v.prUrl} (oder: gh pr ready ${v.pr} --repo ${v.slug}).`],
-      expected: 'Der PR ist kein Draft mehr.',
-      why: 'start-review akzeptiert nur bereite PRs; das Freigeben zum Review ist ein Mensch-Schritt. Danach wartet das Script auf die Checks.',
-      verifies: 'PR ist nicht mehr Draft (danach: auf frischen Lauf des Release-Checks warten, dann gh pr checks --watch).',
+      expected: 'Der PR ist kein Draft mehr; das Issue bleibt „In Progress“.',
+      why: 'start-review akzeptiert nur bereite PRs bei einem Issue im Status „In Progress“; das Freigeben zum Review ist ein Mensch-Schritt. Den Status ändert das nicht, erst der Merge setzt „In Review“. Danach wartet das Script auf die Checks.',
+      verifies: 'PR ist nicht mehr Draft und das Issue steht auf „In Progress“ (danach: auf frischen Lauf des Release-Checks warten, dann gh pr checks --watch).',
       problems: { draft: 'Der PR ist noch ein Draft.' },
     },
     'accept-invitation': {
@@ -151,14 +164,30 @@ const TEXT = {
     'run-review': {
       title: 'Workflow 3/3 starten: npm run start-review',
       steps: (v) => [
+        'Voraussetzung (das Gate prüft sie): Issue „In Progress“, PR offen und kein Draft mehr, du bist nicht der PR-Autor, sondern angefragter Reviewer.',
         `Führe den Befehl als zweiter Account (${v.reviewer}) aus; der Präfix GH_TOKEN=… nutzt dessen Anmeldung, ohne den aktiven gh-Account zu wechseln.`,
-        'Lass Copilot den PR in der Sitzung prüfen; die Findings werden dort ausgegeben (Empfehlung, kein Approve).',
+        v.stage === 'stubs'
+          ? 'Stage stubs: der Copilot-Ersatz gibt das Review selbst ab (Approve als zweiter Account); es gibt keinen weiteren Menschen-Schritt dafür.'
+          : 'Lass Copilot den PR in der Sitzung prüfen; die Findings werden dort ausgegeben (Empfehlung, kein Approve). Das Approve folgt im nächsten Schritt.',
         'Beende die Sitzung (/exit oder Strg+C), dann hier Enter drücken.',
       ],
-      expected: (v) => `Review-Worktree ${v.reviewWorktree} am PR-Head; Findings im Terminal.`,
+      expected: (v) => `Review-Worktree ${v.reviewWorktree} am PR-Head; Findings im Terminal; das Issue bleibt „In Progress“ (start-review schreibt keinen Status).`,
       why: 'start-review prüft die Gates (Reviewer ≠ Autor, angefragter Reviewer, PR bereit, Status „In Progress“) und startet die Prüfung. Das Starten ist ein Mensch-Schritt.',
-      verifies: 'Review-Worktree vorhanden.',
+      verifies: 'Review-Worktree vorhanden und Board-Status weiterhin „In Progress“.',
       problems: { worktree: (v) => `Review-Worktree ${v.reviewWorktree} fehlt – wurde start-review wirklich gestartet?` },
+    },
+    'run-review-refused': {
+      title: 'start-review als PR-Autor ausführen (wird abgelehnt)',
+      steps: (v) => [
+        'Ohne --reviewer-account gibt es nur einen Account: den PR-Autor. Das Gate von start-review lehnt ihn ab („… is the PR author and cannot review their own PR“). Genau das prüft dieser Schritt.',
+        'Voraussetzung: Issue „In Progress“, PR offen und kein Draft mehr.',
+        'Führe den Befehl aus und lies die Fehlermeldung; es darf kein Review-Worktree entstehen.',
+        `Wer das Review wirklich durchspielen will, startet den Test mit --reviewer-account NAME (zweiter gh-Account). Danach: ${v.prUrl}`,
+      ],
+      expected: (v) => `Fehlermeldung des Gates, kein Review-Worktree (${v.reviewWorktree}), Board-Status weiterhin „In Progress“.`,
+      why: 'Das Review braucht eine zweite Person; die Ablehnung des Autors ist gewolltes Verhalten und gehört zum Test. Als Ersatz folgt ein Review-Kommentar.',
+      verifies: 'Kein Review-Worktree vorhanden und Board-Status „In Progress“.',
+      problems: { worktree: (v) => `Review-Worktree ${v.reviewWorktree} existiert – das Gate hätte den Autor ablehnen müssen.` },
     },
     'approve-pr': {
       title: (v) => `PR als ${v.reviewer} freigeben (Approve)`,
@@ -172,13 +201,12 @@ const TEXT = {
       problems: { none: (v) => `Kein APPROVED-Review von ${v.reviewer} gefunden.` },
     },
     'review-comment': {
-      title: 'Review als Kommentar hinterlassen (kein zweiter Account)',
+      title: 'Review als Kommentar hinterlassen (Ersatz ohne zweiten Account)',
       steps: (v) => [
-        'Ohne --reviewer-account darf der PR-Autor start-review nicht ausführen (eigenes PR). Wer einen zweiten Account hat, startet den Test mit --reviewer-account NAME.',
         `Hinterlasse ein Review-Kommentar: ${v.prUrl} → Review → Comment (oder: gh pr review ${v.pr} --repo ${v.slug} --comment --body "E2E-Review: keine Findings").`,
       ],
       expected: 'Der PR hat mindestens ein Review.',
-      why: 'Ersatz für den Review-Schritt, damit der Merge danach fachlich begründet ist.',
+      why: 'Ersatz für das Approve des Reviewers, damit der Merge danach fachlich begründet ist.',
       verifies: 'Mindestens ein Review am PR.',
       problems: { none: 'Am PR gibt es noch kein Review.' },
     },
@@ -189,8 +217,8 @@ const TEXT = {
         `Oder: gh pr merge ${v.pr} --repo ${v.slug} --squash${v.admin ? ' --admin' : ' (bei Branch-Schutz zusätzlich --admin)'}`,
       ],
       expected: 'Der PR ist gemergt (MERGED), der Branch liegt in main.',
-      why: 'Der Merge ist die menschliche Abnahme. Er löst den Sync-Workflow aus, der In Progress → In Review setzt.',
-      verifies: 'PR-Status MERGED (danach wartet das Script auf den Lauf von heroes-sync-project-board.yml).',
+      why: 'Der Merge ist die menschliche Abnahme. Er löst den Sync-Workflow aus, der das Issue automatisch auf „In Review“ setzt (Vorstellung in der Review-Runde des Teams). „Done“ setzt danach ein Mensch.',
+      verifies: 'PR-Status MERGED (danach wartet das Script auf den Lauf von heroes-sync-project-board.yml und erwartet „In Review“).',
       problems: { open: (v) => `Der PR ist ${v.state || 'nicht lesbar'}, erwartet MERGED.` },
     },
   },
@@ -221,8 +249,19 @@ const TEXT = {
         'Hide the "Done" and "Cancelled" columns in the board view (optional).',
       ],
       expected: 'Only the workflow "Item added to project" is active and sets Backlog.',
-      why: 'Built-in workflows would change the board status behind the back of the flows; the status belongs to the flows and the human.',
-      verifies: 'No API check possible; you confirm the step.',
+      why: 'Built-in workflows would change the board status behind the back of the flows (e.g. Item closed / Pull request merged → Done or Cancelled); the status belongs to the flows and the human.',
+      verifies: 'The script reads via GraphQL that none of the listed built-ins is enabled. The target of "Item added to project" ("Set Status → Backlog") and the workflow "Pull request linked to issue" are not readable via the API: you confirm those yourself.',
+    },
+    'view-labels': {
+      title: 'Board view: show the "Labels" field',
+      where: (v) => `In the browser: ${v.projectUrl ?? 'project of the test repo'} → view "Board"`,
+      steps: () => [
+        'In the view "Board" open the menu (▾ at the view name or the view settings) → "Fields".',
+        'Switch on the field "Labels" (cards then show the issue labels, e.g. squad, go:yes). The grouping stays "Status".',
+      ],
+      expected: 'The view "Board" shows the field "Labels" and groups by "Status".',
+      why: 'The installer sets the visible fields via the API (updateProjectV2View, Labels included); this step only appears if the script reads the opposite. Without labels you cannot see on the board whether go:yes (Tony\'s approval) is set.',
+      verifies: 'The script reads the visibility of "Labels" and the grouping of the Board view via GraphQL.',
     },
     'board-status': {
       title: (v) => `Board: set issue #${v.issue} to "${v.to}"`,
@@ -235,10 +274,8 @@ const TEXT = {
       why: {
         backlog: 'New issues start in Backlog. "Item added to project" normally sets it; if it did not, you set the status by hand.',
         'needs-research': 'The board status is leading. start-reqeng only starts from "Needs Research" (or "Ready to Implement"); releasing requirements work is a human transition.',
-        'in-review': 'The sync workflow did not set In Progress → In Review; as a substitute you set the status.',
-        blocked: 'Blocked, Cancelled, and Done are set by a human only; no flow and no workflow writes them.',
-        cancelled: 'Blocked, Cancelled, and Done are set by a human only; no flow and no workflow writes them.',
-        done: 'Done is the human closing step after merge and acceptance; no flow and no workflow writes it.',
+        'in-review': 'The sync workflow did not set "In Review" after the merge; as a substitute you set the status. Normally the workflow sets it automatically.',
+        done: '"In Review" means the issue is presented to the team in a review round. After that only a human sets "Done"; no flow and no workflow writes it.',
       },
     },
     'run-reqeng': {
@@ -257,16 +294,16 @@ const TEXT = {
       },
     },
     approve: {
-      title: 'Approve the specification (go:yes + Ready to Implement)',
+      title: 'Move the card to "Ready to Implement" (second approval)',
       steps: (v) => [
         `Read the specification in the issue: ${v.issueUrl}`,
-        `Set the label go:yes (issue page → Labels, or: gh issue edit ${v.issue} --repo ${v.slug} --add-label go:yes).`,
+        'The label go:yes (first approval) was just set by the script in the role of Tony (the Lead) – automated, NOT a human step. In the real flow Tony sets it once the requirements are clarified.',
         `Move issue #${v.issue} in the board from "Needs Research" to "Ready to Implement": ${v.projectUrl ?? '(project of the test repo)'}`,
       ],
-      expected: 'Label go:yes set and board status "Ready to Implement".',
-      why: 'go:yes and "Ready to Implement" are the human approval; start-work refuses to start without both (gate).',
+      expected: 'Label go:yes set (by Tony) and board status "Ready to Implement" (by you).',
+      why: 'Dual approval: Tony (the Lead) sets go:yes, the human sets "Ready to Implement". start-work only starts with both and names the missing approval otherwise.',
       verifies: 'Label go:yes on the issue and board status "Ready to Implement".',
-      problems: { label: 'The label go:yes is missing on the issue.' },
+      problems: { label: "The label go:yes (Tony's approval) is missing on the issue." },
     },
     'run-work': {
       title: 'Start workflow 2/3: npm run start-work',
@@ -274,9 +311,10 @@ const TEXT = {
         'Run the command. The script creates branch, worktree, and draft PR and sets the status to "In Progress".',
         'Let Copilot implement the task in the session (Snake incl. tests), then commit and push.',
         'End the session (/exit or Ctrl+C), then press Enter here.',
+        'Important: do not run npm install in the main checkout (the lockfile would sit there untracked and block the later pull of main); dependencies belong in the worktree.',
       ],
       expected: (v) => `Branch squad/${v.issue}-<slug>, worktree ${v.worktree}, open draft PR with "Closes #${v.issue}", status "In Progress".`,
-      why: 'start-work checks the gates (go:yes, Ready to Implement, sole assignee), sets In Progress, and starts the implementation. Starting it is a human step.',
+      why: 'start-work checks the gates (go:yes from Tony AND status "Ready to Implement" from the human, sole assignee), sets In Progress, and starts the implementation. Starting it is a human step.',
       verifies: 'Board status "In Progress", open PR on squad/<n>-…, worktree present (afterwards: Snake files, npm test, and npm run dev serves the game page).',
       problems: {
         pr: (v) => `No open PR on a branch squad/${v.issue}-… found.`,
@@ -299,11 +337,11 @@ const TEXT = {
       },
     },
     'pr-ready': {
-      title: 'Mark the draft PR as ready',
+      title: 'Mark the draft PR as ready ("Ready for review")',
       steps: (v) => [`Mark PR #${v.pr} as "Ready for review": ${v.prUrl} (or: gh pr ready ${v.pr} --repo ${v.slug}).`],
-      expected: 'The PR is no longer a draft.',
-      why: 'start-review only accepts ready PRs; releasing for review is a human step. The script then waits for the checks.',
-      verifies: 'The PR is no longer a draft (afterwards: wait for the fresh release check run, then gh pr checks --watch).',
+      expected: 'The PR is no longer a draft; the issue stays "In Progress".',
+      why: 'start-review only accepts ready PRs for an issue in status "In Progress"; releasing for review is a human step. It does not change the status, only the merge sets "In Review". The script then waits for the checks.',
+      verifies: 'The PR is no longer a draft and the issue is "In Progress" (afterwards: wait for the fresh release check run, then gh pr checks --watch).',
       problems: { draft: 'The PR is still a draft.' },
     },
     'accept-invitation': {
@@ -317,14 +355,30 @@ const TEXT = {
     'run-review': {
       title: 'Start workflow 3/3: npm run start-review',
       steps: (v) => [
+        'Precondition (the gate checks it): issue "In Progress", PR open and no longer a draft, you are not the PR author but a requested reviewer.',
         `Run the command as the second account (${v.reviewer}); the GH_TOKEN=… prefix uses its login without switching the active gh account.`,
-        'Let Copilot review the PR in the session; the findings are printed there (recommendation, no approve).',
+        v.stage === 'stubs'
+          ? 'Stage stubs: the Copilot substitute submits the review itself (approve as the second account); there is no further human step for that.'
+          : 'Let Copilot review the PR in the session; the findings are printed there (recommendation, no approve). The approve follows in the next step.',
         'End the session (/exit or Ctrl+C), then press Enter here.',
       ],
-      expected: (v) => `Review worktree ${v.reviewWorktree} at the PR head; findings in the terminal.`,
+      expected: (v) => `Review worktree ${v.reviewWorktree} at the PR head; findings in the terminal; the issue stays "In Progress" (start-review writes no status).`,
       why: 'start-review checks the gates (reviewer ≠ author, requested reviewer, PR ready, status "In Progress") and starts the review. Starting it is a human step.',
-      verifies: 'Review worktree present.',
+      verifies: 'Review worktree present and board status still "In Progress".',
       problems: { worktree: (v) => `Review worktree ${v.reviewWorktree} is missing – was start-review really started?` },
+    },
+    'run-review-refused': {
+      title: 'Run start-review as the PR author (gets refused)',
+      steps: (v) => [
+        'Without --reviewer-account there is only one account: the PR author. The gate of start-review refuses it ("… is the PR author and cannot review their own PR"). That is exactly what this step checks.',
+        'Precondition: issue "In Progress", PR open and no longer a draft.',
+        'Run the command and read the error message; no review worktree may be created.',
+        `To really play through the review, start the test with --reviewer-account NAME (second gh account). Afterwards: ${v.prUrl}`,
+      ],
+      expected: (v) => `Error message of the gate, no review worktree (${v.reviewWorktree}), board status still "In Progress".`,
+      why: 'A review needs a second person; refusing the author is intended behaviour and part of the test. A review comment follows as a substitute.',
+      verifies: 'No review worktree present and board status "In Progress".',
+      problems: { worktree: (v) => `Review worktree ${v.reviewWorktree} exists – the gate should have refused the author.` },
     },
     'approve-pr': {
       title: (v) => `Approve the PR as ${v.reviewer}`,
@@ -338,13 +392,12 @@ const TEXT = {
       problems: { none: (v) => `No APPROVED review by ${v.reviewer} found.` },
     },
     'review-comment': {
-      title: 'Leave a review comment (no second account)',
+      title: 'Leave a review comment (substitute without a second account)',
       steps: (v) => [
-        'Without --reviewer-account the PR author must not run start-review (own PR). If you have a second account, start the test with --reviewer-account NAME.',
         `Leave a review comment: ${v.prUrl} → Review → Comment (or: gh pr review ${v.pr} --repo ${v.slug} --comment --body "E2E review: no findings").`,
       ],
       expected: 'The PR has at least one review.',
-      why: 'Substitute for the review step so that the merge afterwards has a reason.',
+      why: "Substitute for the reviewer's approve so that the merge afterwards has a reason.",
       verifies: 'At least one review on the PR.',
       problems: { none: 'The PR has no review yet.' },
     },
@@ -355,8 +408,8 @@ const TEXT = {
         `Or: gh pr merge ${v.pr} --repo ${v.slug} --squash${v.admin ? ' --admin' : ' (with branch protection add --admin)'}`,
       ],
       expected: 'The PR is merged (MERGED), the branch is in main.',
-      why: 'The merge is the human acceptance. It triggers the sync workflow, which sets In Progress → In Review.',
-      verifies: 'PR state MERGED (afterwards the script waits for the run of heroes-sync-project-board.yml).',
+      why: 'The merge is the human acceptance. It triggers the sync workflow, which sets the issue to "In Review" automatically (presentation in the team\'s review round). A human then sets "Done".',
+      verifies: 'PR state MERGED (afterwards the script waits for the run of heroes-sync-project-board.yml and expects "In Review").',
       problems: { open: (v) => `The PR is ${v.state || 'unreadable'}, expected MERGED.` },
     },
   },
@@ -431,7 +484,15 @@ export function buildStep(id, v, api) {
   }
   switch (id) {
     case 'project-settings':
-      return { ...base, title: t(id, 'title'), where: t(id, 'where'), steps: t(id, 'steps'), expected: t(id, 'expected'), why: t(id, 'why'), verifies: t(id, 'verifies'), check: null };
+      return {
+        ...base, title: t(id, 'title'), where: t(id, 'where'), steps: t(id, 'steps'), expected: t(id, 'expected'), why: t(id, 'why'), verifies: t(id, 'verifies'),
+        check: api.projectSettings ? async () => (await api.projectSettings()).workflows[0] ?? null : null,
+      };
+    case 'view-labels':
+      return {
+        ...base, title: t(id, 'title'), where: t(id, 'where'), steps: t(id, 'steps'), expected: t(id, 'expected'), why: t(id, 'why'), verifies: t(id, 'verifies'),
+        check: async () => (await api.projectSettings()).view[0] ?? null,
+      };
     case 'run-reqeng': {
       let baseline = null;
       return flowStep('reqeng', id, {
@@ -470,7 +531,7 @@ export function buildStep(id, v, api) {
     case 'pr-ready':
       return {
         ...base, title: t(id, 'title'), where: prUrl, steps: t(id, 'steps'), expected: t(id, 'expected'), why: t(id, 'why'), verifies: t(id, 'verifies'),
-        check: async () => ((await api.pr())?.isDraft === false ? null : p(id, 'draft')),
+        check: () => first(async () => ((await api.pr())?.isDraft === false ? null : p(id, 'draft')), () => statusProblem('In Progress')),
       };
     case 'accept-invitation':
       return {
@@ -478,7 +539,9 @@ export function buildStep(id, v, api) {
         check: async () => (/write|admin/u.test(await api.permission(v.reviewer)) ? null : p(id, 'pending')),
       };
     case 'run-review':
-      return flowStep('review', id, { check: () => (api.exists(view.reviewWorktree) ? null : p(id, 'worktree')) });
+      return flowStep('review', id, { check: () => first(() => (api.exists(view.reviewWorktree) ? null : p(id, 'worktree')), () => statusProblem('In Progress')) });
+    case 'run-review-refused':
+      return flowStep('review', id, { check: () => first(() => (api.exists(view.reviewWorktree) ? p(id, 'worktree') : null), () => statusProblem('In Progress')) });
     case 'approve-pr':
       return {
         ...base, title: t(id, 'title'), where: prUrl, steps: t(id, 'steps'), expected: t(id, 'expected'), why: t(id, 'why'), verifies: t(id, 'verifies'),
@@ -500,7 +563,10 @@ export function buildStep(id, v, api) {
 }
 
 export function introLines(lang, phases = Object.keys(PAUSE_PLAN)) {
-  const names = { de: 'Board-Übergänge, Freigabe go:yes, Start von start-reqeng/start-work/start-review, Release-Label und „Ready for review“ am PR, Review, Merge', en: 'board transitions, go:yes approval, starting start-reqeng/start-work/start-review, release label and "Ready for review" on the PR, review, merge' };
+  const names = {
+    de: 'Board-Übergänge (inkl. „Ready to Implement“ und „Done“), Start von start-reqeng/start-work/start-review, Release-Label und „Ready for review“ am PR, Review, Merge (das Label go:yes setzt das Script in der Rolle von Tony, dem Lead)',
+    en: 'board transitions (incl. "Ready to Implement" and "Done"), starting start-reqeng/start-work/start-review, release label and "Ready for review" on the PR, review, merge (the script sets the label go:yes in the role of Tony, the Lead)',
+  };
   return TEXT[lang === 'en' ? 'en' : 'de'].intro({ pauses: names[lang === 'en' ? 'en' : 'de'], phases });
 }
 

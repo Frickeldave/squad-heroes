@@ -1,6 +1,8 @@
 // `npm run dev` check of the E2E run: the generated Snake project must start a local server that serves the game page,
 // so a human can open it in a browser and play. The check starts the server in the background on a free port, requests
-// the page, and always stops the server again. Used by the work and verify phases of scripts/e2e-snake.mjs.
+// the page, follows every script, stylesheet and static module import the page needs (all must be served with the right
+// content type) and checks that the code reads keys, renders and runs a loop, so a blank page cannot pass. The server is
+// always stopped again. Used by the work and verify phases of scripts/e2e-snake.mjs.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
@@ -36,7 +38,7 @@ export function httpGet(url, timeoutMs = 2000) {
       let body = '';
       response.setEncoding('utf8');
       response.on('data', (chunk) => { if (body.length < 100_000) body += chunk; });
-      response.on('end', () => resolve({ status: response.statusCode, body }));
+      response.on('end', () => resolve({ status: response.statusCode, body, type: String(response.headers['content-type'] ?? '') }));
       response.on('error', () => resolve(null));
     });
     request.on('timeout', () => { request.destroy(); resolve(null); });
@@ -45,6 +47,56 @@ export function httpGet(url, timeoutMs = 2000) {
 }
 
 const looksLikeGamePage = ({ status, body }) => status === 200 && /<!doctype html|<html|<body|<canvas|<script/iu.test(body);
+
+const isLocal = (reference) => reference && !/^([a-z][a-z0-9+.-]*:|\/\/|#)/iu.test(reference);
+
+// Local script, stylesheet and module-import references of one served file.
+export function assetReferences(file, body) {
+  const found = [];
+  if (/\.html?$|^$/iu.test(file)) {
+    for (const match of body.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/giu)) found.push(match[1]);
+    for (const match of body.matchAll(/<link\b[^>]*\bhref\s*=\s*["']([^"']+)["']/giu)) found.push(match[1]);
+  } else if (/\.m?js$/iu.test(file)) {
+    for (const match of body.matchAll(/(?:^|[\n;])\s*(?:import|export)\s+(?:[^'";]*?\s+from\s+)?["']([^"']+)["']/gu)) found.push(match[1]);
+  }
+  return found.filter(isLocal);
+}
+
+// The code must plausibly be a playable game: key input, drawing and a loop. A page without them is blank or static.
+export function playableProblem(scripts) {
+  const code = scripts.join('\n');
+  const missing = [];
+  if (!/keydown|keyup|keypress/u.test(code)) missing.push('Tastatureingabe (keydown)');
+  if (!/getContext|innerHTML|textContent|createElement|appendChild|replaceChildren/u.test(code)) missing.push('Darstellung (Canvas/DOM)');
+  if (!/setInterval|requestAnimationFrame|setTimeout/u.test(code)) missing.push('Spielschleife (setInterval/requestAnimationFrame)');
+  return missing.length ? `Die ausgelieferte Seite ist nicht spielbar, es fehlt: ${missing.join(', ')}.` : null;
+}
+
+// Requests the page and everything it loads; returns a problem text or null.
+export async function crawlGamePage(baseUrl, getFn = httpGet) {
+  const queue = [''];
+  const seen = new Set();
+  const scripts = [];
+  while (queue.length) {
+    const file = queue.shift();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const url = new URL(file, baseUrl).href;
+    const response = await getFn(url);
+    if (!response || response.status !== 200) return `Die Seite lädt ${file || '/'} nicht (Status ${response?.status ?? 'keine Antwort'}): ${url}`;
+    const isScript = /\.m?js$/iu.test(file);
+    if (isScript && response.type && !/javascript|ecmascript/iu.test(response.type)) return `${file} wird mit dem Content-Type "${response.type}" ausgeliefert (Module brauchen text/javascript).`;
+    if (isScript) scripts.push(response.body);
+    for (const reference of assetReferences(file, response.body)) {
+      const next = new URL(reference, url);
+      if (next.origin !== new URL(baseUrl).origin) continue;
+      const key = next.pathname.replace(/^\//u, '');
+      if (key && !seen.has(key)) queue.push(key);
+    }
+  }
+  if (!scripts.length) return 'Die Seite bindet kein Skript ein (<script src=…>), das Spiel kann nicht laufen.';
+  return playableProblem(scripts);
+}
 
 function stopTree(child, closed) {
   const signal = (name) => { try { process.kill(-child.pid, name); } catch { try { child.kill(name); } catch { /* already gone */ } } };
@@ -75,7 +127,10 @@ export async function verifyDevServer({
         for (const host of ['127.0.0.1', 'localhost']) {
           const url = `http://${host}:${candidate}/`;
           const response = await getFn(url);
-          if (response && looksLikeGamePage(response)) return { ok: true, url };
+          if (response && looksLikeGamePage(response)) {
+            const problem = await crawlGamePage(url, getFn);
+            return problem ? { ok: false, url, problem } : { ok: true, url };
+          }
         }
       }
       await Promise.race([sleep(300), failed]);
