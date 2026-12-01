@@ -34,7 +34,7 @@ export function defaultRun(command, args, options = {}) {
 export function parseArgs(argv) {
   const options = {
     stage: 'stubs', account: DEFAULT_ACCOUNT, keep: false, preflightOnly: false, help: false,
-    assumeManual: false, admin: false, switchAccount: false, reviewerAccount: null, resume: null, only: null,
+    assumeManual: false, interactive: false, admin: false, switchAccount: false, reviewerAccount: null, resume: null, only: null,
     timeoutMinutes: 20, name: null, language: 'de',
   };
   const value = (index, flag) => {
@@ -48,6 +48,7 @@ export function parseArgs(argv) {
     else if (arg === '--keep') options.keep = true;
     else if (arg === '--preflight-only') options.preflightOnly = true;
     else if (arg === '--yes-manual' || arg === '--assume-manual-done') options.assumeManual = true;
+    else if (arg === '--interactive') options.interactive = true;
     else if (arg === '--admin') options.admin = true;
     else if (arg === '--switch-account') options.switchAccount = true;
     else if (arg === '--stage') {
@@ -68,6 +69,7 @@ export function parseArgs(argv) {
       if (!Number.isFinite(options.timeoutMinutes) || options.timeoutMinutes <= 0) throw new UsageError('--timeout-minutes braucht eine positive Zahl.');
     } else throw new UsageError(`Unbekannter Schalter: ${arg}`);
   }
+  if (options.interactive && options.assumeManual) throw new UsageError('--interactive und --yes-manual schließen sich aus (interaktiv macht der Mensch die Schritte selbst).');
   if (options.only && !options.resume) throw new UsageError('--only braucht --resume <name> (die Phasen bauen aufeinander auf).');
   if (options.resume && options.stage === 'all') throw new UsageError('--resume braucht --stage stubs oder real.');
   return options;
@@ -87,13 +89,14 @@ Läuft NICHT in npm run check und nicht in CI.
   --switch-account         bei falschem aktivem Account selbst 'gh auth switch -u NAME' ausführen
   --reviewer-account NAME  zweiter gh-Account für Review/Approve (ohne: Kommentar-Review und manueller Merge-Schritt)
   --admin                  PR mit 'gh pr merge --admin' mergen
+  --interactive            interaktiver Modus: der Mensch macht, was ein Mensch sonst macht (Board-Übergänge, go:yes, 'npm run start-reqeng|start-work|start-review', PR bereit, Review, Merge); das Script pausiert mit Erklärung und prüft danach (braucht TTY, nicht mit --yes-manual; --keep empfohlen)
   --yes-manual             alle manuellen Schritte und Rückfragen als erledigt/bejaht annehmen (auch --assume-manual-done)
   --timeout-minutes N      Zeitlimit je Modell-Phase im Stage real (Standard 20)
   --language de|en         Sprache von Companion und Issue-Vorlage (Standard de)
   --name NAME              Repo-Name (Standard squad-heroes-e2e-<Zeitstempel>)
   --help
 
-Ohne TTY braucht jede Rückfrage ihren Schalter (--yes-manual, --switch-account, --admin).
+Ohne TTY braucht jede Rückfrage ihren Schalter (--yes-manual, --switch-account, --admin); --interactive braucht ein TTY.
 Exit-Code: 0 ok, 1 Phase fehlgeschlagen, 2 Voraussetzung rot, 64 Aufruffehler.
 Logs: ./e2e-logs/   Arbeitsverzeichnis: ./e2e-work/
 `;

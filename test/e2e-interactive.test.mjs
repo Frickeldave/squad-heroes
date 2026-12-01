@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { HELP, PHASES, UsageError, parseArgs } from '../scripts/e2e-helpers.mjs';
+import {
+  MESSAGE_KEYS, PAUSE_PLAN, PauseAborted, buildStep, flowCommand, humanPause, interactiveProblem, renderStep,
+} from '../scripts/e2e-interactive.mjs';
+
+const script = path.resolve(import.meta.dirname, '../scripts/e2e-snake.mjs');
+const view = (extra = {}) => ({
+  lang: 'de', stage: 'real', slug: 'me/demo', repo: 'demo', workdir: '/w/demo', repoDir: '/w/demo/demo', issue: 7, pr: 9,
+  projectUrl: 'https://github.com/users/me/projects/3', reviewer: 'bob', admin: false, builtins: ['Item closed'], ...extra,
+});
+const fakeApi = (state = {}) => ({
+  status: async () => ({ item: 'I1', status: state.status ?? 'Backlog' }),
+  issue: async () => state.issue ?? { body: 'a', comments: 0 },
+  labels: async () => state.labels ?? [],
+  prs: async () => state.prs ?? [],
+  pr: async () => state.pr ?? { state: 'OPEN', isDraft: true },
+  reviews: async () => state.reviews ?? [],
+  permission: async () => state.permission ?? 'read',
+  exists: (target) => (state.exists ?? []).includes(target),
+});
+// Scripted human: answers the prompts in order and records what was printed.
+const session = (answers) => {
+  const out = [];
+  const next = async () => { const answer = answers.shift() ?? 'a'; return typeof answer === 'function' ? answer() : answer; };
+  return { out, io: { say: (line) => out.push(line), ask: next, lang: 'de' } };
+};
+
+test('--interactive is opt-in, conflicts with --yes-manual and needs a TTY unless only preflighting', () => {
+  assert.equal(parseArgs([]).interactive, false);
+  assert.equal(parseArgs(['--interactive', '--keep']).interactive, true);
+  assert.throws(() => parseArgs(['--interactive', '--yes-manual']), UsageError);
+  assert.match(HELP, /--interactive/u);
+  assert.match(interactiveProblem(parseArgs(['--interactive']), false), /TTY/u);
+  assert.match(interactiveProblem({ ...parseArgs(['--interactive']), language: 'en' }, false), /needs a terminal/u);
+  assert.equal(interactiveProblem(parseArgs(['--interactive']), true), null);
+  assert.equal(interactiveProblem(parseArgs(['--interactive', '--preflight-only']), false), null);
+  assert.equal(interactiveProblem(parseArgs(['--yes-manual']), false), null);
+});
+
+test('without a TTY the script refuses --interactive before touching gh', () => {
+  const result = spawnSync(process.execPath, [script, '--interactive'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], cwd: import.meta.dirname });
+  assert.equal(result.status, 64);
+  assert.match(result.stderr, /braucht ein Terminal/u);
+});
+
+test('pause plan names only known phases and every step is documented in both languages', () => {
+  assert.deepEqual(MESSAGE_KEYS('de'), MESSAGE_KEYS('en'));
+  for (const [phase, ids] of Object.entries(PAUSE_PLAN)) {
+    assert.ok(PHASES.includes(phase), phase);
+    for (const id of ids) {
+      for (const lang of ['de', 'en']) {
+        const step = buildStep(id, view({ lang }), fakeApi());
+        for (const field of ['title', 'where', 'expected', 'why', 'verifies']) assert.ok(step[field], `${id}.${field}`);
+        assert.ok(step.steps.length > 0, id);
+      }
+    }
+  }
+  assert.deepEqual(PAUSE_PLAN.statuses, ['board-blocked', 'board-cancelled', 'board-done']);
+});
+
+test('flow commands are the exact npm scripts; stubs add the stub environment, review uses the reviewer token', () => {
+  assert.equal(flowCommand(view(), 'reqeng'), 'npm run start-reqeng IS7');
+  assert.equal(flowCommand(view(), 'work'), 'npm run start-work IS7');
+  assert.equal(flowCommand(view(), 'review'), 'GH_TOKEN=$(gh auth token -u bob) npm run start-review IS7');
+  const stub = flowCommand(view({ stage: 'stubs', reviewer: null }), 'work');
+  assert.match(stub, /PATH="\/w\/demo\/stub-bin:\$PATH" E2E_STUB_FLOW=work E2E_STUB_ISSUE=7 E2E_STUB_PR=9 npm run start-work -- --notmux --noprompt IS7$/u);
+});
+
+test('an explanation block says what, where, why and what is verified afterwards', () => {
+  const text = renderStep('de', buildStep('run-work', view(), fakeApi()));
+  for (const part of ['DU BIST DRAN', 'Wo: /w/demo/demo', 'npm run start-work IS7', '/w/demo/demo_IS_7', 'Warum:', 'Danach prüft das Script:', 'https://github.com/me/demo/issues/7']) {
+    assert.ok(text.includes(part), part);
+  }
+  assert.match(renderStep('en', buildStep('board-done', view({ lang: 'en' }), fakeApi())), /YOUR TURN: Board: set issue #7 to "Done"[\s\S]*Cancelled/u);
+});
+
+test('a board move waits for the human, then verifies the status and offers retry or abort', async () => {
+  const state = { status: 'Backlog' };
+  const aborted = session(['', '', 'a']);
+  await assert.rejects(humanPause(aborted.io, buildStep('board-needs-research', view(), fakeApi(state))), PauseAborted);
+  assert.match(aborted.out.join('\n'), /Prüfung fehlgeschlagen: Board-Status ist „Backlog“, erwartet „Needs Research“/u);
+
+  const moved = session(['', () => { state.status = 'Needs Research'; return ''; }]);
+  await humanPause(moved.io, buildStep('board-needs-research', view(), fakeApi(state)));
+  assert.match(moved.out.join('\n'), /Prüfung fehlgeschlagen[\s\S]*Prüfung bestanden/u);
+});
+
+test('"continue anyway" is only offered after a failed check and is logged', async () => {
+  const { io, out } = session(['w', 'w']);
+  await humanPause(io, buildStep('merge', view(), fakeApi({ pr: { state: 'OPEN', isDraft: false } })));
+  assert.match(out.join('\n'), /Prüfung fehlgeschlagen: Der PR ist OPEN[\s\S]*trotzdem weiter/u);
+});
+
+test('start-reqeng is verified by status, worktree and a changed issue', async () => {
+  const state = { status: 'Needs Research', exists: [], issue: { body: 'a', comments: 0 } };
+  const api = fakeApi(state);
+  const step = buildStep('run-reqeng', view(), api);
+  await step.prepare();
+  assert.match(await step.check(), /Worktree \/w\/demo\/demo_IS_7 fehlt/u);
+  state.exists = ['/w/demo/demo_IS_7'];
+  assert.match(await step.check(), /Weder Issue-Text noch Kommentare/u);
+  state.issue = { body: 'a', comments: 1 };
+  assert.equal(await step.check(), null);
+});
+
+test('start-work, review and approve are verified through PR, worktree and reviews', async () => {
+  const state = { status: 'Ready to Implement', labels: ['squad'], exists: [], prs: [] };
+  const work = buildStep('run-work', view(), fakeApi(state));
+  assert.match(await work.check(), /erwartet „In Progress“/u);
+  Object.assign(state, { status: 'In Progress' });
+  assert.match(await work.check(), /Kein offener PR/u);
+  state.prs = [{ number: 9, headRefName: 'squad/7-snake' }];
+  assert.match(await work.check(), /Worktree/u);
+  state.exists = ['/w/demo/demo_IS_7', '/w/demo/demo_PR_9'];
+  assert.equal(await work.check(), null);
+  assert.equal(await buildStep('run-review', view(), fakeApi(state)).check(), null);
+
+  const approve = buildStep('approve', view(), fakeApi(state));
+  assert.match(await approve.check(), /go:yes/u);
+  assert.match(await buildStep('approve-pr', view(), fakeApi({ reviews: [{ author: 'bob', state: 'COMMENTED' }] })).check(), /Kein APPROVED-Review von bob/u);
+  assert.equal(await buildStep('approve-pr', view(), fakeApi({ reviews: [{ author: 'Bob', state: 'APPROVED' }] })).check(), null);
+});

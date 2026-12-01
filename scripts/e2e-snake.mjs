@@ -9,6 +9,7 @@ import {
   parseArgs, preflightPassed, redact, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
   teamMemberSlug, timestampName,
 } from './e2e-helpers.mjs';
+import { PauseAborted, buildStep, humanPause, interactiveProblem, introLines, keepOffer } from './e2e-interactive.mjs';
 
 const heroesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cwd = process.cwd();
@@ -19,6 +20,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 class PhaseError extends Error {}
 let logFile = null;
+let keepOffered = false;
 const say = (line = '') => {
   console.log(line);
   if (logFile) appendFileSync(logFile, `${redact(line)}\n`);
@@ -61,6 +63,49 @@ async function manual(ctx, title, steps, check) {
     if (!problem) return;
     say(`  ✘ Prüfung: ${problem}`);
     if (ctx.options.assumeManual) throw new PhaseError(`${title}: ${problem}`);
+  }
+}
+
+async function ask(prompt) {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  // Ctrl+C must reach the process-level handler (cleanup/--keep) instead of silently closing the prompt.
+  rl.on('SIGINT', () => { rl.close(); process.kill(process.pid, 'SIGINT'); });
+  try { return await rl.question(prompt); } catch { return 'a'; } finally { rl.close(); }
+}
+
+function ghTry(ctx, args) {
+  const result = main_run(ctx, 'gh', args);
+  try { return result.status === 0 ? JSON.parse(result.stdout || 'null') : null; } catch { return null; }
+}
+
+// Lookups used by the interactive checks; every one is a read-only gh call.
+function interactiveApi(ctx) {
+  const repo = slug(ctx);
+  return {
+    status: () => readStatus(ctx),
+    issue: () => {
+      const issue = ghTry(ctx, ['issue', 'view', String(ctx.state.issue), '--repo', repo, '--json', 'body,comments']);
+      return issue && { body: issue.body ?? '', comments: (issue.comments ?? []).length };
+    },
+    labels: () => (ghTry(ctx, ['issue', 'view', String(ctx.state.issue), '--repo', repo, '--json', 'labels'])?.labels ?? []).map(({ name }) => name),
+    prs: () => ghTry(ctx, ['pr', 'list', '--repo', repo, '--state', 'open', '--json', 'number,headRefName']) ?? [],
+    pr: () => ghTry(ctx, ['pr', 'view', String(ctx.state.pr), '--repo', repo, '--json', 'state,isDraft']),
+    reviews: () => (ghTry(ctx, ['pr', 'view', String(ctx.state.pr), '--repo', repo, '--json', 'reviews'])?.reviews ?? []).map((review) => ({ author: review.author?.login ?? '', state: review.state })),
+    permission: (login) => main_run(ctx, 'gh', ['api', `repos/${repo}/collaborators/${login}/permission`, '--jq', '.permission']).stdout,
+    exists: (target) => existsSync(target),
+  };
+}
+
+// One pause of the interactive mode: explanation, wait for the human, verification (see scripts/e2e-interactive.mjs).
+async function human(ctx, id, extra = {}) {
+  const view = {
+    lang: ctx.options.language, stage: ctx.stage, slug: slug(ctx), repo: ctx.state.name, workdir: ctx.workdir, repoDir: ctx.repoDir,
+    issue: ctx.state.issue, pr: ctx.state.pr, projectUrl: ctx.state.projectUrl, reviewer: ctx.options.reviewerAccount,
+    admin: ctx.options.admin, builtins: BUILTIN_WORKFLOWS, ...extra,
+  };
+  try { await humanPause({ say, ask, lang: ctx.options.language }, buildStep(id, view, interactiveApi(ctx))); } catch (error) {
+    if (error instanceof PauseAborted) throw new PhaseError(error.message);
+    throw error;
   }
 }
 
@@ -196,6 +241,7 @@ const phases = {
     const info = projectInfo(ctx);
     ctx.state.projectUrl = info.url;
     saveState(ctx.state);
+    if (ctx.options.interactive) return human(ctx, 'project-settings');
     await manual(ctx, 'Project-Workflows einstellen', [
       `Öffne ${info.url} → Einstellungen (…) → Workflows.`,
       `Deaktiviere: ${BUILTIN_WORKFLOWS.map((name) => `"${name}"`).join(', ')}.`,
@@ -214,24 +260,35 @@ const phases = {
     saveState(ctx.state);
     must(ctx, 'gh', ['project', 'item-add', String(ctx.state.project), '--owner', ctx.owner, '--url', url]);
     try { await assertStatus(ctx, 'Backlog', { wait: 30_000 }); } catch (error) {
+      if (ctx.options.interactive) {
+        say(`  ! ${error.message} "Item added to project" setzt Backlog offenbar nicht.`);
+        return human(ctx, 'board-backlog');
+      }
       say(`  ! ${error.message} "Item added to project" setzt Backlog offenbar nicht – Fallback: per API setzen.`);
       setStatus(ctx, 'Backlog');
       await assertStatus(ctx, 'Backlog');
     }
   },
   async reqeng(ctx) {
+    if (ctx.options.interactive) {
+      await human(ctx, 'board-needs-research');
+      await human(ctx, 'run-reqeng');
+      return;
+    }
     setStatus(ctx, 'Needs Research');
     await assertStatus(ctx, 'Needs Research');
     await runFlow(ctx, 'reqeng', `IS${ctx.state.issue}`);
     await assertStatus(ctx, 'Needs Research');
   },
   async approve(ctx) {
+    if (ctx.options.interactive) return human(ctx, 'approve');
     must(ctx, 'gh', ['issue', 'edit', String(ctx.state.issue), '--repo', slug(ctx), '--add-label', 'go:yes']);
     setStatus(ctx, 'Ready to Implement');
     await assertStatus(ctx, 'Ready to Implement');
   },
   async work(ctx) {
-    await runFlow(ctx, 'work', `IS${ctx.state.issue}`);
+    if (ctx.options.interactive) await human(ctx, 'run-work');
+    else await runFlow(ctx, 'work', `IS${ctx.state.issue}`);
     await assertStatus(ctx, 'In Progress');
     const prs = ghJson(ctx, ['pr', 'list', '--repo', slug(ctx), '--state', 'open', '--json', 'number,headRefName']);
     if (!prs.length) throw new PhaseError('Kein offener PR zum Issue gefunden.');
@@ -246,12 +303,19 @@ const phases = {
     must({ ...ctx, repoDir: tree }, 'npm', ['test']);
   },
   async pr(ctx) {
-    main_run(ctx, 'gh', ['pr', 'ready', String(ctx.state.pr), '--repo', slug(ctx)]);
+    if (ctx.options.interactive) await human(ctx, 'pr-ready');
+    else main_run(ctx, 'gh', ['pr', 'ready', String(ctx.state.pr), '--repo', slug(ctx)]);
     const checks = main_run(ctx, 'gh', ['pr', 'checks', String(ctx.state.pr), '--repo', slug(ctx), '--watch', '--fail-fast'], { timeout: 20 * 60_000 });
     if (checks.status !== 0 && !/no checks reported/iu.test(checks.stderr + checks.stdout)) throw new PhaseError('CI-Checks des PR sind nicht grün.');
   },
   async review(ctx) {
     const reviewer = ctx.options.reviewerAccount;
+    if (!reviewer && ctx.options.interactive) {
+      await human(ctx, 'review-comment');
+      say('  ! start-review übersprungen: ohne zweiten Account darf der PR-Autor das Review nicht starten (--reviewer-account).');
+      ctx.state.reviewSkipped = true;
+      return;
+    }
     if (!reviewer) {
       must(ctx, 'gh', ['pr', 'review', String(ctx.state.pr), '--repo', slug(ctx), '--comment', '--body', 'E2E-Review (Kommentar): keine Findings.']);
       say('  ! start-review übersprungen: ohne zweiten Account darf der PR-Autor das Review nicht starten (--reviewer-account).');
@@ -259,12 +323,18 @@ const phases = {
       return;
     }
     must(ctx, 'gh', ['api', '-X', 'PUT', `repos/${slug(ctx)}/collaborators/${reviewer}`, '-f', 'permission=push']);
-    await manual(ctx, `Einladung für ${reviewer} annehmen`, [`${reviewer} nimmt die Einladung zu ${slug(ctx)} an: https://github.com/${slug(ctx)}/invitations`], () => {
+    if (ctx.options.interactive) await human(ctx, 'accept-invitation');
+    else await manual(ctx, `Einladung für ${reviewer} annehmen`, [`${reviewer} nimmt die Einladung zu ${slug(ctx)} an: https://github.com/${slug(ctx)}/invitations`], () => {
       const permission = main_run(ctx, 'gh', ['api', `repos/${slug(ctx)}/collaborators/${reviewer}/permission`, '--jq', '.permission']);
       return permission.status === 0 && /write|admin/u.test(permission.stdout) ? null : 'Die Einladung ist noch nicht angenommen.';
     });
-    const token = must(ctx, 'gh', ['auth', 'token', '-u', reviewer]).stdout.trim();
+    const token = ctx.options.interactive ? null : must(ctx, 'gh', ['auth', 'token', '-u', reviewer]).stdout.trim();
     must(ctx, 'gh', ['pr', 'edit', String(ctx.state.pr), '--repo', slug(ctx), '--add-reviewer', reviewer]);
+    if (ctx.options.interactive) {
+      await human(ctx, 'run-review');
+      await human(ctx, 'approve-pr');
+      return;
+    }
     await runFlow(ctx, 'review', `IS${ctx.state.issue}`, { env: { GH_TOKEN: token } });
     must(ctx, 'gh', ['pr', 'review', String(ctx.state.pr), '--repo', slug(ctx), '--approve'], { env: { ...process.env, GH_TOKEN: token } });
   },
@@ -272,7 +342,8 @@ const phases = {
     const args = ['pr', 'merge', String(ctx.state.pr), '--repo', slug(ctx), '--squash', ...(ctx.options.admin ? ['--admin'] : [])];
     ctx.state.mergeStartedAt = new Date().toISOString();
     saveState(ctx.state);
-    const merged = main_run(ctx, 'gh', args);
+    if (ctx.options.interactive) await human(ctx, 'merge');
+    const merged = ctx.options.interactive ? { status: 0 } : main_run(ctx, 'gh', args);
     if (merged.status !== 0) {
       await manual(ctx, 'PR manuell mergen', [`Merge (Squash) in ${slug(ctx)}: https://github.com/${slug(ctx)}/pull/${ctx.state.pr}`], () => {
         const view = main_run(ctx, 'gh', ['pr', 'view', String(ctx.state.pr), '--repo', slug(ctx), '--json', 'state', '--jq', '.state']);
@@ -298,12 +369,14 @@ const phases = {
       if (!await confirm(ctx, `Der Sync-Lauf ${run.databaseId} ist fehlgeschlagen (Hängen? Secret?). Lauf prüfen: https://github.com/${slug(ctx)}/actions/runs/${run.databaseId}. Weiter ohne Sync?`, '--yes-manual')) {
         throw new PhaseError('Sync-Workflow fehlgeschlagen.');
       }
-      setStatus(ctx, 'In Review');
+      if (ctx.options.interactive) await human(ctx, 'board-in-review');
+      else setStatus(ctx, 'In Review');
     }
     await assertStatus(ctx, 'In Review', { wait: 30_000 });
   },
   async statuses(ctx) {
     for (const name of ['Blocked', 'Cancelled', 'Done']) {
+      if (ctx.options.interactive) { await human(ctx, `board-${name.toLowerCase()}`); continue; }
       setStatus(ctx, name);
       await assertStatus(ctx, name);
     }
@@ -359,6 +432,13 @@ async function scenario(options, stage, resumeState) {
   say(renderPreflight(checks));
   if (!preflightPassed(checks)) return { code: 2, rows: [] };
   if (options.preflightOnly) return { code: 0, rows: [] };
+  if (options.interactive) {
+    for (const line of introLines(options.language)) say(line);
+    if (!options.keep && !keepOffered) {
+      keepOffered = true;
+      if (/^(j|y)/iu.test((await ask(`\n? ${keepOffer(options.language)} [j/N] `)).trim())) options.keep = true;
+    }
+  }
   const rows = [];
   let aborted = false;
   const onSignal = (signal) => { aborted = true; say(`\n${signal} empfangen – räume auf.`); cleanup(state, options); process.exit(130); };
@@ -422,6 +502,8 @@ async function main() {
     return 64;
   }
   if (options.help) { console.log(HELP); return 0; }
+  const unusable = interactiveProblem(options, process.stdin.isTTY);
+  if (unusable) { console.error(unusable); return 64; }
   if (options.resume && !existsSync(statePath(options.resume))) {
     console.error(`Kein Lauf ${options.resume}: ${statePath(options.resume)} fehlt.`);
     return 64;

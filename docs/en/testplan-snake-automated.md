@@ -20,11 +20,35 @@ npm run e2e -- --stage real            # real model mai-code-2
 | `--language de\|en` | language of the Companion and the issue template (default `de`) |
 | `--reviewer-account NAME` | second account for review and approve (without it: comment review and a manual merge step) |
 | `--admin` | merge with `gh pr merge --admin` |
+| `--interactive` | interactive mode: the human performs the board transitions and the three flows, the script pauses and verifies ([section](#interactive-mode---interactive); needs a TTY, not with `--yes-manual`) |
 | `--yes-manual` | accept manual steps and questions (runs without a TTY) |
 | `--timeout-minutes N` | time limit per model phase in stage `real` (default 20) |
 | `--name NAME` | repo name |
 
 Phases in this order: repo, squad, plugin, companion, push, project-manual, issue, reqeng, approve, work, pr, review, merge, sync, statuses, verify. A table (phase, status, duration) closes the run. Exit code: 0 ok, 1 phase failed, 2 prerequisite red, 64 usage error.
+
+## Interactive mode (`--interactive`)
+
+```bash
+npm run e2e -- --interactive --keep --stage real   # or: npm run e2e:interactive -- --keep
+```
+
+In interactive mode the human does what a human normally does; the script creates repo, project, and issue, **pauses at each of these points**, and shows an explanation block (what to do, where, command, expected, why, what the script verifies afterwards, links). You confirm with Enter; the script then verifies the result through `gh`/GraphQL. On a mismatch it offers `Enter` (check again), `w` (continue anyway), and `a` (abort). The explanation blocks follow `--language` (de|en); the other messages stay German.
+
+| Phase | Pause (human) | Verified afterwards |
+| --- | --- | --- |
+| `project-manual` | configure the project workflows | no API check (confirmation) |
+| `issue` | only if "Item added to project" does not fire: set status `Backlog` | board status `Backlog` |
+| `reqeng` | board `Backlog` → `Needs Research`; then `npm run start-reqeng IS<n>` in the main checkout | status `Needs Research`, worktree `<repo>_IS_<n>`, issue text or comments changed |
+| `approve` | set label `go:yes` and move the board to `Ready to Implement` | label and status |
+| `work` | `npm run start-work IS<n>`, let Copilot implement, exit | status `In Progress`, open PR `squad/<n>-…`, worktree; afterwards Snake files and `npm test` |
+| `pr` | mark the PR as "Ready for review" | PR is no draft; afterwards the script waits for the checks |
+| `review` | with `--reviewer-account`: accept the invitation, `npm run start-review IS<n>` as the second account (`GH_TOKEN=$(gh auth token -u <reviewer>) …`), approve; without: review comment | collaborator permission, review worktree `<repo>_PR_<n>`, review `APPROVED` or at least one review |
+| `merge` | merge the PR (squash) | PR `MERGED` |
+| `sync` | only if the sync run fails: move the board to `In Review` | status `In Review` |
+| `statuses` | move the board to `Blocked`, `Cancelled`, `Done` in turn | board status each time |
+
+The phases `repo`, `squad`, `plugin`, `companion`, `push`, `verify` and the sync run stay automatic. Prerequisites: a TTY (otherwise exit 64; not needed with `--preflight-only`) and no `--yes-manual`. The command for the three flows is shown in each explanation block; in stage `stubs` it includes the stub environment (`PATH`, `E2E_STUB_*`, `--notmux --noprompt`), in stage `real` it is the plain `npm run start-…` command with the Copilot session. Cleanup is unchanged: at the end, also on abort or Ctrl+C, the test repo is deleted. Therefore the script recommends `--keep` and asks for it at the start (default: no); it then prints the delete commands at the end.
 
 ## Prerequisites
 
@@ -88,3 +112,4 @@ Repo, Project, working directory, worktrees, and tmux sessions of this run are d
 | Blocked, Cancelled, Done | human in the board | phase `statuses` |
 | Verify Snake | `npm test`, browser | phase `verify` (tests, no browser) |
 | Cleanup | `gh repo delete` etc. | automatic at the end (unless `--keep`) |
+| all human steps (board, flows, review, merge) | by hand | `--interactive`: pauses with explanation and verification |

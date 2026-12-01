@@ -20,11 +20,35 @@ npm run e2e -- --stage real            # echtes Modell mai-code-2
 | `--language de\|en` | Sprache von Companion und Issue-Vorlage (Standard `de`) |
 | `--reviewer-account NAME` | zweiter Account für Review und Approve (ohne: Kommentar-Review und manueller Merge-Schritt) |
 | `--admin` | Merge mit `gh pr merge --admin` |
+| `--interactive` | interaktiver Modus: der Mensch führt Board-Übergänge und die drei Flows selbst aus, das Script pausiert und prüft ([Abschnitt](#interaktiver-modus---interactive); braucht TTY, nicht mit `--yes-manual`) |
 | `--yes-manual` | manuelle Schritte und Rückfragen bejahen (Läufe ohne TTY) |
 | `--timeout-minutes N` | Zeitlimit je Modell-Phase im Stage `real` (Standard 20) |
 | `--name NAME` | Repo-Name |
 
 Phasen in dieser Reihenfolge: repo, squad, plugin, companion, push, project-manual, issue, reqeng, approve, work, pr, review, merge, sync, statuses, verify. Am Ende erscheint eine Tabelle (Phase, Status, Dauer). Exit-Code: 0 ok, 1 Phase fehlgeschlagen, 2 Voraussetzung rot, 64 Aufruffehler.
+
+## Interaktiver Modus (`--interactive`)
+
+```bash
+npm run e2e -- --interactive --keep --stage real   # oder: npm run e2e:interactive -- --keep
+```
+
+Im interaktiven Modus macht der Mensch, was ein Mensch sonst macht; das Script legt Repo, Project und Issue an, **hält an jeder dieser Stellen an** und zeigt einen Erklärblock (Was tun, Wo, Befehl, Erwartet, Warum, was das Script danach prüft, Links). Mit Enter bestätigst du; danach prüft das Script das Ergebnis per `gh`/GraphQL. Bei Abweichung bietet es `Enter` (erneut prüfen), `w` (trotzdem weiter) und `a` (abbrechen). Die Erklärblöcke folgen `--language` (de|en); die übrigen Meldungen bleiben deutsch.
+
+| Phase | Pause (Mensch) | Prüfung danach |
+| --- | --- | --- |
+| `project-manual` | Project-Workflows einstellen | keine API-Prüfung (Bestätigung) |
+| `issue` | nur falls „Item added to project“ nicht greift: Status `Backlog` setzen | Board-Status `Backlog` |
+| `reqeng` | Board `Backlog` → `Needs Research`; dann `npm run start-reqeng IS<n>` im Haupt-Checkout | Status `Needs Research`, Worktree `<repo>_IS_<n>`, Issue-Text oder Kommentare geändert |
+| `approve` | Label `go:yes` setzen und Board auf `Ready to Implement` | Label und Status |
+| `work` | `npm run start-work IS<n>`, Copilot setzen lassen, beenden | Status `In Progress`, offener PR `squad/<n>-…`, Worktree; danach Snake-Dateien und `npm test` |
+| `pr` | PR als „Ready for review“ markieren | PR ist kein Draft; danach wartet das Script auf die Checks |
+| `review` | mit `--reviewer-account`: Einladung annehmen, `npm run start-review IS<n>` als zweiter Account (`GH_TOKEN=$(gh auth token -u <reviewer>) …`), Approve; ohne: Review-Kommentar | Collaborator-Recht, Review-Worktree `<repo>_PR_<n>`, Review `APPROVED` bzw. mindestens ein Review |
+| `merge` | PR mergen (Squash) | PR `MERGED` |
+| `sync` | nur falls der Sync-Lauf fehlschlägt: Board auf `In Review` setzen | Status `In Review` |
+| `statuses` | Board nacheinander auf `Blocked`, `Cancelled`, `Done` | jeweils Board-Status |
+
+Die Phasen `repo`, `squad`, `plugin`, `companion`, `push`, `verify` und der Sync-Lauf bleiben automatisch. Voraussetzungen: ein TTY (sonst Abbruch mit Exit 64; mit `--preflight-only` nicht nötig) und kein `--yes-manual`. Der Befehl für die drei Flows steht jeweils im Erklärblock; im Stage `stubs` enthält er die Stub-Umgebung (`PATH`, `E2E_STUB_*`, `--notmux --noprompt`), im Stage `real` ist es der blanke `npm run start-…`-Befehl mit der Copilot-Sitzung. Aufräumen bleibt unverändert: am Ende, auch bei Abbruch oder Strg+C, wird das Testrepo gelöscht. Deshalb empfiehlt das Script `--keep` und fragt beim Start danach (Standard: nein); die Löschbefehle nennt es dann am Ende.
 
 ## Voraussetzungen
 
@@ -88,3 +112,4 @@ Repo, Project, Arbeitsverzeichnis, Worktrees und tmux-Sitzungen dieses Laufs wer
 | Blocked, Cancelled, Done | Mensch im Board | Phase `statuses` |
 | Snake prüfen | `npm test`, Browser | Phase `verify` (Tests, ohne Browser) |
 | Aufräumen | `gh repo delete` usw. | automatisch am Ende (außer `--keep`) |
+| alle Mensch-Schritte (Board, Flows, Review, Merge) | von Hand | `--interactive`: Pausen mit Erklärung und Prüfung |

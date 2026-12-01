@@ -43,6 +43,7 @@ Interne Übergabe, nicht in den READMEs verlinkt und nicht Teil der Paritätstes
 ## E2E-Stand
 
 - Das Script (c197f9c) ist noch nie live gelaufen. Ungetestet: Repo-/Project-/Issue-Anlage, Status-Assertions, Sync-Watch, echtes Aufräumen, Stage mit `mai-code-2`, Reviewer-/Einladungspfad, TTY-Pausen, Account-Wechsel.
+- Interaktiver Modus: `npm run e2e -- --interactive --keep` (auch `npm run e2e:interactive`). Der Mensch macht Board-Übergänge, `go:yes`, die drei Flows (`start-reqeng`, `start-work`, `start-review`), PR bereit, Review und Merge; das Script pausiert mit Erklärblock und prüft danach (`scripts/e2e-interactive.mjs`, Tests in `test/e2e-interactive.test.mjs`). Braucht TTY, nicht mit `--yes-manual`; Standard- und `--yes-manual`-Läufe sind unverändert. Live noch nie gelaufen.
 - Plan: erst `npm run e2e -- --preflight-only`, dann `--stage stubs`, Fehler gemeinsam beheben, dann real mit `mai-code-2`.
 - Self-Review ist nicht möglich (nur ein Account `Frickeldave`): Review per Kommentar, Merge manuell oder mit `--admin`.
 - Testpläne: [manuell](de/testplan-snake-manuell.md), [automatisiert](de/testplan-snake-automated.md), gemeinsame [Issue-Vorlage](de/testplan-snake-issue.md).
