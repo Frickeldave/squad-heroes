@@ -148,7 +148,7 @@
   "project_detect_none": "No existing Project matches the Heroes status target; nothing was changed.",
   "project_adapt_required": "Project #{number} needs changes to its \"{field}\" field: {missing}. Adapting an existing Project needs explicit approval: pass --adapt-project (or confirm it in the interactive wizard), or run with --dry-run to review the plan. No change made.",
   "plan_project_adapt": "Status changes after approval: {changes}.",
-  "plan_project_board_view_new": "Configure the new Project's default view as a Board grouped by the \"{field}\" field.",
+  "plan_project_board_view_new": "Configure the new Project's default view as a Board grouped by the \"{field}\" field with the \"Labels\" field visible on the cards.",
   "conflicts_overview_intro": "{count} existing files differ from what Heroes wants to install. Nothing is changed until you choose and approve the apply. Affected files:",
   "conflict_list_item": "  • {target} — {kind}",
   "conflict_list_more": "  … and {count} more",

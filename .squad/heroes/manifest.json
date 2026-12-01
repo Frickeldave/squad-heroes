@@ -176,14 +176,14 @@
       "source": ".squad/heroes/companion/copilot-instructions.de.md",
       "target": ".squad/heroes/companion/copilot-instructions.de.md",
       "owner": "companion",
-      "sha256": "b72518c5cf15c0812ac9ed4be2c1762153564791914adabd4c1d8de799b418e5"
+      "sha256": "8000e77369632fe0230ca2f57efa7d943171229aa7f4c1343b265276935e96d8"
     },
     {
       "id": ".squad:heroes:companion:copilot-instructions.en.md",
       "source": ".squad/heroes/companion/copilot-instructions.en.md",
       "target": ".squad/heroes/companion/copilot-instructions.en.md",
       "owner": "companion",
-      "sha256": "139fc05a1439976798044e7d5b934e619a11ad1dbd8717563e5a0563a133e9a2"
+      "sha256": "ff85c183ff1fd52ecfac6f170211254538d0d11b33edcad4cd4b9596a3614277"
     },
     {
       "id": ".squad:heroes:companion:husky-pre-push",
@@ -253,7 +253,7 @@
       "source": ".squad/heroes/companion/scripts/flow-gates.mjs",
       "target": ".squad/heroes/companion/scripts/flow-gates.mjs",
       "owner": "companion",
-      "sha256": "e95e4a28b4d1fea9a011df23d5fc08399c1d9d92000a8bff2f2a52dcff323535"
+      "sha256": "e18a6003ef9b11be516e274beebe2734a5b6a81b3e22be84eeeec5797f965e48"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-shared.mjs",
@@ -274,7 +274,7 @@
       "source": ".squad/heroes/companion/scripts/heroes-configure.mjs",
       "target": ".squad/heroes/companion/scripts/heroes-configure.mjs",
       "owner": "companion",
-      "sha256": "6ba20a6a03b70eb380d20ad96d0d8daa658daa2574e21e567c26316a82bcd096"
+      "sha256": "b377a8ca68c81afe01967cfb263ee3af1a67150363a895974ad23fa060669693"
     },
     {
       "id": ".squad:heroes:companion:scripts:reqeng-block.mjs",
@@ -295,7 +295,7 @@
       "source": ".squad/heroes/companion/scripts/start-reqeng.mjs",
       "target": ".squad/heroes/companion/scripts/start-reqeng.mjs",
       "owner": "companion",
-      "sha256": "7d8cc2080f9648c4afe62b90687f0b1104141e4adf99d39bbb2efe51a10090ef"
+      "sha256": "3dd2e96460076a0618daf1c131df504249b023926ab3d07362ef534be52c6be7"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-review.mjs",
@@ -316,7 +316,7 @@
       "source": ".squad/heroes/companion/scripts/sync-project-board.mjs",
       "target": ".squad/heroes/companion/scripts/sync-project-board.mjs",
       "owner": "companion",
-      "sha256": "2adb6ba29a2aef032cd4d4935bfc8203c2bca8ac385f36145a42700646af239b"
+      "sha256": "a4c1ef4f68363be6980b35cb39a8aa7d54c269d38fb2a6d294c26b69bf056e2c"
     },
     {
       "id": ".squad:heroes:companion:scripts:update-badges.mjs",
@@ -442,14 +442,14 @@
       "source": ".squad/heroes/prompts/startreqeng.de.md",
       "target": ".squad/heroes/prompts/startreqeng.de.md",
       "owner": "plugin",
-      "sha256": "afaa3dd02278a9795d6a9afa61c8d2aca219d4163d81d4eb1dd7baa3534d7dcc"
+      "sha256": "82138a90bb4892b09b5c974d2d66d5009b8c6b536ad5b39a61701b74db7dcaf5"
     },
     {
       "id": ".squad:heroes:prompts:startreqeng.en.md",
       "source": ".squad/heroes/prompts/startreqeng.en.md",
       "target": ".squad/heroes/prompts/startreqeng.en.md",
       "owner": "plugin",
-      "sha256": "9f050597e4db4cd4e86015d3ca35a8c65e812654d01b0c71cfdbe5a07c0d38cb"
+      "sha256": "1f8e22d86ab7a85fd1c48225d5beff1b413556f132b54fcbc54eb5c0caf8caad"
     },
     {
       "id": ".squad:heroes:prompts:startreview.de.md",
@@ -470,14 +470,14 @@
       "source": ".squad/heroes/prompts/startwork.de.md",
       "target": ".squad/heroes/prompts/startwork.de.md",
       "owner": "plugin",
-      "sha256": "85ab7e333f2ccf1996890dfcee278858edb1c7bbd0466f13a962a706d708f968"
+      "sha256": "8bba2f953d2e58e97a013149d6a955e5e8534f38bcc25a34f91361065b2885fb"
     },
     {
       "id": ".squad:heroes:prompts:startwork.en.md",
       "source": ".squad/heroes/prompts/startwork.en.md",
       "target": ".squad/heroes/prompts/startwork.en.md",
       "owner": "plugin",
-      "sha256": "b538a01144ce8e29658675f4b52ca12996e1f91ef8473f3b7ee2e45ba7da831f"
+      "sha256": "fe6f1155c1c0087dde37d11dcbb528fc5effa5f610278d76579bb04e7e9fb475"
     },
     {
       "id": ".squad:heroes:skills:intent-extraction-grilling.de.md",

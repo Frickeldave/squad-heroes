@@ -148,7 +148,7 @@
   "project_detect_none": "Kein vorhandenes Project entspricht dem Heroes-Statusziel; es wurde nichts geändert.",
   "project_adapt_required": "Project #{number} braucht Änderungen am Feld „{field}“: {missing}. Das Anpassen eines vorhandenen Projects braucht eine ausdrückliche Freigabe: --adapt-project übergeben (oder im interaktiven Assistenten bestätigen) oder mit --dry-run den Plan prüfen. Keine Änderung vorgenommen.",
   "plan_project_adapt": "Statusänderungen nach Freigabe: {changes}.",
-  "plan_project_board_view_new": "Die Standardansicht des neuen Projects als Board nach Feld „{field}“ gruppieren.",
+  "plan_project_board_view_new": "Die Standardansicht des neuen Projects als Board nach Feld „{field}“ gruppieren und das Feld „Labels“ auf den Karten sichtbar machen.",
   "conflicts_overview_intro": "{count} vorhandene Dateien weichen von dem ab, was Heroes installieren will. Nichts wird geändert, bis du entschieden und das Apply freigegeben hast. Betroffene Dateien:",
   "conflict_list_item": "  • {target} — {kind}",
   "conflict_list_more": "  … und {count} weitere",
