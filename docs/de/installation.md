@@ -115,7 +115,7 @@ Ohne TTY bleibt Board-Sync aus, solange `--board-sync` fehlt, und Konflikte brau
 
 Ohne TTY und ohne einen nötigen Schalter bricht der Installer mit einem Fehler ab, der den Schalter nennt. Die Wizard-Fragen zum Status-Feld und zur Review-Baseline gibt es nicht mehr: Das Feld heißt fest `Status` mit festen Optionen, und die Review-Baseline ergibt sich aus `--baseline SHA`, dann `reviewBaseline` in `.squad/heroes.json`, dann dem Basis-Commit des Pull Requests.
 
-Der Installer enthält keine Migrationslogik. Eine alte `.squad/heroes.json` aus früheren Ständen muss vor der Installation manuell gelöscht werden. Er pusht nie; Commit und Push der erzeugten Dateien bleiben beim Benutzer.
+Der Installer enthält keine allgemeine Migrationslogik, mit einer ausdrücklichen Ausnahme: Er entfernt die veralteten Standard-Squad-Workflows, die Heroes ersetzt (exakte Dateinamen in `.github/workflows/`, keine Rückfrage je Datei; Plan, Dry-run und Apply listen jede Datei; siehe [Workflows](workflows.md)). `--conflict-policy keep` behält sie, `cancel` bricht ab. Eine alte `.squad/heroes.json` aus früheren Ständen muss vor der Installation manuell gelöscht werden. Er pusht nie; Commit und Push der erzeugten Dateien bleiben beim Benutzer.
 
 Mit Board-Sync setzt der Installer außerdem die Repository-Variable `HEROES_BOARD_SYNC=enabled` (Planzeile „Repository-Variable HEROES_BOARD_SYNC=enabled in owner/repo setzen“), die der Sync-Workflow braucht. Das erfordert Repository-Admin-Rechte; schlägt `gh variable set` fehl, stoppt der Lauf mit dem manuellen Befehl `gh variable set HEROES_BOARD_SYNC --body enabled --repo owner/repo`, und nichts sonst wird geändert. Mit `--no-board-sync-variable` setzt du sie selbst.
 

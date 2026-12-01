@@ -294,6 +294,11 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/obsolete-workflows.json",
+      "target": "templates/squad-heroes/companion/.squad/heroes/obsolete-workflows.json",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/prompts/BLUEPRINT.de.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/prompts/BLUEPRINT.de.md",
       "type": "template"
@@ -441,6 +446,11 @@
     {
       "source": "dist/companion/src/messages",
       "target": "templates/squad-heroes/companion/src/messages",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/src/obsolete",
+      "target": "templates/squad-heroes/companion/src/obsolete",
       "type": "template"
     },
     {

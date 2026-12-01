@@ -209,10 +209,12 @@ export function summarizePlan(operations) {
     actionDetails,
     recommendation,
     recommendationReason,
+    obsolete,
   }) => ({
     target,
     action,
     owner,
+    ...(obsolete ? { obsolete } : {}),
     ...(externalAction ? { operation: externalAction, details: actionDetails } : {}),
     ...(options ? {
       options,
@@ -226,7 +228,7 @@ export function summarizePlan(operations) {
 export function recoveryBaselines(operations) {
   const targets = {};
   for (const operation of operations) {
-    if (operation.mode === 'external') continue;
+    if (operation.mode === 'external' || operation.mode === 'remove-obsolete') continue;
     if (operation.action === 'conflict' || operation.target === '.squad/heroes.json') continue;
     if (operation.mode === 'managed-section') {
       targets[operation.target] = managedSection(operation.content, operation.section)

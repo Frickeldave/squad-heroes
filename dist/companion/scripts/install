@@ -10,6 +10,8 @@ import {
   projectManualInstructions,
   manualTodo,
   describeSchemaChanges,
+  POLICY_CHOICE,
+  removedWorkflowLines,
 } from '../src/installer';
 import { HeroesError, INCOMPATIBLE_SQUAD_EXIT } from '../src/errors';
 import {
@@ -474,9 +476,9 @@ function decisionFor(conflict, choice) {
   return choice === 'merge' && !conflict.options.includes('merge') ? 'use' : choice;
 }
 
-const POLICY_CHOICE = Object.freeze({ merge: 'merge', heroes: 'use', keep: 'keep', cancel: 'abort' });
-
-export async function resolveConflictDecisions(plan, choose, { language = 'en', output = process.stdout, policy = null } = {}) {
+// `record.choice` receives the one global choice so decisions outside the conflict list
+// (obsolete workflow removal) honour keep/cancel as well.
+export async function resolveConflictDecisions(plan, choose, { language = 'en', output = process.stdout, policy = null, record = {} } = {}) {
   const decisions = { ...(plan.config.recovery?.decisions ?? {}) };
   const conflicts = plan.conflicts;
   if (conflicts.length === 0) return decisions;
@@ -494,6 +496,7 @@ export async function resolveConflictDecisions(plan, choose, { language = 'en', 
   }
   if (policy) {
     const chosen = POLICY_CHOICE[policy];
+    record.choice = chosen;
     for (const conflict of conflicts) decisions[conflict.target] ??= decisionFor(conflict, chosen);
     output.write(`${translate(language, 'conflict_decided', {
       count: conflicts.length,
@@ -524,6 +527,7 @@ export async function resolveConflictDecisions(plan, choose, { language = 'en', 
     if (selected) break;
     throw localizedFailure(translate(language, 'conflict_invalid_selection', { selection }).text);
   }
+  record.choice = selected;
   for (const conflict of conflicts) decisions[conflict.target] = decisionFor(conflict, selected);
   output.write(`${translate(language, 'conflict_decided', {
     count: conflicts.length,
@@ -647,13 +651,15 @@ export async function main() {
     }
     if (plan.conflicts.length > 0) {
       showInstallerSection(terminal, plan.config.language, 'conflict');
+      const record = {};
       const decisions = await resolveConflictDecisions(plan, (label, choices, current) =>
         selectWithArrowKeys(label, choices, current, {
           language: plan.config.language,
           terminalSession: terminal,
-        }), { language: plan.config.language, policy: options.conflictPolicy });
+        }), { language: plan.config.language, policy: options.conflictPolicy, record });
       assertNotInterrupted(terminal);
       options.decisions = decisions;
+      options.conflictChoice = record.choice;
       plan = buildInstallPlan(repoRoot, options, {
         githubPreflight: options.githubPreflight,
         terminalSession: terminal,
@@ -695,6 +701,8 @@ export async function main() {
     if (!options.dryRun) showInstallerSection(terminal, plan.config.language, 'apply');
     const result = applyPlan(repoRoot, plan, options, { terminalSession: terminal });
     if (!options.jsonPlan && !options.dryRun) {
+      const removedLines = removedWorkflowLines(result.removed, plan.config.language);
+      if (removedLines.length) process.stdout.write(`${removedLines.join('\n')}\n`);
       const message = translate(plan.config.language, 'apply_complete_result', { count: result.changed }).text;
       process.stdout.write(`${message}\n`);
       const todo = manualTodo(plan, plan.config.language, {

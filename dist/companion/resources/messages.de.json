@@ -184,5 +184,15 @@
   "conflict_policy_required": "Installation gestoppt: {count} vorhandene Dateien stehen im Konflikt und es gibt kein TTY zum Nachfragen. Übergib --conflict-policy merge|heroes|keep|cancel (oder dateiweise --decisions <json-datei>).\\n{targets}",
   "plan_board_variable": "Repository-Variable {name}={value} in {repository} setzen (schaltet den Board-Sync-Workflow ein).",
   "board_variable_failed": "Die Repository-Variable {name} in {repository} konnte nicht gesetzt werden ({reason}). Setze sie manuell: gh variable set {name} --body enabled --repo {repository} (erfordert Admin-Rechte am Repository). Sonst wurde nichts geändert.",
+  "plan_obsolete_heading": "Veraltete Squad-Workflows, von Heroes ersetzt: {remove} werden entfernt, {keep} bleiben. Das Entfernen braucht keine Bestätigung.",
+  "plan_obsolete_heading_dry": "Dry-Run: {remove} veraltete Squad-Workflows würden entfernt, {keep} bleiben; es wird nichts gelöscht.",
+  "plan_obsolete_remove": "  - entfernen {target} ({state})",
+  "plan_obsolete_keep": "  - behalten {target} ({reason})",
+  "obsolete_state_stock": "Standardinhalt",
+  "obsolete_state_modified": "geändert, entfernt",
+  "obsolete_keep_copilot": "@copilot steht im Roster und Heroes ersetzt die Copilot-Zuweisung nicht",
+  "obsolete_keep_decision": "per Einzelentscheidung behalten",
+  "obsolete_keep_policy": "durch --conflict-policy keep behalten",
+  "obsolete_removed": "Veralteten Squad-Workflow {target} entfernt ({state}).",
   "affirmative_default_token": "j"
 }

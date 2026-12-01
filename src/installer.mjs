@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   assertSquadCompatibility,
@@ -27,7 +27,8 @@ import {
   PROFILE_NAME,
   validateHeroesConfig,
 } from './config.mjs';
-import { classifyOperation, assertPlanSafe, summarizePlan, recoveryBaselines } from './plan.mjs';
+import { classifyOperation, assertPlanSafe, summarizePlan, recoveryBaselines, sha256 } from './plan.mjs';
+import { assertObsoleteTarget, obsoleteWorkflowOperations } from './obsolete.mjs';
 import { parseJsonFile, readUtf8, assertSafeTarget } from './io.mjs';
 import { HeroesError, fail } from './errors.mjs';
 import { resolveLanguage, translate, validateMessageCatalogs } from './messages.mjs';
@@ -59,6 +60,7 @@ function safeTechnicalError(language, error) {
 }
 
 export const CONFLICT_POLICIES = Object.freeze(['merge', 'heroes', 'keep', 'cancel']);
+export const POLICY_CHOICE = Object.freeze({ merge: 'merge', heroes: 'use', keep: 'keep', cancel: 'abort' });
 
 export function parseInstallArguments(argv) {
   const options = {
@@ -583,7 +585,13 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
       });
     }
   }
-  const planned = operations.map((entry) => classifyOperation(repoRoot, entry, decisions));
+  const planned = [
+    ...operations.map((entry) => classifyOperation(repoRoot, entry, decisions)),
+    ...obsoleteWorkflowOperations(repoRoot, ROOT, {
+      choice: options.conflictChoice ?? POLICY_CHOICE[options.conflictPolicy],
+      decisions,
+    }),
+  ];
   const fingerprint = createHash('sha256')
     .update(JSON.stringify(summarizePlan(planned.filter((entry) => entry.mode !== 'external'))))
     .digest('hex');
@@ -770,11 +778,24 @@ export function applyPlan(
     assertNotInterrupted(terminal);
   }
   let changed = 0;
+  const removed = [];
   for (const operation of [...plan.operations.filter(({ id }) => id !== 'heroes-state'),
                            ...plan.operations.filter(({ id }) => id === 'heroes-state')]) {
     if (operation.action === 'noop' || operation.mode === 'external') continue;
     assertNotInterrupted(terminal);
     const target = assertSafeTarget(repoRoot, operation.target);
+    if (operation.action === 'remove') {
+      assertObsoleteTarget(ROOT, operation.target);
+      const current = lstatSync(target, { throwIfNoEntry: false });
+      if (!current) continue;
+      if (!current.isFile() || sha256(readUtf8(target)) !== sha256(operation.before)) {
+        fail('obsolete_changed', `Obsolete workflow changed since the plan was built: ${operation.target}`);
+      }
+      unlinkSync(target);
+      removed.push({ target: operation.target, state: operation.obsolete.state });
+      changed += 1;
+      continue;
+    }
     mkdirSync(path.dirname(target), { recursive: true });
     const staging = `${target}.squad-heroes-staging`;
     writeFileSync(staging, operation.content, { encoding: 'utf8', mode: 0o600 });
@@ -783,7 +804,7 @@ export function applyPlan(
     assertNotInterrupted(terminal);
     changed += 1;
   }
-  return { changed, plan: summarizePlan(plan.operations) };
+  return { changed, removed, plan: summarizePlan(plan.operations) };
 }
 
 function operationReason(operation, language) {
@@ -948,6 +969,39 @@ function boundedPaths(operations, limit = 3) {
   return selected.slice(0, limit).map((operation) => operation.target);
 }
 
+function obsoleteState(language, state) {
+  return translate(language, state === 'modified' ? 'obsolete_state_modified' : 'obsolete_state_stock').text;
+}
+
+function obsoletePlanLines(plan, language, dryRun) {
+  const obsolete = plan.operations.filter(({ mode }) => mode === 'remove-obsolete');
+  if (obsolete.length === 0) return [];
+  const remove = obsolete.filter(({ action }) => action === 'remove');
+  const keep = obsolete.length - remove.length;
+  return [
+    translate(language, dryRun ? 'plan_obsolete_heading_dry' : 'plan_obsolete_heading', {
+      remove: remove.length,
+      keep,
+    }).text,
+    ...obsolete.map((operation) => operation.action === 'remove'
+      ? translate(language, 'plan_obsolete_remove', {
+          target: operation.target,
+          state: obsoleteState(language, operation.obsolete.state),
+        }).text
+      : translate(language, 'plan_obsolete_keep', {
+          target: operation.target,
+          reason: translate(language, `obsolete_keep_${operation.obsolete.retained}`).text,
+        }).text),
+  ];
+}
+
+export function removedWorkflowLines(removed, language) {
+  return removed.map(({ target, state }) => translate(language, 'obsolete_removed', {
+    target,
+    state: obsoleteState(language, state),
+  }).text);
+}
+
 export function machinePlan(plan) {
   return summarizePlan(plan.operations);
 }
@@ -960,7 +1014,7 @@ export function printPlan(plan, language = 'en', { dryRun = false } = {}) {
   const existing = plan.operations.filter(({ action, mode }) =>
     mode !== 'external' && ['merge', 'update', 'append', 'conflict'].includes(action));
   const unchanged = plan.operations.filter(({ action, mode }) =>
-    mode !== 'external' && action === 'noop');
+    mode !== 'external' && mode !== 'remove-obsolete' && action === 'noop');
   const project = plan.operations.filter(({ mode }) => mode === 'external');
   const representatives = boundedPaths([...additions, ...existing]);
   const lines = [
@@ -978,6 +1032,7 @@ export function printPlan(plan, language = 'en', { dryRun = false } = {}) {
       paths: representatives.join(', '),
     }).text);
   }
+  lines.push(...obsoletePlanLines(plan, language, dryRun));
   if (dryRun) {
     lines.push(translate(language, 'plan_dry_run_short', {
       add: additions.length,

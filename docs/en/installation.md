@@ -115,7 +115,7 @@ Without a TTY, board sync stays off unless `--board-sync` is given, and conflict
 
 Without a TTY and without a required switch, the installer fails with an error that names the switch. There are no wizard questions for the Status field or the review baseline: the field is fixed as `Status` with fixed options, and the review baseline comes from `--baseline SHA`, then `reviewBaseline` in `.squad/heroes.json`, then the pull request's base commit.
 
-The installer contains no migration logic. An old `.squad/heroes.json` from earlier states must be deleted manually before installation. It never pushes; committing and pushing the generated files stays with the user.
+The installer contains no general migration logic, with one explicit exception: it removes the obsolete stock Squad workflows that Heroes supersedes (exact file names in `.github/workflows/`, no per-file prompt; plan, dry run and apply list every file; see [Workflows](workflows.md)). `--conflict-policy keep` keeps them, `cancel` aborts. An old `.squad/heroes.json` from earlier states must be deleted manually before installation. It never pushes; committing and pushing the generated files stays with the user.
 
 With board sync the installer also sets the repository variable `HEROES_BOARD_SYNC=enabled` (plan line "Set repository variable HEROES_BOARD_SYNC=enabled in owner/repo"), which the sync workflow needs. This needs repository admin rights; if `gh variable set` fails, the run stops with the manual command `gh variable set HEROES_BOARD_SYNC --body enabled --repo owner/repo`, and nothing else is changed. Use `--no-board-sync-variable` to set it yourself.
 

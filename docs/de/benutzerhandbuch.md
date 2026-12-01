@@ -115,7 +115,7 @@ Die Worktrees stehen neben dem Haupt-Checkout, nie darin. Reviews prüfen den ex
 
 ## Labels
 
-- `squad:<member>`: verantwortliches Teammitglied (Pflicht für `start-work`); `squad`: Triage-Eingang.
+- `squad:<member>`: verantwortliches Teammitglied (Pflicht für `start-work`); `squad`: Triage-Eingang. Nichts vergibt `squad:<member>` automatisch: die Standard-Triage-Workflows von Squad entfernt der Installer, ein Mensch setzt das Label (`start-reqeng` schlägt das Mitglied vor).
 - `go:yes`: menschliche Freigabe der Spezifikation.
 - `release:yes` / `release:no`: Release-Gate; genau eines je Release-PR.
 - Pro Familie (`go:`, `type:`, `priority:`) ist höchstens ein Label erlaubt; der Workflow „Heroes label exclusivity“ prüft das.

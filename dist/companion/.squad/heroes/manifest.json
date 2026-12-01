@@ -274,7 +274,7 @@
       "source": ".squad/heroes/companion/scripts/heroes-configure",
       "target": ".squad/heroes/companion/scripts/heroes-configure",
       "owner": "companion",
-      "sha256": "9705a3a184b400f2152ba266a6d3554f2e32d92eb323a1e614e8dbac93af9ed4"
+      "sha256": "6ba20a6a03b70eb380d20ad96d0d8daa658daa2574e21e567c26316a82bcd096"
     },
     {
       "id": ".squad:heroes:companion:scripts:reqeng-block",
@@ -387,6 +387,13 @@
       "target": ".squad/heroes/companion/workflows/heroes-update-badges.yml",
       "owner": "companion",
       "sha256": "762fb6b5dd27473739649c8b595a9a101556421ceb79b1d5da5be2ff60be4679"
+    },
+    {
+      "id": ".squad:heroes:obsolete-workflows.json",
+      "source": ".squad/heroes/obsolete-workflows.json",
+      "target": ".squad/heroes/obsolete-workflows.json",
+      "owner": "plugin",
+      "sha256": "96cc6bb44f0624cfb8345458d4f2f1fc43eb3535c28bfc1dc13ca845547d10f8"
     },
     {
       "id": ".squad:heroes:prompts:BLUEPRINT.de.md",

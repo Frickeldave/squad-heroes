@@ -115,7 +115,7 @@ Worktrees sit beside the main checkout, never inside it. Reviews check out the e
 
 ## Labels
 
-- `squad:<member>`: responsible team member (required for `start-work`); `squad`: triage inbox.
+- `squad:<member>`: responsible team member (required for `start-work`); `squad`: triage inbox. Nothing assigns `squad:<member>` automatically: the stock Squad triage workflows are removed by the installer, so a human sets it (`start-reqeng` proposes the member).
 - `go:yes`: human approval of the specification.
 - `release:yes` / `release:no`: release gate; exactly one per release PR.
 - At most one label per family (`go:`, `type:`, `priority:`) is allowed; the "Heroes label exclusivity" workflow checks this.

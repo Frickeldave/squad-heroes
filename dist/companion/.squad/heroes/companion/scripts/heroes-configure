@@ -150,7 +150,8 @@ function projectConfiguration() {
 const roster = ['.squad/team.md', '.ai-team/team.md'].find(existsSync);
 if (!roster) throw new Error('roster file is missing');
 const source = readFileSync(roster, 'utf8');
-const rows = [...source.matchAll(/^\|\s*([^|]+)\s*\|/gmu)].map((match) => match[1].trim().toLowerCase());
+// `@copilot` (coding agent) maps to squad:copilot like the stock label sync does.
+const rows = [...source.matchAll(/^\|\s*([^|]+)\s*\|/gmu)].map((match) => match[1].trim().toLowerCase().replace(/^@/u, ''));
 const slugs = [...new Set(rows)].filter((row) => /^[a-z0-9][a-z0-9-]*$/u.test(row) && !['name', '---'].includes(row));
 if (slugs.length === 0) throw new Error('roster has no valid member table rows');
 const checkOnly = process.env.HEROES_CHECK_ONLY === 'true';

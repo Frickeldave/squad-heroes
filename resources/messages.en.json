@@ -184,5 +184,15 @@
   "conflict_policy_required": "Installation stopped: {count} existing files conflict and no TTY is available to ask. Pass --conflict-policy merge|heroes|keep|cancel (or per-file --decisions <json-file>).\\n{targets}",
   "plan_board_variable": "Set repository variable {name}={value} in {repository} (enables the board sync workflow).",
   "board_variable_failed": "Could not set the repository variable {name} in {repository} ({reason}). Set it manually: gh variable set {name} --body enabled --repo {repository} (needs repository admin rights). Nothing else was changed.",
+  "plan_obsolete_heading": "Obsolete Squad workflows superseded by Heroes: {remove} to remove, {keep} to keep. Removal needs no confirmation.",
+  "plan_obsolete_heading_dry": "Dry run: would remove {remove} obsolete Squad workflows and keep {keep}; nothing is deleted.",
+  "plan_obsolete_remove": "  - remove {target} ({state})",
+  "plan_obsolete_keep": "  - keep {target} ({reason})",
+  "obsolete_state_stock": "stock content",
+  "obsolete_state_modified": "modified, removed",
+  "obsolete_keep_copilot": "@copilot is on the roster and Heroes does not replace the Copilot assignment",
+  "obsolete_keep_decision": "kept by per-file decision",
+  "obsolete_keep_policy": "kept by --conflict-policy keep",
+  "obsolete_removed": "Removed obsolete Squad workflow {target} ({state}).",
   "affirmative_default_token": "y"
 }

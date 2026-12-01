@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import {
@@ -9,7 +9,10 @@ import {
   machinePlan,
   parseInstallArguments,
   printPlan,
+  removedWorkflowLines,
 } from '../src/installer.mjs';
+import { obsoleteWorkflowOperations } from '../src/obsolete.mjs';
+import { sha256 } from '../src/plan.mjs';
 import {
   assertGithubWriteAccess,
   resolveBoardProject,
@@ -1036,6 +1039,144 @@ test('installation materializes both languages and an identical second run is a 
   }
 });
 
+const OBSOLETE_FILES = [
+  'sync-squad-labels', 'squad-ci', 'squad-docs', 'squad-preview', 'squad-release',
+  'squad-insider-release', 'squad-promote', 'squad-label-enforce', 'squad-triage',
+  'squad-heartbeat', 'squad-issue-assign',
+].map((name) => `.github/workflows/${name}.yml`);
+
+function seedObsolete(root) {
+  for (const file of OBSOLETE_FILES) write(root, file, `name: local ${file}\n`);
+  write(root, '.github/workflows/squad-custom.yml', 'name: custom\n');
+  write(root, '.github/workflows/nested/squad-ci.yml', 'name: nested\n');
+  write(root, 'docs/squad-ci.yml', 'name: docs\n');
+}
+
+function capture(run) {
+  const writes = [];
+  const originalWrite = process.stdout.write;
+  process.stdout.write = (chunk) => {
+    writes.push(String(chunk));
+    return true;
+  };
+  try {
+    run();
+  } finally {
+    process.stdout.write = originalWrite;
+  }
+  return writes.join('');
+}
+
+test('obsolete stock workflows are listed in the dry run, removed without a prompt and not touched again', () => {
+  const root = fixture();
+  try {
+    seedObsolete(root);
+    const plan = buildInstallPlan(root, options, injected);
+    const removals = plan.operations.filter(({ mode }) => mode === 'remove-obsolete');
+    assert.deepEqual(removals.map(({ target }) => target).sort(), [...OBSOLETE_FILES].sort());
+    assert.ok(removals.every(({ action, obsolete }) => action === 'remove' && obsolete.state === 'modified'));
+    assert.equal(plan.conflicts.length, 0);
+    assert.ok(machinePlan(plan).some((entry) => entry.target === '.github/workflows/squad-triage.yml' &&
+      entry.action === 'remove' && entry.obsolete.state === 'modified'));
+
+    const dry = applyPlan(root, plan, { dryRun: true }, injected);
+    assert.equal(dry.changed, 0);
+    assert.ok(OBSOLETE_FILES.every((file) => existsSync(path.join(root, file))));
+    const preview = capture(() => printPlan(plan, 'en', { dryRun: true }));
+    assert.match(preview, /Dry run: would remove 11 obsolete Squad workflows and keep 0/u);
+    for (const file of OBSOLETE_FILES) {
+      assert.match(preview, new RegExp(`remove ${file.replaceAll('.', '\\.')} \\(modified, removed\\)`, 'u'));
+    }
+
+    const applied = applyPlan(root, plan, {}, injected);
+    assert.equal(applied.removed.length, 11);
+    assert.match(removedWorkflowLines(applied.removed, 'de')[0], /^Veralteten Squad-Workflow .+ entfernt \(geändert, entfernt\)\.$/u);
+    assert.ok(OBSOLETE_FILES.every((file) => !existsSync(path.join(root, file))));
+    for (const untouched of ['.github/workflows/squad-custom.yml', '.github/workflows/nested/squad-ci.yml', 'docs/squad-ci.yml']) {
+      assert.ok(existsSync(path.join(root, untouched)), `${untouched} must stay`);
+    }
+    assert.ok(existsSync(path.join(root, '.github/workflows/heroes-ci.yml')));
+
+    const rerun = buildInstallPlan(root, options, injected);
+    assert.equal(rerun.operations.filter(({ mode }) => mode === 'remove-obsolete').length, 0);
+    assert.equal(applyPlan(root, rerun, {}, injected).changed, 0);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('obsolete workflow removal honours keep, cancel, per-file keep and the Copilot roster', () => {
+  const root = fixture();
+  try {
+    seedObsolete(root);
+    const keep = buildInstallPlan(root, { ...options, conflictPolicy: 'keep' }, injected);
+    const kept = keep.operations.filter(({ mode }) => mode === 'remove-obsolete');
+    assert.equal(kept.length, 11);
+    assert.ok(kept.every(({ action, obsolete }) => action === 'noop' && obsolete.retained === 'policy'));
+    const preview = capture(() => printPlan(keep, 'en', { dryRun: true }));
+    assert.match(preview, /keep \.github\/workflows\/squad-ci\.yml \(kept by --conflict-policy keep\)/u);
+    assert.equal(applyPlan(root, keep, {}, injected).removed.length, 0);
+    assert.ok(OBSOLETE_FILES.every((file) => existsSync(path.join(root, file))));
+
+    assert.throws(
+      () => buildInstallPlan(root, { ...options, conflictPolicy: 'cancel' }, injected),
+      /obsolete Squad workflow/u
+    );
+    assert.throws(
+      () => buildInstallPlan(root, { ...options, conflictChoice: 'abort' }, injected),
+      /obsolete Squad workflow/u
+    );
+
+    const perFile = buildInstallPlan(root, {
+      ...options,
+      decisions: { '.github/workflows/squad-ci.yml': 'keep' },
+    }, injected);
+    assert.deepEqual(
+      perFile.operations.filter(({ obsolete }) => obsolete?.retained).map(({ target, obsolete }) => [target, obsolete.retained]),
+      [['.github/workflows/squad-ci.yml', 'decision']]
+    );
+
+    write(root, '.squad/team.md', '| Name | Role |\n| --- | --- |\n| @copilot | Coding Agent |\n');
+    const copilot = buildInstallPlan(root, options, injected);
+    const retained = copilot.operations.filter(({ obsolete }) => obsolete?.retained);
+    assert.deepEqual(retained.map(({ target, obsolete }) => [target, obsolete.retained]),
+      [['.github/workflows/squad-issue-assign.yml', 'copilot']]);
+    assert.ok(copilot.operations.filter(({ action }) => action === 'remove').length === 10);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('obsolete workflow state compares against known stock content and fails closed on symlinks', () => {
+  const root = fixture();
+  const product = fixture();
+  try {
+    const stock = 'name: stock\n';
+    write(product, '.squad/heroes/obsolete-workflows.json', JSON.stringify({
+      schemaVersion: 1,
+      directory: '.github/workflows',
+      workflows: [
+        { file: 'squad-ci.yml', stock: [sha256(stock)] },
+        { file: 'squad-docs.yml', stock: [sha256(stock)] },
+      ],
+    }));
+    write(root, '.github/workflows/squad-ci.yml', stock);
+    write(root, '.github/workflows/squad-docs.yml', 'name: edited\n');
+    const states = obsoleteWorkflowOperations(root, product).map(({ target, obsolete }) => [target, obsolete.state]);
+    assert.deepEqual(states, [
+      ['.github/workflows/squad-ci.yml', 'stock'],
+      ['.github/workflows/squad-docs.yml', 'modified'],
+    ]);
+    rmSync(path.join(root, '.github/workflows/squad-ci.yml'));
+    write(root, 'elsewhere.yml', stock);
+    symlinkSync(path.join(root, 'elsewhere.yml'), path.join(root, '.github/workflows/squad-ci.yml'));
+    assert.throws(() => obsoleteWorkflowOperations(root, product), /symlink/iu);
+  } finally {
+    cleanup(root);
+    cleanup(product);
+  }
+});
+
 test('conflicting local team blocks installation before its first write', () => {
   const root = fixture();
   try {
@@ -1199,6 +1340,20 @@ test('one global conflict decision applies to all files with whole-file replacem
   const details = await run('en', (() => { let n = 0; return (choices, current) => (n++ === 0 ? 'details' : current); })());
   assert.equal(details.questions, 2);
   assert.match(details.output, /Details \/ diff summary|diff/iu);
+});
+
+test('the global conflict choice is recorded for decisions outside the conflict list', async () => {
+  const plan = {
+    config: { recovery: {} },
+    conflicts: [{ target: 'a.md', mode: 'whole-file', action: 'conflict', options: ['use', 'keep', 'abort'], before: '', base: '', incoming: '' }],
+  };
+  const sink = { write: () => true };
+  const flagged = {};
+  await resolveConflictDecisions(plan, async () => 'unused', { policy: 'cancel', output: sink, record: flagged });
+  assert.equal(flagged.choice, 'abort');
+  const picked = {};
+  await resolveConflictDecisions(plan, async (_label, choices) => choices[2], { output: sink, record: picked });
+  assert.equal(picked.choice, 'keep');
 });
 
 test('full dry-run conflict output stays in exactly one installer language', async () => {

@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "directory": ".github/workflows",
+  "workflows": [
+    {
+      "file": "sync-squad-labels.yml",
+      "replacedBy": "heroes-configure.yml",
+      "stock": ["105f9f0b1e004833154c6511c84b7f70c465e69e1e8f3da8676ec1255396c34d"]
+    },
+    {
+      "file": "squad-ci.yml",
+      "replacedBy": "heroes-ci.yml",
+      "stock": [
+        "3ed813a21551605ac4342f01f921a2ad9d381f4195a3fab4027a54519944e742",
+        "81a6c77968b8d766d9b8a40bf7756662f9920b06101f7702a6cfc2975e401929"
+      ]
+    },
+    {
+      "file": "squad-docs.yml",
+      "replacedBy": "none (docs publishing is not part of the Heroes flow)",
+      "stock": [
+        "7084f9dc4262dc7c19c7943791209829dd1394eafa6de5a1abe02d4ba5cded16",
+        "e15ff624e8bee0e83948e582f4d60b0f05780aa9adb9cee2846fcaf53224d6ed"
+      ]
+    },
+    {
+      "file": "squad-preview.yml",
+      "replacedBy": "none (release flow uses heroes-release-label.yml and the release:yes|no gate)",
+      "stock": [
+        "18eef9d2cbd11e4a7946771df09c8ecedce290d889edada97ce6131c422a7456",
+        "de0eecd6a139abeb79d29da1cac42439274885e6acbad1f8ef528a6704b7fa9e"
+      ]
+    },
+    {
+      "file": "squad-release.yml",
+      "replacedBy": "none (release flow uses heroes-release-label.yml and the release:yes|no gate)",
+      "stock": [
+        "2708f73a4564c1ead14cbde2db154d3b98a7e436fa1ac6d5117c3bb73e8daff4",
+        "660097b7d92e640037d3d18dc6044a467774719fa3a2168fa459b6b66e91e873"
+      ]
+    },
+    {
+      "file": "squad-insider-release.yml",
+      "replacedBy": "none (release flow uses heroes-release-label.yml and the release:yes|no gate)",
+      "stock": [
+        "00ea2ca67ab299e50ea04a3875fc7f2b869b32f009ec6aeb7e37c3563d376fe7",
+        "2369bb2e6d0c920676d901ecf14a1fa7c58cae7d1d4cde34d481496b1278c67c"
+      ]
+    },
+    {
+      "file": "squad-promote.yml",
+      "replacedBy": "pull-request promotion guarded by heroes-pr-target-guard.yml",
+      "stock": ["56438c867b9f24046f07ad4b1b007e83b5842d6fae272750e36694fc3d5166c2"]
+    },
+    {
+      "file": "squad-label-enforce.yml",
+      "replacedBy": "heroes-label-enforce.yml",
+      "stock": ["3c26819a5ee082b46dd13ae09ebb9390e96a72e7023ad434cf1eb1eb4df631e9"]
+    },
+    {
+      "file": "squad-triage.yml",
+      "replacedBy": "start-reqeng and a human setting squad:<member>",
+      "stock": [
+        "54f8a35713f9cd88bef9ee54b03da8f7d9cbd0bbdcbb03c73cb0dd37fd9bd1f2",
+        "8703c275c802f1aa803ad402939b9c76d00bbdc7a68e13391efcafc904e0c576"
+      ]
+    },
+    {
+      "file": "squad-heartbeat.yml",
+      "replacedBy": "start-reqeng and a human setting squad:<member>",
+      "stock": [
+        "7ba08da5b1799dd13cc229627763ed5a64436596e2a20bf20e08c5770c1fe270",
+        "e69f94f1f8dcbc0bb2205bb872af906073ea679e4013e18aca7b9cd790a6d266"
+      ]
+    },
+    {
+      "file": "squad-issue-assign.yml",
+      "replacedBy": "start-work (sole assignee); the Copilot coding-agent handoff has no replacement",
+      "retainWhen": "copilot-coding-agent",
+      "stock": [
+        "27cb53042a728b1c3618d38e9318c52f09873ded361f221211227217c6c54ac2",
+        "5b2163342050ba55cbb574698b0d471e8fa57e4ad6c06a5fff0f104b1304b90a"
+      ]
+    }
+  ]
+}

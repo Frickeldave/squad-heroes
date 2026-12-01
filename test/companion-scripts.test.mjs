@@ -447,3 +447,37 @@ esac
     cleanup(root);
   }
 });
+
+test('configure script creates squad:<member> labels for every roster row including @copilot, only once', () => {
+  const root = installed();
+  try {
+    write(root, '.squad/team.md', [
+      '| Name | Role |', '| --- | --- |', '| Tony | Lead |', '| Nick | DevOps |',
+      '| @copilot | Coding Agent |', '| Mary Jane | Two words |', '',
+    ].join('\n'));
+    write(root, 'bin/gh', `#!/bin/sh
+case "$*" in
+  *"label list"*) printf '[{"name":"squad:tony"},{"name":"squad"}]\\n' ;;
+  *"label create"*) printf '%s\\n' "$*" >> "$GH_LOG" ;;
+esac
+`);
+    chmodSync(path.join(root, 'bin/gh'), 0o755);
+    const log = path.join(root, 'gh.log');
+    const result = spawnSync(process.execPath, ['scripts/heroes-configure.mjs'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
+        GH_LOG: log,
+        GH_REPOSITORY_TOKEN: 'repository-token',
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const created = readFileSync(log, 'utf8').split('\n').filter(Boolean)
+      .map((line) => line.match(/label create (\S+)/u)[1]).sort();
+    assert.deepEqual(created, ['go:yes', 'release:no', 'release:yes', 'squad:copilot', 'squad:nick']);
+  } finally {
+    cleanup(root);
+  }
+});
