@@ -42,10 +42,12 @@ else if (args[0] === 'api' && args[1] === 'graphql') {
   } else if (stdin.includes('updateProjectV2View')) {
     out({ data: { updateProjectV2View: { projectV2View: {
       id: 'V7-1', number: 1, name: 'Board', layout: 'BOARD_LAYOUT', groupByFields: { nodes: [] },
+      configuration: { visibleFields: { nodes: [{ id: 'F-title', name: 'Title' }, { id: 'F-labels', name: 'Labels' }] } },
     } } } });
   } else if (text.includes('views(first:100)')) {
-    out({ data: { node: { views: { nodes: [{
+    out({ data: { node: { fields: { nodes: [{ id: 'F-title', name: 'Title', dataType: 'TITLE' }, { id: 'F-labels', name: 'Labels', dataType: 'LABELS' }] }, views: { nodes: [{
       id: 'V7-1', number: 1, name: 'View 1', layout: 'TABLE_LAYOUT', groupByFields: { nodes: [] },
+      configuration: { visibleFields: { nodes: [{ id: 'F-title', name: 'Title' }] } },
     }] } } } });
   } else if (text.includes('isViewer')) {
     out({ data: { organization: null, user: { id: 'U1', login: 'frickeldave-test', __typename: 'User', isViewer: true } } });

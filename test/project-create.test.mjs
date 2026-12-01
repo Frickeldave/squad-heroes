@@ -30,6 +30,7 @@ function githubFixture({
   failCreate = false,
   failAfterCreate = false,
   failBoardView = false,
+  hideLabels = false,
   missingAfterCreate = false,
   fields = {},
 } = {}) {
@@ -68,11 +69,13 @@ function githubFixture({
         if (failBoardView) return { status: 1, stdout: '', stderr: 'view update failed' };
         return commandResult(JSON.stringify({ data: { updateProjectV2View: { projectV2View: {
           id: 'V42-1', number: 1, name: 'Board', layout: 'BOARD_LAYOUT', groupByFields: { nodes: [] },
+          configuration: { visibleFields: { nodes: [{ id: 'F-title', name: 'Title' }, ...(hideLabels ? [] : [{ id: 'F-labels', name: 'Labels' }])] } },
         } } } }));
       }
       if (text.includes('views(first:100)')) {
-        return commandResult(JSON.stringify({ data: { node: { views: { nodes: [{
+        return commandResult(JSON.stringify({ data: { node: { fields: { nodes: [{ id: 'F-title', name: 'Title', dataType: 'TITLE' }, { id: 'F-labels', name: 'Labels', dataType: 'LABELS' }] }, views: { nodes: [{
           id: 'V42-1', number: 1, name: 'View 1', layout: 'TABLE_LAYOUT', groupByFields: { nodes: [] },
+          configuration: { visibleFields: { nodes: [{ id: 'F-title', name: 'Title' }] } },
         }] } } } }));
       }
       if (text.includes('projectV2(number:')) {
@@ -298,6 +301,8 @@ test('apply creates once, resolves number, configures and persists recovery stat
     const boardView = gh.calls.findIndex(({ options }) => String(options?.input).includes('updateProjectV2View'));
     assert.ok(boardView > mutationIndex);
     assert.ok(gh.calls[boardView].options.input.includes('BOARD_LAYOUT'));
+    const boardInput = JSON.parse(gh.calls[boardView].options.input).variables.input;
+    assert.deepEqual(boardInput.configuration.visibleFieldIds, ['F-title', 'F-labels']);
     const rerunOptions = { ...structuredClone(base), createProject: false, createProjectApproved: false, projectTitle: null };
     const rerunPlan = buildInstallPlan(root, rerunOptions, gh); const rerun = applyPlan(root, rerunPlan, {}, gh);
     assert.equal(gh.calls.filter(({ args }) => args.join(' ').includes('createProjectV2')).length, 1);
@@ -376,6 +381,13 @@ test('denied create and partial schema failure fail closed with recovery guidanc
     assert.equal(existsSync(path.join(failedView, '.squad/heroes.json')), false);
     assert.equal(failedViewGh.calls.filter(({ args }) => args.join(' ').includes('linkProjectV2ToRepository')).length, 0);
   } finally { cleanup(failedView); }
+  const noLabels = fixture();
+  const noLabelsGh = githubFixture({ hideLabels: true });
+  try {
+    const plan = buildInstallPlan(noLabels, structuredClone(base), noLabelsGh);
+    assert.throws(() => applyPlan(noLabels, plan, {}, noLabelsGh), /default Board view phase/u);
+    assert.equal(existsSync(path.join(noLabels, '.squad/heroes.json')), false);
+  } finally { cleanup(noLabels); }
   const lookup = fixture();
   const lookupGh = githubFixture({ missingAfterCreate: true });
   try {

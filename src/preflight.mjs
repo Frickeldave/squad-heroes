@@ -927,9 +927,10 @@ export function configureDefaultBoardView(repository, project, options = {}) {
     ... on ProjectV2SingleSelectField{id name}
     ... on ProjectV2IterationField{id name}
     ... on ProjectV2MultiSelectField{id name}`;
+  const commonFields = '... on ProjectV2FieldCommon{id name dataType}';
   const viewed = run('gh', [
     'api', 'graphql', '-f',
-    `query=query($projectId:ID!){node(id:$projectId){... on ProjectV2{views(first:100){nodes{id number name layout groupByFields(first:10){nodes{${fieldSelection}}}}}}}}`,
+    `query=query($projectId:ID!){node(id:$projectId){... on ProjectV2{fields(first:100){nodes{${commonFields}}} views(first:100){nodes{id number name layout configuration{visibleFields(first:100){nodes{${commonFields}}}} groupByFields(first:10){nodes{${fieldSelection}}}}}}}}`,
     '-F', `projectId=${projectId}`,
   ], options);
   if (viewed.status !== 0) {
@@ -937,25 +938,35 @@ export function configureDefaultBoardView(repository, project, options = {}) {
     fail('project_view', `Could not inspect the newly created GitHub Project's default view (${safeStatusSummary(viewed)}). The Project may be partially configured; no local state was written.`);
   }
   let defaultView;
+  let labelsField;
   try {
-    const views = JSON.parse(String(viewed.stdout)).data.node.views.nodes;
-    if (!Array.isArray(views)) throw new Error('invalid views');
+    const node = JSON.parse(String(viewed.stdout)).data.node;
+    const views = node.views.nodes;
+    if (!Array.isArray(views) || !Array.isArray(node.fields?.nodes)) throw new Error('invalid views');
     defaultView = views.find((view) => Number(view?.number) === 1);
+    labelsField = node.fields.nodes.find((field) => field?.dataType === 'LABELS');
   } catch {
     fail('project_view', 'GitHub Project default view discovery returned an invalid response. No local state was written.');
   }
   if (!defaultView?.id) {
     fail('project_view', 'The newly created GitHub Project has no identifiable default view (#1). No local state was written; inspect the Project before retrying.');
   }
+  if (!labelsField?.id) {
+    fail('project_view', 'The newly created GitHub Project has no Labels field, so the Board view cannot show labels. No local state was written; inspect the Project before retrying.');
+  }
+  // The Labels field is appended to the visible card fields; existing visible fields keep their order.
+  const visibleIds = (defaultView.configuration?.visibleFields?.nodes ?? []).map((field) => field?.id).filter(Boolean);
+  if (!visibleIds.includes(labelsField.id)) visibleIds.push(labelsField.id);
   const query = `mutation($input:UpdateProjectV2ViewInput!){
     updateProjectV2View(input:$input){
-      projectV2View{id number name layout groupByFields(first:10){nodes{${fieldSelection}}}}
+      projectV2View{id number name layout configuration{visibleFields(first:100){nodes{${commonFields}}}} groupByFields(first:10){nodes{${fieldSelection}}}}
     }
   }`;
   const input = {
     viewId: defaultView.id,
     name: 'Board',
     layout: 'BOARD_LAYOUT',
+    configuration: { visibleFieldIds: visibleIds },
   };
   const updated = run('gh', ['api', 'graphql', '--input', '-'], {
     ...options,
@@ -975,6 +986,10 @@ export function configureDefaultBoardView(repository, project, options = {}) {
     if (boardView.layout !== 'BOARD_LAYOUT' || !groupingIsStatus) throw new Error('unexpected view');
   } catch {
     fail('project_view', 'GitHub did not confirm a Board layout with implicit or explicit Status grouping. The Project may be partially configured; no local state was written.');
+  }
+  const confirmed = boardView.configuration?.visibleFields?.nodes ?? [];
+  if (!confirmed.some((field) => field?.id === labelsField.id)) {
+    fail('project_view', 'GitHub did not confirm the Labels field as visible in the default Board view. The Project may be partially configured; show Labels in the view settings (Fields) by hand. No local state was written.');
   }
   return {
     id: boardView.id,
