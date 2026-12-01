@@ -27,7 +27,10 @@ import {
   PROFILE_NAME,
   validateHeroesConfig,
 } from './config.mjs';
-import { classifyOperation, assertPlanSafe, summarizePlan, recoveryBaselines, sha256 } from './plan.mjs';
+import {
+  classifyOperation, assertPlanSafe, summarizePlan, recoveryBaselines, sha256,
+  defaultPackageName, DEFAULT_PACKAGE_VERSION,
+} from './plan.mjs';
 import { assertObsoleteTarget, obsoleteWorkflowOperations } from './obsolete.mjs';
 import { parseJsonFile, readUtf8, assertSafeTarget } from './io.mjs';
 import { HeroesError, fail } from './errors.mjs';
@@ -492,6 +495,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
     }, null, 2),
     owner: 'companion',
     mode: 'package-json',
+    packageDefaults: { name: defaultPackageName(config.repository), version: DEFAULT_PACKAGE_VERSION },
   });
   if (config.extensions?.['board-sync']) {
     if (projectCreation) {

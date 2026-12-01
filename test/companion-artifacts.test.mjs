@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { applyPlan, buildInstallPlan } from '../src/installer.mjs';
-import { cleanup, commandResult, fixture } from './helpers.mjs';
+import { cleanup, commandResult, fixture, write } from './helpers.mjs';
 
 const injected = {
   cwd: '.',
@@ -217,3 +217,105 @@ test('board workflow and script are absent without opt-in and complete when enab
 function awaitImport() {
   return process.getBuiltinModule('node:fs');
 }
+
+test('installer creates package.json for a fresh repository, plans it in dry-run and is idempotent', () => {
+  const root = fixture();
+  try {
+    rmSync(path.join(root, 'package.json'));
+    const plan = buildInstallPlan(root, options({ repository: 'Owner/My-Repo' }), injected);
+    assert.equal(plan.operations.find(({ target }) => target === 'package.json').action, 'create');
+    const dryRun = applyPlan(root, plan, { dryRun: true }, injected);
+    assert.equal(existsSync(path.join(root, 'package.json')), false);
+    assert.ok(dryRun.plan.some(({ target, action }) => target === 'package.json' && action === 'create'));
+
+    applyPlan(root, plan, {}, injected);
+    const created = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+    assert.deepEqual([created.name, created.version, created.private], ['my-repo', '0.1.0', true]);
+    assert.equal(created.scripts['check-release-label'], 'node scripts/check-release-label.mjs');
+
+    const again = buildInstallPlan(root, options({ repository: 'Owner/My-Repo' }), injected);
+    assert.equal(again.operations.find(({ target }) => target === 'package.json').action, 'noop');
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('installer adds only a missing name and version and plans the merge', () => {
+  const root = fixture();
+  try {
+    write(root, 'package.json', `${JSON.stringify({ type: 'module', scripts: { test: 'node --test' } }, null, 2)}\n`);
+    const plan = buildInstallPlan(root, options(), injected);
+    assert.equal(plan.operations.find(({ target }) => target === 'package.json').action, 'merge');
+    applyPlan(root, plan, {}, injected);
+    const merged = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+    assert.deepEqual(Object.keys(merged).slice(0, 3), ['name', 'version', 'type']);
+    assert.deepEqual([merged.name, merged.version, merged.private, merged.scripts.test], ['repository', '0.1.0', undefined, 'node --test']);
+
+    const kept = fixture();
+    try {
+      const local = `${JSON.stringify({ type: 'module' }, null, 2)}\n`;
+      write(kept, 'package.json', local);
+      applyPlan(kept, buildInstallPlan(kept, options({ decisions: { 'package.json': 'keep' } }), injected), {}, injected);
+      assert.equal(readFileSync(path.join(kept, 'package.json'), 'utf8'), local);
+    } finally {
+      cleanup(kept);
+    }
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('installer keeps name and version of a complete package.json', () => {
+  const root = fixture();
+  try {
+    write(root, 'package.json', `${JSON.stringify({ version: '4.5.6', name: 'Keep.Me' }, null, 2)}\n`);
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    const merged = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+    assert.deepEqual(Object.keys(merged), ['version', 'name', 'scripts']);
+    assert.deepEqual([merged.name, merged.version], ['Keep.Me', '4.5.6']);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('release gate accepts the installer-created version of a fresh repository as first release', () => {
+  const root = fixture();
+  try {
+    rmSync(path.join(root, 'package.json'));
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    write(root, 'bin/gh', '#!/bin/sh\nprintf \'[[]]\\n\'\n');
+    chmodSync(path.join(root, 'bin/gh'), 0o755);
+    const result = spawnSync(process.execPath, ['scripts/check-release-label.mjs'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
+        PR_LABELS: 'release:yes',
+        GITHUB_REPOSITORY: 'owner/repository',
+        RELEASE_TAG_PREFIX: 'v',
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /release gate read-only: 0\.1\.0, release:yes/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('consumer CI caches npm only with a lockfile and falls back to npm install without one', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    const ci = readFileSync(path.join(root, '.github/workflows/heroes-ci.yml'), 'utf8');
+    assert.match(ci, /cache: \$\{\{ hashFiles\('package-lock\.json', 'npm-shrinkwrap\.json'\) != '' && 'npm' \|\| '' \}\}/u);
+    assert.doesNotMatch(ci, /^\s*cache: npm\s*$/mu);
+    assert.doesNotMatch(ci, /^\s*- run: npm ci\s*$/mu);
+    const install = ci.slice(ci.indexOf('- name: Install dependencies'), ci.indexOf('npm run lint'));
+    assert.match(install, /if \[ -f package-lock\.json \] \|\| \[ -f npm-shrinkwrap\.json \]; then\s+npm ci\s+else[\s\S]*\bnpm install\s+fi/u);
+    assert.match(ci, /^# <!-- squad-heroes:workflow:heroes-ci:begin -->/mu);
+    assert.match(ci, /^# <!-- squad-heroes:workflow:heroes-ci:end -->/mu);
+  } finally {
+    cleanup(root);
+  }
+});

@@ -2,7 +2,7 @@
 
 Der Companion verteilt sieben strikt getrennte Consumer-Vorlagen (Marker-Abschnitte in `.github/workflows/`):
 
-- `heroes-ci.yml`: durch Branch-Strategie gerenderte CI. Der Job `pr-check` verlangt in der PR-Beschreibung eine Closing-Reference (`Closes #n`); `validate` führt `npm ci`, optional `lint`, `format:check`, `typecheck`, dann `npm test` und optional `build` aus.
+- `heroes-ci.yml`: durch Branch-Strategie gerenderte CI. Der Job `pr-check` verlangt in der PR-Beschreibung eine Closing-Reference (`Closes #n`); `validate` installiert Abhängigkeiten (`npm ci`, wenn `package-lock.json` oder `npm-shrinkwrap.json` existiert, sonst `npm install` mit Hinweis), aktiviert den npm-Cache in `actions/setup-node` nur mit einem solchen Lockfile und führt dann optional `lint`, `format:check`, `typecheck`, dann `npm test` und optional `build` aus.
 - `heroes-pr-target-guard.yml`: ein PR in eine spätere Deployment-Stufe wird nur aus dem vorherigen Stufen-Branch akzeptiert, sonst wird er geschlossen und kommentiert. Bei einem einzigen Deployment-Branch gilt keine Einschränkung.
 - `heroes-label-enforce.yml`: höchstens ein Label je Familie (`go:`, `type:`, `priority:`) an Issue oder PR; schreibt nie einen Status.
 - `heroes-configure.yml`: Labels (`squad:<member>` je Roster-Zeile, auch `squad:copilot` für `@copilot`, sowie `squad`, `go:yes`, `release:yes`, `release:no`) und optionales initiales Project-Schema.
@@ -48,6 +48,17 @@ Ergebnis erzeugt weder Write noch Commit noch Push.
 `versionbump` akzeptiert nur striktes `X.Y.Z`, ändert konfigurierte
 Package-Dateien, aber commitet, pusht oder deployed nicht. Das Release-Gate ist
 read-only und verlangt genau ein positives oder negatives konfiguriertes Label.
+
+Das Gate liest die Version der Root-`package.json` und braucht ein striktes
+`X.Y.Z`. Der Installer liefert sie: Ohne `package.json` legt er eine an (`name`
+aus dem Repository-Namen, `version` `0.1.0`, `private: true`, dazu die Skripte);
+eine bestehende Datei bekommt nur ein fehlendes `name` oder `version`, vorhandene
+Werte ändert er nie. Erstes Release in einem frischen Repository: `release:yes`
+besteht mit `0.1.0`, solange noch kein Release mit dem konfigurierten Tag-Präfix
+existiert (die Version muss nur bestehende Releases übertreffen); danach braucht
+jedes `release:yes` eine höhere Version (`npm run versionbump`). `release:no`
+verlangt weiterhin dieselbe Version wie der Merge-Base. Das Gate selbst ist
+unverändert.
 
 ## ReqEng und Ralph
 

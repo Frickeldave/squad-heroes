@@ -29,7 +29,7 @@ If board sync was off at installation, all status gates and status writes are sk
 
 ## Prerequisites and quick start
 
-- Heroes is installed (`.squad/heroes.json` and `scripts/start-*.mjs` exist); the `npm run start-*` scripts are in `package.json`.
+- Heroes is installed (`.squad/heroes.json` and `scripts/start-*.mjs` exist); the `npm run start-*` scripts are in `package.json`. The installer also gives `package.json` a `name` and `version` (`0.1.0`) if they are missing, which the release gate needs.
 - Squad 2.0.0+ in the repository (`.github/agents/squad.agent.md`) and authenticated `gh` with push permission. Status writes additionally need the `project` scope: `gh auth refresh -s project`.
 - `copilot` CLI with access to the models set in `.squad/heroes.json`.
 - `tmux` is optional. Without tmux (or with `--notmux`, or inside tmux) Copilot runs in the foreground.

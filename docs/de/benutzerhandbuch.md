@@ -29,7 +29,7 @@ Ist Board-Sync bei der Installation aus, entfallen alle Status-Gates und Status-
 
 ## Voraussetzungen und Schnellstart
 
-- Heroes ist installiert (`.squad/heroes.json` und `scripts/start-*.mjs` existieren); die `npm run start-*`-Skripte stehen in `package.json`.
+- Heroes ist installiert (`.squad/heroes.json` und `scripts/start-*.mjs` existieren); die `npm run start-*`-Skripte stehen in `package.json`. Der Installer ergänzt dort auch ein fehlendes `name` und `version` (`0.1.0`), die das Release-Gate braucht.
 - Squad 2.0.0+ im Repository (`.github/agents/squad.agent.md`) und authentifiziertes `gh` mit Push-Recht. Für Status-Schreibvorgänge zusätzlich der Scope `project`: `gh auth refresh -s project`.
 - `copilot` CLI mit Zugriff auf die in `.squad/heroes.json` gesetzten Modelle.
 - `tmux` ist optional. Ohne tmux (oder mit `--notmux`, oder innerhalb von tmux) läuft Copilot im Vordergrund.

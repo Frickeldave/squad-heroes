@@ -51,6 +51,8 @@ Dry-run: <N> neu, 2 zusammenführen, 0 unverändert, 0 Project-Aktionen, 0 Konfl
 
 Die normale Ausgabe zeigt höchstens drei repräsentative Pfade und niemals die vollständige Ziel-Liste. `--plan-json plan.json` enthält weiterhin jeden technischen Eintrag; dieser Detailmodus muss ausdrücklich gewählt werden.
 
+Der Plan listet auch `package.json`. Ohne Datei legt der Installer eine minimale an: `name` aus dem Repository-Teil von `owner/repo` (kleingeschrieben, npm-gültig), `version` `0.1.0`, `private: true` und die `npm run`-Skripte. Eine bestehende Datei bekommt nur ein fehlendes `name` und/oder `version` (vor den vorhandenen Schlüsseln) sowie die Skripte; vorhandene Werte werden nie überschrieben, die Schlüsselreihenfolge bleibt. Die Konfliktrichtlinie gilt wie gewohnt (`keep` lässt die Datei unverändert, `cancel` bricht ab). Das Release-Gate braucht diese Version, siehe [Workflows](workflows.md#version-und-release-label).
+
 Prüfe ihn und führe denselben Befehl ohne `--dry-run` aus. Erst dieser Schritt schreibt. Unveränderte Wiederholung ist ein No-op. Mit `--plan-json plan.json` wird der maschinenlesbare Plan in eine Datei geschrieben; `--json-plan` gibt ausdrücklich JSON auf stdout aus.
 
 TTY-Menüs verwenden Pfeile oder `j`/`k`, Enter, Escape und `q`. Ohne TTY sind Modell- und Project-Flags Pflicht:

@@ -60,7 +60,7 @@ Phase `repo`: create and clone a private test repo, set the active account's tok
 
 ## Install plugin and Companion
 
-Phase `plugin`: `squad plugin validate`, `dry-run`, `install`, `enable`, `verify`. Phase `companion`: fully automatic installer with `--project-type 001`, `--board-sync --create-project`, `--conflict-policy merge --yes`; phase `push`: establish the baseline project (`package.json` with `name` and a strict `X.Y.Z` version, `0.1.0` if missing, plus `package-lock.json`, because the release gate needs the version and the consumer CI runs `npm ci`), commit and push to `main`. Expected: Companion files and Project exist, repository variable `HEROES_BOARD_SYNC=enabled` is set.
+Phase `plugin`: `squad plugin validate`, `dry-run`, `install`, `enable`, `verify`. Phase `companion`: fully automatic installer with `--project-type 001`, `--board-sync --create-project`, `--conflict-policy merge --yes`; phase `push`: check that the installer created `package.json` with `name` and a strict `X.Y.Z` version (no baseline file and no lockfile are added by the script, so the first CI run on `main` also covers the lockfile-less `npm install` path), commit and push to `main`. Expected: Companion files and Project exist, repository variable `HEROES_BOARD_SYNC=enabled` is set.
 
 ## Project and board sync
 
@@ -85,7 +85,7 @@ Phase `sync`: waits for the run of `heroes-sync-project-board.yml` and watches i
 
 ## Verify Snake
 
-Phase `verify`: update `main`, check `src/snake.mjs` and `src/snake.test.mjs`, `npm ci`, `npm test`, PR `MERGED`, status `Done`, start `npm run dev` on `main` (in the background, free port), fetch `index.html`, stop the server. Expected: everything green; the browser check of the manual plan does not apply. For a kept run (`--keep`) the script finally prints how to play the game: `cd <repo> && npm run dev`, then open `http://localhost:5173` in a browser.
+Phase `verify`: update `main`, check `src/snake.mjs` and `src/snake.test.mjs`, `npm ci` (`npm install` if the repo has no lockfile), `npm test`, PR `MERGED`, status `Done`, start `npm run dev` on `main` (in the background, free port), fetch `index.html`, stop the server. Expected: everything green; the browser check of the manual plan does not apply. For a kept run (`--keep`) the script finally prints how to play the game: `cd <repo> && npm run dev`, then open `http://localhost:5173` in a browser.
 
 ## Cleanup
 

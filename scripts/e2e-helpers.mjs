@@ -288,11 +288,11 @@ export function addIssueToProject({ run = defaultRun, project, owner, repo, issu
 // The automated run labels the PR itself; Snake never changes the package version, which is what release:no requires.
 export const E2E_RELEASE_LABEL = 'release:no';
 
-// The installer only merges scripts into package.json, but a real consumer project has a name and a strict X.Y.Z version.
-// The release gate (check-release-label.mjs) fails on a missing version, so the test repo starts from a project that has one.
-export function withBaselineVersion(manifest, name) {
-  const { name: current, version, ...rest } = manifest;
-  return { name: current || name, version: /^\d+\.\d+\.\d+$/u.test(String(version ?? '')) ? version : '0.1.0', ...rest };
+// The installer must leave a consumer repo with a package name and a strict X.Y.Z version (release gate); returns a problem text or null.
+export function packageProblem(manifest) {
+  if (!manifest || typeof manifest.name !== 'string' || manifest.name === '') return 'package.json hat keinen name (der Installer muss ihn anlegen).';
+  if (!/^\d+\.\d+\.\d+$/u.test(String(manifest.version ?? ''))) return `package.json hat keine strikte Version X.Y.Z (gefunden: ${manifest.version ?? 'keine'}); der Installer muss sie anlegen.`;
+  return null;
 }
 
 // Newest `labeled` event of a release:* label from `GET /repos/{repo}/issues/{pr}/events`, or null.

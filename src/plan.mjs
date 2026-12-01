@@ -10,6 +10,30 @@ export function sha256(source) {
 
 export const DECISIONS = new Set(['use', 'keep', 'merge', 'abort']);
 
+export const DEFAULT_PACKAGE_VERSION = '0.1.0';
+
+// npm-valid, lowercase name from the repository part of "owner/repo".
+export function defaultPackageName(repository) {
+  const repo = String(repository ?? '').split('/').pop().toLowerCase();
+  const name = repo.replace(/[^a-z0-9._~-]+/gu, '-').replace(/^[._-]+/u, '').slice(0, 214).replace(/[-.]+$/u, '');
+  return name || 'project';
+}
+
+// Adds only a missing name/version in front of the existing keys; existing values and key order stay untouched.
+function withPackageIdentity(manifest, defaults) {
+  if (!defaults) return manifest;
+  const missingName = manifest.name === undefined;
+  const missingVersion = manifest.version === undefined;
+  if (!missingName && !missingVersion) return manifest;
+  const result = missingName ? { name: defaults.name } : {};
+  if (missingName && missingVersion) result.version = defaults.version;
+  for (const [key, value] of Object.entries(manifest)) {
+    result[key] = value;
+    if (key === 'name' && missingVersion && !missingName) result.version = defaults.version;
+  }
+  return result;
+}
+
 function managedSection(source, key) {
   const startPattern = new RegExp(`<!--\\s*squad-heroes:${key}:begin(?:\\s+[^>]*)?\\s*-->`, 'gu');
   const end = `<!-- squad-heroes:${key}:end -->`;
@@ -78,7 +102,10 @@ export function classifyOperation(repoRoot, item, decisions = {}) {
     } catch {
       fail('package_json', 'managed package script definitions must be valid JSON');
     }
-    const content = `${JSON.stringify({ scripts }, null, 2)}\n`;
+    const created = item.packageDefaults
+      ? { name: item.packageDefaults.name, version: item.packageDefaults.version, private: true, scripts }
+      : { scripts };
+    const content = `${JSON.stringify(created, null, 2)}\n`;
     return { ...item, action: 'create', content, before: null };
   }
   const before = readUtf8(target, { maxBytes: item.maxBytes ?? 262_144 });
@@ -118,7 +145,10 @@ export function classifyOperation(repoRoot, item, decisions = {}) {
     if (decision && !['use', 'merge'].includes(decision)) {
       fail('decision', `Invalid package script decision: ${decision}`);
     }
-    const merged = { ...parsed, scripts: { ...(parsed.scripts ?? {}), ...scripts } };
+    const merged = {
+      ...withPackageIdentity(parsed, item.packageDefaults),
+      scripts: { ...(parsed.scripts ?? {}), ...scripts },
+    };
     const content = `${JSON.stringify(merged, null, 2)}\n`;
     return { ...item, action: content === before ? 'noop' : 'merge', content, before };
   }

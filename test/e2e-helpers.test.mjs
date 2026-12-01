@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   UsageError, addIssueToProject, parseArgs, parseScopes, preflightPassed, redact, refreshCommand, renderPreflight, renderResults,
   runPreflight, semverAtLeast, statusFromIssueQuery, teamMemberSlug, timestampName, guardCleanupTarget,
-  latestReleaseLabelTime, waitForFreshReleaseRun, withBaselineVersion,
+  latestReleaseLabelTime, packageProblem, waitForFreshReleaseRun,
 } from '../scripts/e2e-helpers.mjs';
 
 const ok = (stdout = '') => ({ status: 0, stdout, stderr: '' });
@@ -208,11 +208,12 @@ test('addIssueToProject still adds when the item list is unreadable', () => {
   assert.deepEqual([result.status, project.adds()], [0, 1]);
 });
 
-test('baseline fixture keeps a valid version and adds name and 0.1.0 only when missing', () => {
-  assert.deepEqual(Object.keys(withBaselineVersion({ scripts: { a: 'b' } }, 'demo')), ['name', 'version', 'scripts']);
-  assert.deepEqual(withBaselineVersion({ scripts: {} }, 'demo'), { name: 'demo', version: '0.1.0', scripts: {} });
-  assert.equal(withBaselineVersion({ name: 'x', version: '2.3.4' }, 'demo').version, '2.3.4');
-  assert.equal(withBaselineVersion({ name: 'x', version: '1.0' }, 'demo').version, '0.1.0');
+test('packageProblem demands the installer-created name and a strict X.Y.Z version', () => {
+  assert.equal(packageProblem({ name: 'demo', version: '0.1.0', scripts: {} }), null);
+  assert.match(packageProblem({ version: '0.1.0' }), /name/u);
+  assert.match(packageProblem({ name: 'demo' }), /Version/u);
+  assert.match(packageProblem({ name: 'demo', version: '1.0' }), /1\.0/u);
+  assert.match(packageProblem(null), /name/u);
 });
 
 const labelEvents = [

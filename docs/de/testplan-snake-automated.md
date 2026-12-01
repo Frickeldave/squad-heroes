@@ -60,7 +60,7 @@ Phase `repo`: privates Testrepo anlegen und klonen, Token des aktiven Accounts n
 
 ## Plugin und Companion installieren
 
-Phase `plugin`: `squad plugin validate`, `dry-run`, `install`, `enable`, `verify`. Phase `companion`: Installer vollautomatisch mit `--project-type 001`, `--board-sync --create-project`, `--conflict-policy merge --yes`; Phase `push`: Basis-Projekt herstellen (`package.json` mit `name` und strikter Version `X.Y.Z`, falls fehlend `0.1.0`, plus `package-lock.json`, weil das Release-Gate die Version braucht und die Consumer-CI `npm ci` ausführt), committen und nach `main` pushen. Erwartet: Companion-Dateien und Project existieren, Repository-Variable `HEROES_BOARD_SYNC=enabled` ist gesetzt.
+Phase `plugin`: `squad plugin validate`, `dry-run`, `install`, `enable`, `verify`. Phase `companion`: Installer vollautomatisch mit `--project-type 001`, `--board-sync --create-project`, `--conflict-policy merge --yes`; Phase `push`: prüfen, dass der Installer `package.json` mit `name` und strikter Version `X.Y.Z` angelegt hat (das Script fügt weder eine Basisdatei noch ein Lockfile hinzu, daher deckt der erste CI-Lauf auf `main` auch den Pfad `npm install` ohne Lockfile ab), committen und nach `main` pushen. Erwartet: Companion-Dateien und Project existieren, Repository-Variable `HEROES_BOARD_SYNC=enabled` ist gesetzt.
 
 ## Project und Board-Sync
 
@@ -85,7 +85,7 @@ Phase `sync`: wartet auf den Lauf von `heroes-sync-project-board.yml` und beobac
 
 ## Snake prüfen
 
-Phase `verify`: `main` aktualisieren, `src/snake.mjs` und `src/snake.test.mjs` prüfen, `npm ci`, `npm test`, PR `MERGED`, Status `Done`, `npm run dev` auf `main` starten (im Hintergrund, freier Port) und `index.html` abrufen, Server beenden. Erwartet: alles grün; die Browser-Sichtprüfung des manuellen Plans entfällt. Bei einem behaltenen Lauf (`--keep`) nennt das Script am Ende, wie du das Spiel spielst: `cd <Repo> && npm run dev`, dann `http://localhost:5173` im Browser öffnen.
+Phase `verify`: `main` aktualisieren, `src/snake.mjs` und `src/snake.test.mjs` prüfen, `npm ci` (`npm install`, falls das Repo kein Lockfile hat), `npm test`, PR `MERGED`, Status `Done`, `npm run dev` auf `main` starten (im Hintergrund, freier Port) und `index.html` abrufen, Server beenden. Erwartet: alles grün; die Browser-Sichtprüfung des manuellen Plans entfällt. Bei einem behaltenen Lauf (`--keep`) nennt das Script am Ende, wie du das Spiel spielst: `cd <Repo> && npm run dev`, dann `http://localhost:5173` im Browser öffnen.
 
 ## Aufräumen
 

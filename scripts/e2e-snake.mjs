@@ -8,7 +8,7 @@ import { retryTransient } from '../.squad/heroes/companion/scripts/flow-gates.mj
 import {
   BUILTIN_WORKFLOWS, E2E_RELEASE_LABEL, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
   parseArgs, preflightPassed, redact, removeLock, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
-  teamMemberSlug, timestampName, waitForFreshReleaseRun, withBaselineVersion, writeLock,
+  packageProblem, teamMemberSlug, timestampName, waitForFreshReleaseRun, writeLock,
 } from './e2e-helpers.mjs';
 import { playHint, verifyDevServer } from './e2e-devcheck.mjs';
 import { PauseAborted, buildStep, humanPause, interactiveProblem, introLines, keepOffer } from './e2e-interactive.mjs';
@@ -241,11 +241,12 @@ const phases = {
     for (const file of ['scripts/start-work.mjs', '.github/workflows/heroes-ci.yml', '.github/workflows/heroes-sync-project-board.yml', '.squad/heroes.json']) {
       if (!existsSync(path.join(ctx.repoDir, file))) throw new PhaseError(`Datei fehlt nach der Installation: ${file}`);
     }
-    // Baseline of a real consumer project: name, strict version (release gate) and a lockfile (consumer CI runs npm ci).
+    // The installer itself must provide name and version (release gate); no baseline package.json or lockfile is added here,
+    // so the first CI run on main also exercises the lockfile-less install path.
     const manifestFile = path.join(ctx.repoDir, 'package.json');
-    const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : {};
-    writeFileSync(manifestFile, `${JSON.stringify(withBaselineVersion(manifest, ctx.state.name), null, 2)}\n`);
-    must(ctx, 'npm', ['install', '--package-lock-only', '--ignore-scripts']);
+    if (!existsSync(manifestFile)) throw new PhaseError('Der Installer hat keine package.json angelegt.');
+    const problem = packageProblem(JSON.parse(readFileSync(manifestFile, 'utf8')));
+    if (problem) throw new PhaseError(problem);
     must(ctx, 'git', ['add', '-A']);
     must(ctx, 'git', ['commit', '-m', 'Install squad-heroes']);
     must(ctx, 'git', ['push', '-u', 'origin', 'HEAD:main']);
@@ -434,7 +435,8 @@ const phases = {
     for (const file of ['src/snake.mjs', 'src/snake.test.mjs']) {
       if (!existsSync(path.join(ctx.repoDir, file))) throw new PhaseError(`Nach dem Merge fehlt auf main: ${file}`);
     }
-    must(ctx, 'npm', ['ci']);
+    // Same rule as the consumer CI: npm ci needs a lockfile, otherwise npm install.
+    must(ctx, 'npm', [existsSync(path.join(ctx.repoDir, 'package-lock.json')) ? 'ci' : 'install']);
     must(ctx, 'npm', ['test']);
     const pr = ghJson(ctx, ['pr', 'view', String(ctx.state.pr), '--repo', slug(ctx), '--json', 'state']);
     if (pr.state !== 'MERGED') throw new PhaseError('PR ist nicht gemergt.');

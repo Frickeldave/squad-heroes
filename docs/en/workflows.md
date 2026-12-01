@@ -2,7 +2,7 @@
 
 The companion distributes seven strictly separate consumer templates (marker sections in `.github/workflows/`):
 
-- `heroes-ci.yml`: CI rendered from the branch strategy. The `pr-check` job requires a closing reference (`Closes #n`) in the PR description; `validate` runs `npm ci`, optional `lint`, `format:check`, `typecheck`, then `npm test` and optional `build`.
+- `heroes-ci.yml`: CI rendered from the branch strategy. The `pr-check` job requires a closing reference (`Closes #n`) in the PR description; `validate` installs dependencies (`npm ci` if `package-lock.json` or `npm-shrinkwrap.json` exists, otherwise `npm install` with a notice), enables the npm cache in `actions/setup-node` only when such a lockfile exists, and then runs optional `lint`, `format:check`, `typecheck`, then `npm test` and optional `build`.
 - `heroes-pr-target-guard.yml`: a PR into a later deployment stage is accepted only from the previous stage branch; otherwise it is closed with a comment. With a single deployment branch nothing is restricted.
 - `heroes-label-enforce.yml`: at most one label per family (`go:`, `type:`, `priority:`) on an issue or PR; never writes a status.
 - `heroes-configure.yml`: labels (`squad:<member>` per roster row, also `squad:copilot` for `@copilot`, plus `squad`, `go:yes`, `release:yes`, `release:no`) and optional initial Project schema.
@@ -47,6 +47,16 @@ causes no write, commit or push.
 `versionbump` accepts only strict `X.Y.Z`, changes configured package files and
 does not commit, push or deploy. The release gate is read-only and requires
 exactly one configured positive or negative label.
+
+The gate reads the root `package.json` version and needs a strict `X.Y.Z`. The
+installer provides it: without a `package.json` it creates one (`name` from the
+repository name, `version` `0.1.0`, `private: true`, plus the scripts); an
+existing file only receives a missing `name` or `version`, existing values are
+never changed. First release in a fresh repository: `release:yes` passes with
+`0.1.0` as long as no release with the configured tag prefix exists yet (the
+version only has to exceed existing releases); after that every `release:yes`
+needs a higher version (`npm run versionbump`). `release:no` still requires the
+same version as the merge base. The gate itself is unchanged.
 
 ## ReqEng and Ralph
 
