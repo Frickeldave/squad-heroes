@@ -4,7 +4,7 @@ import {
   UsageError, addIssueToProject, parseArgs, parseScopes, preflightPassed, redact, refreshCommand, renderPreflight, renderResults,
   runPreflight, semverAtLeast, statusFromIssueQuery, teamMemberSlug, timestampName, guardCleanupTarget,
   latestReleaseLabelTime, packageProblem, projectSettingsProblems, waitForFreshReleaseRun,
-  configureRunProblem, missingLabels, updateMainCheckout,
+  configureRunProblem, missingLabels, updateMainCheckout, waitForGoLabel, goLabelProblem, GO_LABEL_WORKFLOW,
 } from '../scripts/e2e-helpers.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -373,4 +373,65 @@ test('updateMainCheckout explains an untracked package-lock.json from a manual n
   } finally {
     rmSync(scenario.base, { recursive: true, force: true });
   }
+});
+
+// Fake gh: the dispatch makes the sync run complete after `delay` polls and (when `effect`) swap the label.
+function fakeGoSync({ labels = ['go:no'], effect = 'go:needs-research', dispatchOk = true, conclusion = 'success', staleRun = 50 } = {}) {
+  const state = { labels: [...labels], runs: [{ databaseId: staleRun, status: 'completed', conclusion: 'failure' }], dispatched: 0, calls: [] };
+  const run = (command, args) => {
+    const text = [command, ...args].join(' ');
+    state.calls.push(text);
+    if (text.startsWith('gh issue view')) {
+      if (state.dispatched && state.runs[0].status === 'completed' && effect) state.labels = [effect];
+      return ok(JSON.stringify({ labels: state.labels.map((name) => ({ name })) }));
+    }
+    if (text.startsWith('gh workflow run')) {
+      if (!dispatchOk) return fail('could not find any workflows named heroes-go-label-sync.yml');
+      state.dispatched += 1;
+      state.runs.unshift({ databaseId: 60, status: 'in_progress', conclusion: '' });
+      return ok();
+    }
+    if (text.startsWith('gh run list')) {
+      if (state.dispatched && state.runs[0].status === 'in_progress') state.runs[0] = { databaseId: 60, status: 'completed', conclusion };
+      return ok(JSON.stringify(state.runs));
+    }
+    return fail('unexpected');
+  };
+  return { run, state };
+}
+const clockOf = () => { let clock = 0; return { now: () => clock, sleep: async () => { clock += 5000; } }; };
+
+test('goLabelProblem demands exactly the expected go label', () => {
+  assert.equal(goLabelProblem(['bug', 'go:needs-research'], 'go:needs-research'), null);
+  assert.match(goLabelProblem(['go:no', 'go:needs-research'], 'go:needs-research'), /go:no, go:needs-research/u);
+  assert.match(goLabelProblem([], 'go:no'), /keins/u);
+});
+
+test('waitForGoLabel dispatches the sync for the issue and waits for the swapped label', async () => {
+  const { run, state } = fakeGoSync();
+  assert.equal(await waitForGoLabel({ run, repo: 'me/demo', issue: 7, expected: 'go:needs-research', ...clockOf() }), null);
+  assert.equal(state.dispatched, 1);
+  assert.ok(state.calls.includes(`gh workflow run ${GO_LABEL_WORKFLOW} --repo me/demo -f issue=7`));
+});
+
+test('waitForGoLabel needs no dispatch when the label is already right', async () => {
+  const { run, state } = fakeGoSync({ labels: ['go:needs-research'] });
+  assert.equal(await waitForGoLabel({ run, repo: 'me/demo', issue: 7, expected: 'go:needs-research', ...clockOf() }), null);
+  assert.equal(state.dispatched, 0);
+});
+
+test('waitForGoLabel reports a failed sync run (ignoring the stale failed one), a missing workflow and an untouched go:yes issue', async () => {
+  const failed = fakeGoSync({ effect: null, conclusion: 'failure' });
+  assert.match(await waitForGoLabel({ run: failed.run, repo: 'me/demo', issue: 7, expected: 'go:needs-research', ...clockOf() }), /Lauf 60\) endete mit "failure".*HEROES_PROJECT_TOKEN/u);
+  const missing = fakeGoSync({ dispatchOk: false });
+  assert.match(await waitForGoLabel({ run: missing.run, repo: 'me/demo', issue: 7, expected: 'go:needs-research', timeoutMs: 30_000, ...clockOf() }), /ließ sich nicht starten.*could not find any workflows/u);
+  const yes = fakeGoSync({ labels: ['go:yes'], effect: null });
+  assert.match(await waitForGoLabel({ run: yes.run, repo: 'me/demo', issue: 7, expected: 'go:needs-research', ...clockOf() }), /lief erfolgreich, aber.*go:yes/u);
+  assert.deepEqual(yes.state.labels, ['go:yes']);
+});
+
+test('waitForGoLabel gives up after the timeout when the run never finishes', async () => {
+  const { run } = fakeGoSync({ effect: null });
+  const never = (command, args) => (command === 'gh' && args[0] === 'run' ? ok('[]') : run(command, args));
+  assert.match(await waitForGoLabel({ run: never, repo: 'me/demo', issue: 7, expected: 'go:needs-research', timeoutMs: 20_000, ...clockOf() }), /nicht rechtzeitig fertig/u);
 });

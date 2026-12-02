@@ -209,6 +209,25 @@ test('board workflow and script are absent without opt-in and complete when enab
     assert.doesNotMatch(workflow, /HEROES_PROJECT_STATUS_FIELD/u);
     assert.doesNotMatch(workflow, /HEROES_BOARD_SYNC == 'enabled'.*Project-Write/u);
     assert.ok(existsSync(path.join(root, 'scripts/sync-project-board.mjs')));
+
+    const goSync = readFileSync(path.join(root, '.github/workflows/heroes-go-label-sync.yml'), 'utf8');
+    assert.match(goSync, /^ {2}schedule:\n {4}- cron: "4,19,34,49 \* \* \* \*"$/mu);
+    assert.match(goSync, /^ {2}workflow_dispatch:$/mu);
+    assert.match(goSync, /^ {2}repository_dispatch:\n {4}types: \[heroes-project-status-changed\]$/mu);
+    // GitHub Actions has no Project (v2) item trigger; listing one would make the whole workflow invalid.
+    assert.doesNotMatch(goSync.replace(/^#.*$/gmu, ''), /projects_v2_item/u);
+    assert.match(goSync, /issues: write/u);
+    assert.doesNotMatch(goSync, /pull-requests|contents: write/u);
+    assert.match(goSync, /concurrency:\n {2}group: heroes-go-label-sync\n {2}cancel-in-progress: false/u);
+    assert.match(goSync, /vars\.HEROES_BOARD_SYNC == 'enabled'/u);
+    assert.match(goSync, /GH_PROJECT_TOKEN: \$\{\{ secrets\.HEROES_PROJECT_TOKEN \}\}/u);
+    assert.match(goSync, /GH_REPOSITORY_TOKEN: \$\{\{ github\.token \}\}/u);
+    assert.match(goSync, /HEROES_PROJECT_OWNER: "owner"/u);
+    assert.match(goSync, /HEROES_PROJECT_NUMBER: "7"/u);
+    assert.match(goSync, /HEROES_ISSUE_NUMBER: \$\{\{ inputs\.issue \}\}/u);
+    assert.doesNotMatch(goSync, /\{\{\s*(projectOwner|projectNumber)/u);
+    assert.match(goSync, /<!-- squad-heroes:workflow:heroes-go-label-sync:begin -->/u);
+    assert.ok(existsSync(path.join(root, 'scripts/sync-go-labels.mjs')));
   } finally {
     cleanup(root);
   }

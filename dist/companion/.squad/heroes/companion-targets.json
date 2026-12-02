@@ -327,6 +327,21 @@
       "mode": "managed-section",
       "section": "workflow:heroes-sync-project-board",
       "extension": "board-sync"
+    },
+    {
+      "id": "go-label-sync-script",
+      "source": ".squad/heroes/companion/scripts/sync-go-labels",
+      "target": "scripts/sync-go-labels.mjs",
+      "mode": "whole-file",
+      "extension": "board-sync"
+    },
+    {
+      "id": "workflow-go-label-sync",
+      "source": ".squad/heroes/companion/workflows/heroes-go-label-sync.yml",
+      "target": ".github/workflows/heroes-go-label-sync.yml",
+      "mode": "managed-section",
+      "section": "workflow:heroes-go-label-sync",
+      "extension": "board-sync"
     }
   ]
 }

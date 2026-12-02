@@ -98,8 +98,9 @@ test('launchers never extract or pass authentication tokens', () => {
 test('consumer workflow set is separate and least-privileged', () => {
   const catalog = parseJsonFile(path.join(root, '.squad/heroes/companion-targets.json'));
   const workflows = catalog.targets.filter(({ target }) => target.endsWith('.yml'));
-  assert.equal(workflows.length, 8);
+  assert.equal(workflows.length, 9);
   assert.ok(workflows.find(({ target }) => target.endsWith('heroes-sync-project-board.yml')).extension);
+  assert.equal(workflows.find(({ target }) => target.endsWith('heroes-go-label-sync.yml')).extension, 'board-sync');
   const sources = workflows.map(({ source }) => readFileSync(path.join(root, source), 'utf8'));
   assert.ok(sources.every((source) => source.includes('ubuntu-latest')));
   assert.ok(!sources.some((source) => source.includes('[self-hosted, craft]')));

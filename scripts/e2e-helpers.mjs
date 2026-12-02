@@ -346,6 +346,63 @@ export async function waitForFreshReleaseRun({ run = defaultRun, repo, pr, branc
   }
 }
 
+export const GO_LABEL_WORKFLOW = 'heroes-go-label-sync.yml';
+
+// Null when the go:* labels are exactly [expected], otherwise a problem text.
+export function goLabelProblem(labelNames, expected) {
+  const found = (labelNames ?? []).filter((name) => name.startsWith('go:'));
+  return found.join() === expected ? null : `Das Issue trägt die go-Labels [${found.join(', ') || 'keins'}], erwartet genau ${expected}.`;
+}
+
+// Cosmetic go-label sync (heroes-go-label-sync.yml): GitHub Actions has no trigger for Project item changes, so the label only appears with
+// the next scheduled run (about every 15 minutes). The E2E starts the workflow itself (workflow_dispatch, only this issue), then polls the
+// labels. Returns null on success, otherwise a problem text. Idempotent: labels that are already right need no dispatch.
+export async function waitForGoLabel({ run = defaultRun, repo, issue, expected, sleep, timeoutMs = 300_000, intervalMs = 5000, now = Date.now, log = () => {} }) {
+  const readLabels = () => {
+    const result = run('gh', ['issue', 'view', String(issue), '--repo', repo, '--json', 'labels']);
+    try { return result.status === 0 ? JSON.parse(result.stdout || '{}').labels.map(({ name }) => name) : null; } catch { return null; }
+  };
+  const readRuns = () => {
+    const listed = run('gh', ['run', 'list', '--repo', repo, '--workflow', GO_LABEL_WORKFLOW, '--event', 'workflow_dispatch', '--limit', '10', '--json', 'databaseId,status,conclusion']);
+    try { return listed.status === 0 ? JSON.parse(listed.stdout || '[]') : []; } catch { return []; }
+  };
+  if (goLabelProblem(readLabels(), expected) === null) {
+    log(`  ${expected} ist bereits gesetzt (Label-Sync oder Flow war schneller); kein Workflow-Start nötig.`);
+    return null;
+  }
+  const deadline = now() + timeoutMs;
+  // Runs older than this call (for example the previous dispatch of the same E2E) must not be mistaken for ours.
+  const knownRunId = Math.max(0, ...readRuns().map((entry) => Number(entry.databaseId) || 0));
+  let dispatched = false;
+  let dispatchError = '';
+  let workflowRun = null;
+  let settle = 0;
+  for (;;) {
+    if (!dispatched) {
+      // Right after the push the workflow may not be registered yet; retry a few times.
+      const started = run('gh', ['workflow', 'run', GO_LABEL_WORKFLOW, '--repo', repo, '-f', `issue=${issue}`]);
+      dispatched = started.status === 0;
+      dispatchError = `${started.stderr ?? ''}${started.stdout ?? ''}`.trim().split('\n').pop();
+      if (dispatched) log(`  Workflow ${GO_LABEL_WORKFLOW} per workflow_dispatch gestartet (Zeitplan wäre erst in ~15 Minuten dran).`);
+    }
+    const labels = readLabels();
+    if (goLabelProblem(labels, expected) === null) return null;
+    workflowRun = readRuns().find((entry) => Number(entry.databaseId) > knownRunId) ?? workflowRun;
+    if (workflowRun?.status === 'completed' && workflowRun.conclusion !== 'success') {
+      return `${GO_LABEL_WORKFLOW} (Lauf ${workflowRun.databaseId}) endete mit "${workflowRun.conclusion}"; Logs: gh run view ${workflowRun.databaseId} --repo ${repo} --log-failed (Secret HEROES_PROJECT_TOKEN und Variable HEROES_BOARD_SYNC=enabled prüfen).`;
+    }
+    // A successful run that left the labels wrong gets two more polls (API lag), then it is a real finding.
+    if (workflowRun?.status === 'completed' && (settle += 1) > 2) {
+      return `${GO_LABEL_WORKFLOW} lief erfolgreich, aber ${goLabelProblem(labels, expected)} (hat das Issue go:yes? Das bleibt absichtlich unberührt; sonst Board-Status prüfen).`;
+    }
+    if (now() >= deadline) {
+      return `${goLabelProblem(labels, expected)} ${dispatched ? `Lauf von ${GO_LABEL_WORKFLOW} nicht rechtzeitig fertig (${Math.round(timeoutMs / 1000)} s).` : `${GO_LABEL_WORKFLOW} ließ sich nicht starten (${dispatchError || 'unbekannter Fehler'}); ohne Dispatch käme der Zeitplan erst nach ~15 Minuten.`}`;
+    }
+    log(`  Warte auf ${expected} am Issue #${issue} …`);
+    await sleep(intervalMs);
+  }
+}
+
 // Names from `gh label list --json name` that are not in `required`.
 export function missingLabels(listed, required) {
   const present = new Set((Array.isArray(listed) ? listed : []).map((entry) => entry?.name));

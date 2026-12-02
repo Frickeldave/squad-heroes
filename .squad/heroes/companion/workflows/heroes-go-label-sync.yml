@@ -1,0 +1,58 @@
+# <!-- squad-heroes:workflow:heroes-go-label-sync:begin -->
+name: Heroes go-label sync
+
+# Cosmetic only: Project status "Backlog" shows go:no, "Needs Research" shows go:needs-research. No gate or flow reads these two
+# labels; go:yes (Tony's approval) is never set, removed or replaced, and an issue that has go:yes is left untouched.
+# The script reads the Project and writes labels only; labels never drive the Status.
+#
+# Triggers: GitHub Actions has no trigger for Project (v2) item changes, for user Projects and for organization Projects alike
+# (`projects_v2_item` is only an organization webhook event). The workflow therefore polls: `schedule` mirrors the CURRENT
+# status of all open Backlog/Needs Research issues about every 15 minutes (GitHub's minimum is 5 minutes and runs can be
+# delayed or dropped under load; minutes are billed per run in private repositories), and `workflow_dispatch` runs it on demand.
+# `repository_dispatch` (heroes-project-status-changed) accepts a forwarded organization `projects_v2_item` webhook payload
+# (changes.field_value.from/to) for an immediate update of that one issue; Heroes ships no relay for it.
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *"
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Only this issue number (empty = all open Backlog/Needs Research issues)
+        type: string
+        required: false
+      dry_run:
+        type: boolean
+        default: false
+  repository_dispatch:
+    types: [heroes-project-status-changed]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: heroes-go-label-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    if: ${{ vars.HEROES_BOARD_SYNC == 'enabled' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Mirror Backlog / Needs Research as go:no / go:needs-research
+        env:
+          GH_REPOSITORY_TOKEN: ${{ github.token }}
+          GH_PROJECT_TOKEN: ${{ secrets.HEROES_PROJECT_TOKEN }}
+          HEROES_PROJECT_OWNER: "{{projectOwner}}"
+          HEROES_PROJECT_NUMBER: "{{projectNumber}}"
+          HEROES_ISSUE_NUMBER: ${{ inputs.issue }}
+        run: |
+          test -n "$GH_REPOSITORY_TOKEN"
+          test -n "$GH_PROJECT_TOKEN"
+          args=""
+          if [ "${{ inputs.dry_run || false }}" = "true" ]; then args="$args --dry-run"; fi
+          node scripts/sync-go-labels.mjs $args
+# <!-- squad-heroes:workflow:heroes-go-label-sync:end -->

@@ -244,6 +244,11 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/scripts/sync-go-labels",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/sync-go-labels",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/scripts/sync-project-board",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/sync-project-board",
       "type": "template"
@@ -271,6 +276,11 @@
     {
       "source": "dist/companion/.squad/heroes/companion/workflows/heroes-configure.yml",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-configure.yml",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/workflows/heroes-go-label-sync.yml",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-go-label-sync.yml",
       "type": "template"
     },
     {

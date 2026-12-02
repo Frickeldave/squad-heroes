@@ -9,7 +9,7 @@ import { heroesLabels, rosterSlugs } from '../.squad/heroes/companion/scripts/he
 import {
   BUILTIN_WORKFLOWS, E2E_RELEASE_LABEL, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, PROJECT_SETTINGS_QUERY, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
   parseArgs, preflightPassed, projectSettingsProblems, redact, removeLock, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
-  configureRunProblem, missingLabels, packageProblem, teamMemberSlug, timestampName, updateMainCheckout, waitForFreshReleaseRun, writeLock,
+  configureRunProblem, missingLabels, packageProblem, teamMemberSlug, timestampName, updateMainCheckout, waitForFreshReleaseRun, waitForGoLabel, writeLock,
 } from './e2e-helpers.mjs';
 import { playHint, verifyDevServer } from './e2e-devcheck.mjs';
 import { PauseAborted, buildStep, humanPause, interactiveProblem, introLines, keepOffer } from './e2e-interactive.mjs';
@@ -151,6 +151,34 @@ async function assertStatus(ctx, expected, { wait = 0 } = {}) {
   while (found.status !== expected && Date.now() < deadline) { await sleep(5000); found = readStatus(ctx); }
   if (found.status !== expected) throw new PhaseError(`Board-Status ist "${found.status ?? 'leer'}", erwartet "${expected}".`);
   say(`  ✔ Board-Status = ${expected}`);
+}
+
+// Cosmetic go-label sync (heroes-go-label-sync.yml): GitHub Actions cannot react to Project item changes, the workflow polls the board on a
+// schedule (about every 15 minutes). To avoid that wait the E2E dispatches it for this issue and polls the labels (see waitForGoLabel).
+async function verifyGoLabelSync(ctx, expected, transition) {
+  say(`  Label-Sync prüfen (${transition}): GitHub kennt keinen Actions-Trigger für Board-Änderungen; der Workflow läuft sonst nur alle ~15 Minuten – das Script startet ihn deshalb selbst (workflow_dispatch).`);
+  const problem = await waitForGoLabel({ run: (command, args) => main_run(ctx, command, args), repo: slug(ctx), issue: ctx.state.issue, expected, sleep, log: say });
+  if (problem) throw new PhaseError(problem);
+  say(`  ✔ Kosmetischer Label-Sync: ${transition} → ${expected} (ohne Wirkung auf Gates; go:yes bleibt unberührt).`);
+}
+
+// Reverse path: Needs Research → Backlog → go:no, then back to Needs Research → go:needs-research (the status moves stand in for the human).
+async function reverseSync(ctx) {
+  say('  (Mensch-Schritt per API) Rückweg: Needs Research → Backlog → Needs Research.');
+  setStatus(ctx, 'Backlog');
+  await assertStatus(ctx, 'Backlog');
+  await verifyGoLabelSync(ctx, 'go:no', 'Needs Research → Backlog');
+  setStatus(ctx, 'Needs Research');
+  await assertStatus(ctx, 'Needs Research');
+  await verifyGoLabelSync(ctx, 'go:needs-research', 'Backlog → Needs Research');
+}
+
+async function optionalReverseSync(ctx) {
+  if (!await confirm(ctx, 'Optional: auch den Rückweg des Label-Syncs prüfen (Needs Research → Backlog → go:no, danach wieder Needs Research)? Dauert 2 zusätzliche Board-Züge.', '--yes-manual')) return;
+  await human(ctx, 'board-backlog-again');
+  await verifyGoLabelSync(ctx, 'go:no', 'Needs Research → Backlog');
+  await human(ctx, 'board-needs-research-again');
+  await verifyGoLabelSync(ctx, 'go:needs-research', 'Backlog → Needs Research');
 }
 
 function setStatus(ctx, name) {
@@ -317,7 +345,7 @@ const phases = {
     verifyLabels(ctx);
   },
   async push(ctx) {
-    for (const file of ['scripts/start-work.mjs', '.github/workflows/heroes-ci.yml', '.github/workflows/heroes-sync-project-board.yml', '.squad/heroes.json']) {
+    for (const file of ['scripts/start-work.mjs', '.github/workflows/heroes-ci.yml', '.github/workflows/heroes-sync-project-board.yml', '.github/workflows/heroes-go-label-sync.yml', 'scripts/sync-go-labels.mjs', '.squad/heroes.json']) {
       if (!existsSync(path.join(ctx.repoDir, file))) throw new PhaseError(`Datei fehlt nach der Installation: ${file}`);
     }
     // The installer itself must provide name and version (release gate); no baseline package.json or lockfile is added here,
@@ -404,10 +432,14 @@ const phases = {
   async reqeng(ctx) {
     if (ctx.options.interactive) {
       await human(ctx, 'board-needs-research');
+      await verifyGoLabelSync(ctx, 'go:needs-research', 'Backlog → Needs Research');
+      await optionalReverseSync(ctx);
       await human(ctx, 'run-reqeng');
     } else {
       setStatus(ctx, 'Needs Research');
       await assertStatus(ctx, 'Needs Research');
+      await verifyGoLabelSync(ctx, 'go:needs-research', 'Backlog → Needs Research');
+      await reverseSync(ctx);
       await runFlow(ctx, 'reqeng', `IS${ctx.state.issue}`);
     }
     await assertStatus(ctx, 'Needs Research');
@@ -426,8 +458,8 @@ const phases = {
   // The script plays Tony for the label; the human part is the board move (interactive) or its API stand-in.
   async approve(ctx) {
     say('  (Rolle Tony/Lead, automatisiert – kein Mensch-Schritt) Anforderungen geklärt → Label go:yes setzen.');
-    for (const stale of ['go:no', 'go:needs-research']) main_run(ctx, 'gh', ['issue', 'edit', String(ctx.state.issue), '--repo', slug(ctx), '--remove-label', stale]);
-    must(ctx, 'gh', ['issue', 'edit', String(ctx.state.issue), '--repo', slug(ctx), '--add-label', 'go:yes']);
+    // One edit: with separate calls the cosmetic go-label sync could put go:needs-research back between removal and go:yes.
+    must(ctx, 'gh', ['issue', 'edit', String(ctx.state.issue), '--repo', slug(ctx), '--add-label', 'go:yes', '--remove-label', 'go:no', '--remove-label', 'go:needs-research']);
     if (ctx.options.interactive) await human(ctx, 'approve');
     else {
       say('  (Mensch-Schritt per API) Karte auf „Ready to Implement“ setzen.');

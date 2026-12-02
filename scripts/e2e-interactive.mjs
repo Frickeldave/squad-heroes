@@ -14,10 +14,11 @@ export const REVIEW_SCRIPT = { reqeng: 'start-reqeng', work: 'start-work', revie
 // Pause points per phase in order (conditional ones are marked in the phase code of e2e-snake.mjs).
 // With a reviewer account: accept-invitation, run-review, approve-pr (stubs approve themselves). Without: run-review-refused, review-comment.
 // view-labels (Labels visible) and board-in-review (sync fallback) only appear when their automatic check fails.
+// board-backlog-again / board-needs-research-again (reverse path of the cosmetic go-label sync) are optional: the script asks first.
 export const PAUSE_PLAN = {
   'project-manual': ['project-settings', 'view-labels'],
   issue: ['board-backlog'],
-  reqeng: ['board-needs-research', 'run-reqeng'],
+  reqeng: ['board-needs-research', 'run-reqeng', 'board-backlog-again', 'board-needs-research-again'],
   approve: ['approve'],
   work: ['run-work'],
   pr: ['pr-release-label', 'pr-ready'],
@@ -27,8 +28,8 @@ export const PAUSE_PLAN = {
   statuses: ['board-done'],
 };
 
-const BOARD_FROM = { backlog: null, 'needs-research': 'Backlog', 'in-review': 'In Progress', done: 'In Review' };
-const BOARD_NAME = { backlog: 'Backlog', 'needs-research': 'Needs Research', 'in-review': 'In Review', done: 'Done' };
+const BOARD_FROM = { backlog: null, 'needs-research': 'Backlog', 'backlog-again': 'Needs Research', 'needs-research-again': 'Backlog', 'in-review': 'In Progress', done: 'In Review' };
+const BOARD_NAME = { backlog: 'Backlog', 'needs-research': 'Needs Research', 'backlog-again': 'Backlog', 'needs-research-again': 'Needs Research', 'in-review': 'In Review', done: 'Done' };
 
 const TEXT = {
   de: {
@@ -82,7 +83,9 @@ const TEXT = {
       verifies: (v) => `Das Script liest den Board-Status per GraphQL und erwartet „${v.to}“.`,
       why: {
         backlog: 'Neue Issues starten im Backlog. „Item added to project“ setzt das normalerweise; hat es nicht gegriffen, setzt du den Status von Hand.',
-        'needs-research': 'Der Board-Status ist führend. start-reqeng startet nur ab „Needs Research“ (oder „Ready to Implement“); die Freigabe zur Anforderungsarbeit ist ein menschlicher Übergang.',
+        'needs-research': 'Der Board-Status ist führend. start-reqeng startet nur ab „Needs Research“ (oder „Ready to Implement“); die Freigabe zur Anforderungsarbeit ist ein menschlicher Übergang. Danach prüft das Script, ob der kosmetische Label-Sync daraus automatisch go:needs-research gemacht hat (ersetzt go:no). GitHub Actions kennt keinen Trigger für Board-Änderungen; der Workflow heroes-go-label-sync läuft per Zeitplan nur etwa alle 15 Minuten, deshalb startet das Script ihn selbst per workflow_dispatch, statt zu warten.',
+        'backlog-again': 'Optionaler Rückweg: Needs Research → Backlog soll per kosmetischem Label-Sync go:no setzen (ersetzt go:needs-research). Das Script startet den Sync-Workflow danach selbst per workflow_dispatch.',
+        'needs-research-again': 'Zurück auf „Needs Research“, damit start-reqeng danach wie gewohnt starten kann; der Label-Sync setzt go:needs-research wieder (das Script startet ihn per workflow_dispatch).',
         'in-review': 'Der Sync-Workflow hat nach dem Merge „In Review“ nicht gesetzt; ersatzweise setzt du den Status. Normalerweise setzt ihn der Workflow automatisch.',
         done: '„In Review“ heißt: das Issue wird dem Team in einer Review-Runde vorgestellt. Danach setzt ausschließlich ein Mensch „Done“; kein Flow und kein Workflow schreibt es.',
       },
@@ -94,7 +97,7 @@ const TEXT = {
         'Das Ticket ist absichtlich grob (Ziel, Rahmen); Akzeptanzkriterien und offene Fragen fehlen. Pepper fragt sie ab – beantworte die Fragen der Sitzung (Pepper gibt zu jeder Frage eine Empfehlung); die Spezifikation wird ins Issue geschrieben.',
         'Beende die Sitzung (/exit oder Strg+C), dann hier Enter drücken.',
       ],
-      expected: (v) => `Worktree ${v.worktree}; Issue #${v.issue} enthält Fragenblock bzw. Spezifikation; Status „Needs Research“, Label go:needs-research (start-reqeng ersetzt go:no).`,
+      expected: (v) => `Worktree ${v.worktree}; Issue #${v.issue} enthält Fragenblock bzw. Spezifikation; Status „Needs Research“, Label go:needs-research (hat der Label-Sync schon gesetzt; start-reqeng bestätigt es idempotent und ersetzt sonst go:no).`,
       why: 'start-reqeng prüft die Gates, richtet den Worktree ein und startet die Anforderungsarbeit. Das Starten des Flows ist ein Mensch-Schritt.',
       verifies: 'Board-Status „Needs Research“, Label go:needs-research, Worktree vorhanden, Issue-Text oder Kommentare gegenüber vorher geändert.',
       problems: {
@@ -274,7 +277,9 @@ const TEXT = {
       verifies: (v) => `The script reads the board status via GraphQL and expects "${v.to}".`,
       why: {
         backlog: 'New issues start in Backlog. "Item added to project" normally sets it; if it did not, you set the status by hand.',
-        'needs-research': 'The board status is leading. start-reqeng only starts from "Needs Research" (or "Ready to Implement"); releasing requirements work is a human transition.',
+        'needs-research': 'The board status is leading. start-reqeng only starts from "Needs Research" (or "Ready to Implement"); releasing requirements work is a human transition. Afterwards the script checks that the cosmetic label sync automatically turned this into go:needs-research (replacing go:no). GitHub Actions has no trigger for board changes; the workflow heroes-go-label-sync only runs on a schedule about every 15 minutes, so the script starts it itself via workflow_dispatch instead of waiting.',
+        'backlog-again': 'Optional reverse path: Needs Research → Backlog should set go:no through the cosmetic label sync (replacing go:needs-research). The script then starts the sync workflow itself via workflow_dispatch.',
+        'needs-research-again': 'Back to "Needs Research" so start-reqeng can start as usual; the label sync sets go:needs-research again (the script starts it via workflow_dispatch).',
         'in-review': 'The sync workflow did not set "In Review" after the merge; as a substitute you set the status. Normally the workflow sets it automatically.',
         done: '"In Review" means the issue is presented to the team in a review round. After that only a human sets "Done"; no flow and no workflow writes it.',
       },
@@ -286,7 +291,7 @@ const TEXT = {
         'The ticket is deliberately rough (goal, frame); acceptance criteria and open questions are missing. Pepper asks for them – answer the questions of the session (Pepper gives a recommendation for every question); the specification is written into the issue.',
         'End the session (/exit or Ctrl+C), then press Enter here.',
       ],
-      expected: (v) => `Worktree ${v.worktree}; issue #${v.issue} contains the question block or specification; status "Needs Research", label go:needs-research (start-reqeng replaces go:no).`,
+      expected: (v) => `Worktree ${v.worktree}; issue #${v.issue} contains the question block or specification; status "Needs Research", label go:needs-research (the label sync already set it; start-reqeng confirms it idempotently and otherwise replaces go:no).`,
       why: 'start-reqeng checks the gates, sets up the worktree, and starts the requirements work. Starting the flow is a human step.',
       verifies: 'Board status "Needs Research", label go:needs-research, worktree present, issue text or comments changed compared with before.',
       problems: {

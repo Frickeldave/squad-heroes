@@ -448,6 +448,207 @@ esac
   }
 });
 
+// Stateful fake gh for the go-label sync: `issues` = { number: { state, labels } }, `missing` = labels that do not exist yet,
+// `later` = labels added right after the Project listing, before the re-read (a race with Tony).
+function runGoSync({ items, issues, missing = [], later = {}, args = [], env = {}, event = null }) {
+  const root = fixture();
+  try {
+    write(root, 'state.json', JSON.stringify({ items, issues, missing, later }));
+    if (event) write(root, 'event.json', JSON.stringify(event));
+    write(root, 'bin/gh', `#!/usr/bin/env node
+import fs from 'node:fs';
+const args = process.argv.slice(2);
+fs.appendFileSync(process.env.GH_LOG, args.join(' ') + '|' + process.env.GH_TOKEN + '\\n');
+const state = JSON.parse(fs.readFileSync('state.json', 'utf8'));
+const save = () => fs.writeFileSync('state.json', JSON.stringify(state));
+const flag = (name) => args.flatMap((arg, index) => (arg === name ? [args[index + 1]] : []));
+const fail = (message) => { console.error(message); process.exit(1); };
+if (args[0] === 'project' && args[1] === 'item-list') {
+  for (const [number, names] of Object.entries(state.later)) state.issues[number].labels.push(...names);
+  save();
+  console.log(JSON.stringify({ items: state.items }));
+} else if (args[0] === 'issue' && args[1] === 'view') {
+  const issue = state.issues[args[2]];
+  if (!issue) fail('issue not found');
+  const out = { state: issue.state, labels: issue.labels.map((name) => ({ name })) };
+  console.log(JSON.stringify(out));
+} else if (args[0] === 'issue' && args[1] === 'edit') {
+  const issue = state.issues[args[2]];
+  const add = flag('--add-label');
+  if (add.some((name) => state.missing.includes(name))) fail("'" + add[0] + "' not found");
+  issue.labels = issue.labels.filter((name) => !flag('--remove-label').includes(name)).concat(add);
+  save();
+} else if (args[0] === 'label' && args[1] === 'create') {
+  state.missing = state.missing.filter((name) => name !== args[2]);
+  save();
+} else if (args[0] === 'api' && args[1] === 'graphql') {
+  console.log(JSON.stringify({ data: { node: { number: 3, repository: { nameWithOwner: 'owner/repository' } } } }));
+}
+`);
+    chmodSync(path.join(root, 'bin/gh'), 0o755);
+    const script = path.resolve(product, '.squad/heroes/companion/scripts/sync-go-labels.mjs');
+    const log = path.join(root, 'gh.log');
+    const result = spawnSync(process.execPath, [script, ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
+        GH_LOG: log,
+        GH_REPOSITORY_TOKEN: 'repository-token',
+        GH_PROJECT_TOKEN: 'project-only-token',
+        GITHUB_REPOSITORY: 'owner/repository',
+        GITHUB_EVENT_NAME: event ? 'repository_dispatch' : 'schedule',
+        GITHUB_EVENT_PATH: event ? path.join(root, 'event.json') : '',
+        HEROES_PROJECT_OWNER: 'owner',
+        HEROES_PROJECT_NUMBER: '7',
+        ...env,
+      },
+    });
+    let calls = '';
+    try { calls = readFileSync(log, 'utf8'); } catch { /* no gh call */ }
+    return { result, calls, state: JSON.parse(readFileSync(path.join(root, 'state.json'), 'utf8')) };
+  } finally {
+    cleanup(root);
+  }
+}
+
+const goItem = (number, status, labels, extra = {}) => ({
+  id: `I${number}`, status, labels, content: { type: 'Issue', number, repository: 'owner/repository' }, ...extra,
+});
+const open = (...labels) => ({ state: 'OPEN', labels });
+
+test('go-label sync mirrors Backlog -> go:no and Needs Research -> go:needs-research, replacing the other cosmetic label', () => {
+  const { result, state, calls } = runGoSync({
+    items: [goItem(1, 'Needs Research', ['squad', 'go:no']), goItem(2, 'Backlog', ['squad', 'go:needs-research']), goItem(3, 'Backlog', ['squad'])],
+    issues: { 1: open('squad', 'go:no'), 2: open('squad', 'go:needs-research'), 3: open('squad') },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(state.issues[1].labels, ['squad', 'go:needs-research']);
+  assert.deepEqual(state.issues[2].labels, ['squad', 'go:no']);
+  assert.deepEqual(state.issues[3].labels, ['squad', 'go:no']);
+  assert.match(result.stdout, /3 issue\(s\) in Backlog\/Needs Research checked, 3 changed/u);
+  // The Project token is only used for the Project read, labels use the repository token.
+  assert.match(calls, /project item-list 7 --owner owner[^\n]*\|project-only-token/u);
+  assert.match(calls, /issue edit 1[^\n]*\|repository-token/u);
+});
+
+test('go-label sync never touches go:yes, other statuses, closed issues or unknown go:* labels', () => {
+  const { result, state, calls } = runGoSync({
+    items: [
+      goItem(1, 'Needs Research', ['go:yes']), goItem(2, 'Backlog', ['go:yes']),
+      goItem(3, 'Ready to Implement', ['go:needs-research']), goItem(4, 'In Progress', ['go:no']), goItem(5, 'Done', []),
+      goItem(6, 'Backlog', ['go:no']), goItem(7, 'Backlog', ['go:maybe']), goItem(8, 'Needs Research', ['squad'], { content: { type: 'PullRequest', number: 8, repository: 'owner/repository' } }),
+      goItem(9, 'Needs Research', ['squad'], { content: { type: 'Issue', number: 9, repository: 'other/repo' } }),
+    ],
+    issues: { 1: open('go:yes'), 2: open('go:yes'), 3: open('go:needs-research'), 4: open('go:no'), 5: open(), 6: { state: 'CLOSED', labels: [{ name: 'go:needs-research' }] }, 7: open('go:maybe') },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(calls, /issue edit|label create/u);
+  assert.match(result.stdout, /#1 \(Needs Research\): has go:yes/u);
+  assert.match(result.stdout, /#2 \(Backlog\): has go:yes/u);
+  assert.match(result.stdout, /#7 \(Backlog\): has go:maybe/u);
+  assert.deepEqual(state.issues[1].labels, ['go:yes']);
+});
+
+test('go-label sync re-reads labels before writing and does not touch an issue that got go:yes in between', () => {
+  const { result, state } = runGoSync({
+    items: [goItem(1, 'Needs Research', ['squad'])],
+    issues: { 1: open('squad') },
+    later: { 1: ['go:yes'] },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(state.issues[1].labels, ['squad', 'go:yes']);
+  const stale = runGoSync({ items: [goItem(1, 'Needs Research', ['squad', 'go:no'])], issues: { 1: open('squad', 'go:yes') } });
+  assert.doesNotMatch(stale.calls, /issue edit/u);
+});
+
+test('go-label sync is idempotent: a second run on the result writes nothing', () => {
+  const first = runGoSync({ items: [goItem(1, 'Needs Research', ['go:no'])], issues: { 1: open('go:no') } });
+  assert.equal(first.state.issues[1].labels.join(), 'go:needs-research');
+  const second = runGoSync({ items: [goItem(1, 'Needs Research', ['go:needs-research'])], issues: { 1: open('go:needs-research') } });
+  assert.equal(second.result.status, 0, second.result.stderr);
+  assert.doesNotMatch(second.calls, /issue edit|issue view/u);
+  assert.match(second.result.stdout, /0 changed/u);
+});
+
+test('go-label sync creates a missing go:* label on demand and retries the edit', () => {
+  const { result, state, calls } = runGoSync({
+    items: [goItem(1, 'Needs Research', ['go:no'])], issues: { 1: open('go:no') }, missing: ['go:needs-research'],
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(calls, /label create go:needs-research --repo owner\/repository --color fbca04 --description [^\n]*\|repository-token/u);
+  assert.deepEqual(state.issues[1].labels, ['go:needs-research']);
+});
+
+test('go-label sync dry-run, --issue filter and a failing issue behave as documented', () => {
+  const items = [goItem(1, 'Backlog', ['go:needs-research']), goItem(2, 'Backlog', ['go:needs-research'])];
+  const issues = { 1: open('go:needs-research'), 2: open('go:needs-research') };
+  const dry = runGoSync({ items, issues, args: ['--dry-run'] });
+  assert.match(dry.result.stdout, /would set #1 \(Backlog\): \+go:no -go:needs-research/u);
+  assert.doesNotMatch(dry.calls, /issue edit/u);
+  const only = runGoSync({ items, issues, env: { HEROES_ISSUE_NUMBER: '2' } });
+  assert.deepEqual([only.state.issues[1].labels.join(), only.state.issues[2].labels.join()], ['go:needs-research', 'go:no']);
+  // One unreadable issue is reported at the end; the others are still processed.
+  const failing = runGoSync({ items: [goItem(5, 'Backlog', ['go:needs-research']), goItem(2, 'Backlog', ['go:needs-research'])], issues: { 2: open('go:needs-research') } });
+  assert.notEqual(failing.result.status, 0);
+  assert.match(failing.result.stderr, /#5: issue not found/u);
+  assert.deepEqual(failing.state.issues[2].labels, ['go:no']);
+});
+
+test('go-label sync never writes the Project status and never sets or removes go:yes', async () => {
+  const script = readFileSync(path.resolve(product, '.squad/heroes/companion/scripts/sync-go-labels.mjs'), 'utf8');
+  assert.doesNotMatch(script, /item-edit|item-add|updateProjectV2|addProjectV2|mutation/u);
+  assert.doesNotMatch(script, /--add-label['",\s]+go:yes|'go:yes'\s*\]/u);
+  const { STATUS_LABELS } = await import(new URL('../.squad/heroes/companion/scripts/sync-go-labels.mjs', import.meta.url).href);
+  assert.deepEqual(STATUS_LABELS, { Backlog: 'go:no', 'Needs Research': 'go:needs-research' });
+});
+
+test('organization projects_v2_item payloads (direct or forwarded as client_payload) are parsed by from/to status', async () => {
+  const { parseProjectItemEvent } = await import(new URL('../.squad/heroes/companion/scripts/sync-go-labels.mjs', import.meta.url).href);
+  const payload = (change = {}, item = {}, extra = {}) => ({
+    action: 'edited',
+    projects_v2_item: { node_id: 'PVTI_1', content_node_id: 'I_1', content_type: 'Issue', ...item },
+    changes: { field_value: { field_name: 'Status', project_number: 7, from: { name: 'Backlog' }, to: { name: 'Needs Research' }, ...change } },
+    sender: { login: 'david', type: 'User' },
+    ...extra,
+  });
+  assert.deepEqual(parseProjectItemEvent(payload(), { projectNumber: '7' }), { relevant: true, from: 'Backlog', to: 'Needs Research', contentNodeId: 'I_1' });
+  assert.deepEqual(parseProjectItemEvent({ client_payload: payload({ from: 'Needs Research', to: 'Backlog' }) }, { projectNumber: '7' }),
+    { relevant: true, from: 'Needs Research', to: 'Backlog', contentNodeId: 'I_1' });
+  const irrelevant = [
+    [payload({ to: { name: 'Ready to Implement' } }), /not mirrored/u],
+    [payload({ field_name: 'Priority' }), /not Status/u],
+    [payload({ project_number: 9 }), /not the configured Project #7/u],
+    [payload({}, { content_type: 'PullRequest' }), /not an Issue/u],
+    [payload({}, {}, { action: 'created' }), /not a field edit/u],
+    [{ action: 'edited', projects_v2_item: { content_node_id: 'I_1' } }, /no field value change/u],
+    [{ ref: 'refs/heads/main' }, /no projects_v2_item/u],
+  ];
+  for (const [event, reason] of irrelevant) {
+    const parsed = parseProjectItemEvent(event, { projectNumber: '7' });
+    assert.equal(parsed.relevant, false);
+    assert.match(parsed.reason, reason);
+  }
+});
+
+test('a repository_dispatch event updates only the issue named by the webhook payload', () => {
+  const event = { client_payload: {
+    action: 'edited',
+    projects_v2_item: { content_node_id: 'I_3', content_type: 'Issue' },
+    changes: { field_value: { field_name: 'Status', project_number: 7, from: { name: 'Backlog' }, to: { name: 'Needs Research' } } },
+  } };
+  const items = [goItem(3, 'Needs Research', ['go:no']), goItem(4, 'Needs Research', ['go:no'])];
+  const issues = { 3: open('go:no'), 4: open('go:no') };
+  const { result, state, calls } = runGoSync({ items, issues, event });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual([state.issues[3].labels.join(), state.issues[4].labels.join()], ['go:needs-research', 'go:no']);
+  assert.match(calls, /api graphql[^\n]*\|repository-token/u);
+  const other = runGoSync({ items, issues, event: { client_payload: { ...event.client_payload, changes: { field_value: { ...event.client_payload.changes.field_value, project_number: 9 } } } } });
+  assert.match(other.result.stdout, /not the configured Project #7/u);
+  assert.doesNotMatch(other.calls, /item-list|issue edit/u);
+});
+
 test('configure script creates squad:<member> labels for every roster row including @copilot, only once', () => {
   const root = installed();
   try {
