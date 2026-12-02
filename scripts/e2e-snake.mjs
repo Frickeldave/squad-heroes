@@ -9,7 +9,7 @@ import { heroesLabels, rosterSlugs } from '../.squad/heroes/companion/scripts/he
 import {
   BUILTIN_WORKFLOWS, E2E_RELEASE_LABEL, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, PROJECT_SETTINGS_QUERY, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
   parseArgs, preflightPassed, projectSettingsProblems, redact, removeLock, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
-  configureRunProblem, missingLabels, packageProblem, teamMemberSlug, timestampName, updateMainCheckout, waitForFreshReleaseRun, waitForGoLabel, writeLock,
+  configureRunProblem, missingLabels, packageProblem, teamMemberSlug, timestampName, updateMainCheckout, waitForFreshReleaseRun, verifyGoLabelAfterMove, writeLock,
 } from './e2e-helpers.mjs';
 import { playHint, verifyDevServer } from './e2e-devcheck.mjs';
 import { PauseAborted, buildStep, humanPause, interactiveProblem, introLines, keepOffer } from './e2e-interactive.mjs';
@@ -122,7 +122,7 @@ async function human(ctx, id, extra = {}) {
     issue: ctx.state.issue, pr: ctx.state.pr, projectUrl: ctx.state.projectUrl, reviewer: ctx.options.reviewerAccount,
     admin: ctx.options.admin, builtins: BUILTIN_WORKFLOWS, ...extra,
   };
-  try { await humanPause({ say, ask, lang: ctx.options.language }, buildStep(id, view, interactiveApi(ctx))); } catch (error) {
+  try { return await humanPause({ say, ask, lang: ctx.options.language }, buildStep(id, view, interactiveApi(ctx))); } catch (error) {
     if (error instanceof PauseAborted) throw new PhaseError(error.message);
     throw error;
   }
@@ -157,8 +157,16 @@ async function assertStatus(ctx, expected, { wait = 0 } = {}) {
 // would (short comment -> issue_comment trigger) or, failing that, dispatches the workflow, then polls the labels (see waitForGoLabel).
 async function verifyGoLabelSync(ctx, expected, transition) {
   say(`  Label-Sync prüfen (${transition}): Ein Kartenzug allein löst keinen Sync aus (kein Issue-Ereignis); das Script fasst das Issue an (Kommentar, Trigger issue_comment) bzw. startet den Sync per workflow_dispatch.`);
-  const problem = await waitForGoLabel({ run: (command, args) => main_run(ctx, command, args), repo: slug(ctx), issue: ctx.state.issue, expected, sleep, log: say });
-  if (problem) throw new PhaseError(problem);
+  const result = await verifyGoLabelAfterMove({
+    readStatus: () => readStatus(ctx).status, run: (command, args) => main_run(ctx, command, args), repo: slug(ctx), issue: ctx.state.issue, expected, sleep, log: say,
+  });
+  if (result.outcome === 'failed') throw new PhaseError(result.problem);
+  if (result.outcome === 'skipped') {
+    // Skipped board check (or card not moved): the label check proves nothing, so it is reported as skipped instead of failing.
+    say(`  ! ${result.message}`);
+    (ctx.skippedChecks ??= []).push(`Label-Sync ${transition}`);
+    return;
+  }
   say(`  ✔ Kosmetischer Label-Sync: ${transition} → ${expected} (ohne Wirkung auf Gates; go:yes bleibt unberührt).`);
 }
 
@@ -694,7 +702,9 @@ async function scenario(options, stage, resumeState) {
         await phases[phase](ctx);
         if (!state.done.includes(phase)) state.done.push(phase);
         saveState(state);
-        rows.push({ phase, status: ctx.state.reviewSkipped && phase === 'review' ? 'ok (Kommentar)' : 'ok', ms: Date.now() - started });
+        const skippedChecks = ctx.skippedChecks?.splice(0) ?? [];
+        rows.push({ phase, status: ctx.state.reviewSkipped && phase === 'review' ? 'ok (Kommentar)' : skippedChecks.length ? 'ok (übersp.)' : 'ok', ms: Date.now() - started });
+        if (skippedChecks.length) say(`  ! Übersprungene Prüfungen in ${phase}: ${skippedChecks.join('; ')} (nicht aussagekräftig, kein Fehler).`);
       } catch (error) {
         say(`  ✘ ${error.message}`);
         rows.push({ phase, status: 'FEHLER', ms: Date.now() - started });

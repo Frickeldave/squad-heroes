@@ -613,11 +613,11 @@ export async function humanPause({ say, ask, lang = 'de' }, step) {
   let failed = false;
   for (;;) {
     if (answer === 'a') throw new PauseAborted(L.aborted(step.title));
-    if (answer === 'w' && failed) { say(`  ! ${L.skipped}`); return; }
-    if (!step.check) return;
+    if (answer === 'w' && failed) { say(`  ! ${L.skipped}`); return 'skipped'; }
+    if (!step.check) return 'unchecked';
     say(`  ${L.checking}`);
     const problem = await step.check();
-    if (!problem) { say(`  ✔ ${L.passed}`); return; }
+    if (!problem) { say(`  ✔ ${L.passed}`); return 'passed'; }
     say(`  ✘ ${L.failed(problem)}`);
     failed = true;
     answer = (await ask(L.askRetry)).trim().toLowerCase();

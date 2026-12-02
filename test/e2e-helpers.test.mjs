@@ -4,7 +4,7 @@ import {
   UsageError, addIssueToProject, parseArgs, parseScopes, preflightPassed, redact, refreshCommand, renderPreflight, renderResults,
   runPreflight, semverAtLeast, statusFromIssueQuery, teamMemberSlug, timestampName, guardCleanupTarget,
   latestReleaseLabelTime, packageProblem, projectSettingsProblems, waitForFreshReleaseRun,
-  configureRunProblem, missingLabels, updateMainCheckout, waitForGoLabel, goLabelProblem, GO_LABEL_WORKFLOW, GO_LABEL_TOUCH_COMMENT,
+  configureRunProblem, missingLabels, updateMainCheckout, waitForGoLabel, goLabelProblem, GO_LABEL_WORKFLOW, GO_LABEL_TOUCH_COMMENT, GO_LABEL_BOARD_STATUS, verifyGoLabelAfterMove,
 } from '../scripts/e2e-helpers.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -454,6 +454,25 @@ test('waitForGoLabel reports a failed sync run (ignoring the stale failed one), 
   // A skipped run (early exit of the job-level `if`) is not a failure of the workflow.
   const skipped = fakeGoSync({ effect: null, conclusion: 'skipped' });
   assert.match(await waitForGoLabel({ run: skipped.run, repo: 'me/demo', issue: 7, expected: 'go:needs-research', ...clockOf() }), /lief ohne Fehler \(Ergebnis: skipped\)/u);
+});
+
+test('verifyGoLabelAfterMove skips (no touch, no dispatch, no failure) while the board status is not the one the label mirrors', async () => {
+  for (const [expected, status] of [['go:no', 'Needs Research'], ['go:needs-research', 'Backlog'], ['go:no', null]]) {
+    const { run, state } = fakeGoSync({ effect: null });
+    const result = await verifyGoLabelAfterMove({ readStatus: () => status, run, repo: 'me/demo', issue: 7, expected, ...clockOf() });
+    assert.equal(result.outcome, 'skipped');
+    assert.match(result.message, new RegExp(`Board-Status ist „${status ?? 'leer'}“, nicht „${GO_LABEL_BOARD_STATUS[expected]}“ → Label-Prüfung auf ${expected} übersprungen \\(nicht aussagekräftig`, 'u'));
+    assert.deepEqual([state.touched, state.dispatched, state.calls.length], [0, 0, 0]);
+  }
+});
+
+test('verifyGoLabelAfterMove still checks the label strictly when the board status matches', async () => {
+  const good = fakeGoSync({ labels: ['go:needs-research'], effect: 'go:no' });
+  assert.deepEqual(await verifyGoLabelAfterMove({ readStatus: () => 'Backlog', run: good.run, repo: 'me/demo', issue: 7, expected: 'go:no', ...clockOf() }), { outcome: 'ok' });
+  const stuck = fakeGoSync({ labels: ['go:needs-research'], effect: null });
+  const result = await verifyGoLabelAfterMove({ readStatus: () => 'Backlog', run: stuck.run, repo: 'me/demo', issue: 7, expected: 'go:no', ...clockOf() });
+  assert.equal(result.outcome, 'failed');
+  assert.match(result.problem, /erwartet genau go:no/u);
 });
 
 test('waitForGoLabel gives up after the timeout when the run never finishes', async () => {

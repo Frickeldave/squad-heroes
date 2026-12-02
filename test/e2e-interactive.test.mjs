@@ -105,7 +105,7 @@ test('the optional reverse board moves of the cosmetic go-label sync explain the
 
 test('"continue anyway" is only offered after a failed check and is logged', async () => {
   const { io, out } = session(['w', 'w']);
-  await humanPause(io, buildStep('merge', view(), fakeApi({ pr: { state: 'OPEN', isDraft: false } })));
+  assert.equal(await humanPause(io, buildStep('merge', view(), fakeApi({ pr: { state: 'OPEN', isDraft: false } }))), 'skipped');
   assert.match(out.join('\n'), /Prüfung fehlgeschlagen: Der PR ist OPEN[\s\S]*trotzdem weiter/u);
 });
 

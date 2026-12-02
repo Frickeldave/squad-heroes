@@ -356,6 +356,22 @@ export function goLabelProblem(labelNames, expected) {
 
 export const GO_LABEL_TOUCH_COMMENT = 'Heroes E2E: Board-Status geändert; dieser Kommentar fasst das Issue an und löst den kosmetischen Label-Sync aus (kein Inhalt).';
 
+// The board status each cosmetic label mirrors. A label check only says something while the card actually stands on that status
+// (a skipped board check leaves the card where it was, and the sync then correctly changes nothing).
+export const GO_LABEL_BOARD_STATUS = Object.freeze({ 'go:no': 'Backlog', 'go:needs-research': 'Needs Research' });
+
+// Label check after a board move: {outcome: 'skipped', message} when the board status is not the one the label mirrors (not a failure),
+// {outcome: 'ok'} or {outcome: 'failed', problem} otherwise. `readStatus` returns the current board status name (or null).
+export async function verifyGoLabelAfterMove({ readStatus, expected, ...waitOptions }) {
+  const required = GO_LABEL_BOARD_STATUS[expected];
+  const status = required ? readStatus() : null;
+  if (required && status !== required) {
+    return { outcome: 'skipped', message: `Board-Status ist „${status ?? 'leer'}“, nicht „${required}“ → Label-Prüfung auf ${expected} übersprungen (nicht aussagekräftig; der Sync spiegelt den aktuellen Board-Status).` };
+  }
+  const problem = await waitForGoLabel({ expected, ...waitOptions });
+  return problem ? { outcome: 'failed', problem } : { outcome: 'ok' };
+}
+
 // Cosmetic go-label sync (heroes-go-label-sync.yml): a card move on the Project board creates no issue event, so nothing starts the sync by itself.
 // The E2E does what any real touch of the issue does: it posts a short comment with the E2E account's own token (events made with the repository
 // GITHUB_TOKEN would not start workflows, a user token does), which fires the `issue_comment` trigger for exactly this issue. If no run shows up
