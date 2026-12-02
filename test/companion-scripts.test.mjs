@@ -481,3 +481,53 @@ esac
     cleanup(root);
   }
 });
+
+test('configure script keeps creating labels when one fails and then exits non-zero naming it (release:* must not be skipped)', () => {
+  const root = installed();
+  try {
+    write(root, '.squad/team.md', ['| Name | Role |', '| --- | --- |', '| Nick | DevOps |', ''].join('\n'));
+    write(root, 'bin/gh', `#!/bin/sh
+case "$*" in
+  *"label list"*) printf '[]\\n' ;;
+  *"label create go:yes"*) echo 'Validation Failed: description is too long' >&2; exit 1 ;;
+  *"label create"*) printf '%s\\n' "$*" >> "$GH_LOG" ;;
+esac
+`);
+    chmodSync(path.join(root, 'bin/gh'), 0o755);
+    const log = path.join(root, 'gh.log');
+    const result = spawnSync(process.execPath, ['scripts/heroes-configure.mjs'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${path.join(root, 'bin')}:${process.env.PATH}`, GH_LOG: log, GH_REPOSITORY_TOKEN: 'repository-token' },
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /go:yes/u);
+    assert.match(result.stderr, /description is too long/u);
+    const created = readFileSync(log, 'utf8').split('\n').filter(Boolean).map((line) => line.match(/label create (\S+)/u)[1]);
+    assert.ok(created.includes('release:yes') && created.includes('release:no'), created.join());
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('the label catalog stays within GitHub limits and covers every label Heroes flows and gates rely on', async () => {
+  const { LABEL_DESCRIPTION_MAX, heroesLabels, rosterSlugs } = await import(new URL('../.squad/heroes/companion/scripts/heroes-labels.mjs', import.meta.url).href);
+  const slugs = rosterSlugs(['| Name | Role |', '| --- | --- |', '| Tony | Lead |', '| @copilot | Coding Agent |', '| Mary Jane | x |'].join('\n'));
+  assert.deepEqual(slugs, ['tony', 'copilot']);
+  const labels = heroesLabels(slugs);
+  for (const { name, color, description } of labels) {
+    assert.ok(description.length <= LABEL_DESCRIPTION_MAX, `${name}: ${description.length} characters`);
+    assert.match(color, /^[0-9a-f]{6}$/u);
+  }
+  assert.deepEqual(labels.map(({ name }) => name).sort(), [
+    'go:needs-research', 'go:no', 'go:yes', 'release:no', 'release:yes', 'squad', 'squad:copilot', 'squad:tony',
+  ]);
+});
+
+test('heroes-issue-defaults adds go:no only to an issue without any go:* label', async () => {
+  const { DEFAULT_GO_LABEL, missingGoLabel } = await import(new URL('../.squad/heroes/companion/scripts/heroes-issue-defaults.mjs', import.meta.url).href);
+  assert.equal(DEFAULT_GO_LABEL, 'go:no');
+  assert.equal(missingGoLabel([]), true);
+  assert.equal(missingGoLabel(['squad', 'bug']), true);
+  for (const label of ['go:no', 'go:needs-research', 'go:yes']) assert.equal(missingGoLabel(['squad', label]), false);
+});

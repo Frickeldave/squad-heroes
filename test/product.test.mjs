@@ -98,7 +98,7 @@ test('launchers never extract or pass authentication tokens', () => {
 test('consumer workflow set is separate and least-privileged', () => {
   const catalog = parseJsonFile(path.join(root, '.squad/heroes/companion-targets.json'));
   const workflows = catalog.targets.filter(({ target }) => target.endsWith('.yml'));
-  assert.equal(workflows.length, 7);
+  assert.equal(workflows.length, 8);
   assert.ok(workflows.find(({ target }) => target.endsWith('heroes-sync-project-board.yml')).extension);
   const sources = workflows.map(({ source }) => readFileSync(path.join(root, source), 'utf8'));
   assert.ok(sources.every((source) => source.includes('ubuntu-latest')));
@@ -200,7 +200,8 @@ test('Snake runbooks stay executable and use supplied issue bodies', () => {
     ['docs/de/testplan-snake-manuell.md', 'docs/de/testplan-snake-issue.md'],
     ['docs/en/testplan-snake-manual.md', 'docs/en/testplan-snake-issue.md'],
   ];
-  const expectedHeadings = 10;
+  const template = readFileSync(path.join(root, '.squad/heroes/companion/issue-template-standard.yaml'), 'utf8');
+  const fieldLabels = [...template.matchAll(/^      label: (.+)$/gmu)].map((match) => match[1].trim());
   for (const [planFile, issueFile] of pairs) {
     const plan = readFileSync(path.join(root, planFile), 'utf8');
     const issue = readFileSync(path.join(root, issueFile), 'utf8');
@@ -216,7 +217,10 @@ test('Snake runbooks stay executable and use supplied issue bodies', () => {
     assert.match(plan, /\.squad\/001\/profile\.json/u);
     assert.equal((plan.match(/scripts\/start-work\.mjs/gu) ?? []).length > 0, true);
     assert.ok(plan.length < 16000, `${planFile} must remain a short runbook`);
-    assert.ok((issue.match(/^## /gmu) ?? []).length >= expectedHeadings);
+    const headings = [...issue.matchAll(/^### (.+)$/gmu)].map((match) => match[1].trim());
+    assert.equal(headings.length, fieldLabels.length);
+    if (language === 'en') assert.deepEqual(headings, fieldLabels);
+    assert.doesNotMatch(issue, /^## /mu);
     assert.match(plan, /npm run start-reqeng IS\{snake-issue\}/u);
     assert.match(plan, /npm run start-work IS\{snake-issue\}/u);
     assert.match(plan, /npm run start-review IS\{snake-issue\}/u);

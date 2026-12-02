@@ -17,7 +17,12 @@ const projectNumber = state.created ? 7 : 3;
 if (args[0] === 'auth') out("- Token scopes: 'repo', 'project'\n");
 else if (args[0] === 'api' && args[1] === 'user') out('octocat\n');
 else if (args[0] === 'api' && String(args[1]).startsWith('repos/')) out({ id: 1, pull: true, push: true });
-else if (args[0] === 'project' && args[1] === 'list') {
+else if (args[0] === 'label' && args[1] === 'list') out((state.labels ?? []).map((name) => ({ name })));
+else if (args[0] === 'label' && args[1] === 'create') {
+  state.labels = [...(state.labels ?? []), args[2]];
+  writeFileSync(statePath, JSON.stringify(state));
+  out('');
+} else if (args[0] === 'project' && args[1] === 'list') {
   // state.empty: no Project until createProjectV2 ran (then the new one is number 7)
   out({ projects: state.empty && !state.created ? [] : [{ number: projectNumber, title: state.title ?? 'board', owner: { type: 'User' } }] });
 } else if (args[0] === 'project' && args[1] === 'view') {

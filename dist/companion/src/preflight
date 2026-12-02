@@ -4,6 +4,7 @@ import path from 'node:path';
 import { HeroesError, INCOMPATIBLE_SQUAD_EXIT, fail } from './errors';
 import { STATUS_FIELD_NAME, STATUS_OPTION_NAMES } from './config';
 import { readUtf8 } from './io';
+import { heroesLabels, rosterSlugs } from '../.squad/heroes/companion/scripts/heroes-labels';
 import { resolveLanguage, translate } from './messages';
 import { InterruptedError, assertNotInterrupted, activeTerminalSession } from './terminal';
 
@@ -1139,6 +1140,27 @@ export function setBoardSyncVariable(repository, options = {}) {
     });
   }
   return { name: BOARD_SYNC_VARIABLE, value: BOARD_SYNC_VALUE };
+}
+
+// Creates the Heroes labels that are missing in the repository (never overwrites existing ones). Not fatal: a repository
+// without admin/triage rights is told to run the heroes-configure workflow instead.
+export function ensureRepositoryLabels(repository, teamSource, options = {}) {
+  const slugs = rosterSlugs(teamSource);
+  const listed = run('gh', ['label', 'list', '--repo', repository, '--limit', '1000', '--json', 'name'], options);
+  if (listed.status !== 0) return { created: [], existing: [], failed: [], error: safeStatusSummary(listed) };
+  let existing;
+  try {
+    existing = new Set(JSON.parse(String(listed.stdout)).map(({ name }) => name));
+  } catch {
+    return { created: [], existing: [], failed: [], error: 'unreadable gh label list output' };
+  }
+  const result = { created: [], existing: [], failed: [], error: null };
+  for (const { name, color, description } of heroesLabels(slugs)) {
+    if (existing.has(name)) { result.existing.push(name); continue; }
+    const created = run('gh', ['label', 'create', name, '--repo', repository, '--color', color, '--description', description], options);
+    (created.status === 0 ? result.created : result.failed).push(name);
+  }
+  return result;
 }
 
 export function linkBoardProject(repository, project, options = {}) {

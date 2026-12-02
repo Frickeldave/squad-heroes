@@ -6,6 +6,7 @@ on:
     paths:
       - .squad/team.md
       - .ai-team/team.md
+      - .github/workflows/heroes-configure.yml
   workflow_dispatch:
     inputs:
       check_only:

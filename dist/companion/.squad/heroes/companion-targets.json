@@ -253,6 +253,18 @@
       "mode": "whole-file"
     },
     {
+      "id": "labels-catalog",
+      "source": ".squad/heroes/companion/scripts/heroes-labels",
+      "target": "scripts/heroes-labels.mjs",
+      "mode": "whole-file"
+    },
+    {
+      "id": "issue-defaults-script",
+      "source": ".squad/heroes/companion/scripts/heroes-issue-defaults",
+      "target": "scripts/heroes-issue-defaults.mjs",
+      "mode": "whole-file"
+    },
+    {
       "id": "workflow-ci",
       "source": ".squad/heroes/companion/workflows/heroes-ci.yml",
       "target": ".github/workflows/heroes-ci.yml",
@@ -279,6 +291,13 @@
       "target": ".github/workflows/heroes-configure.yml",
       "mode": "managed-section",
       "section": "workflow:heroes-configure"
+    },
+    {
+      "id": "workflow-issue-defaults",
+      "source": ".squad/heroes/companion/workflows/heroes-issue-defaults.yml",
+      "target": ".github/workflows/heroes-issue-defaults.yml",
+      "mode": "managed-section",
+      "section": "workflow:heroes-issue-defaults"
     },
     {
       "id": "workflow-release",

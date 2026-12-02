@@ -134,7 +134,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "f6151d79a6ccd999725e632869363d1a1c8bd075238d5b9447a4eedd80c8fe01"
+      "sha256": "5054240aa33f49f30633871b31161e8bfbfb7f3909bb2080724acf7125bcb4ab"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.md",
@@ -197,7 +197,7 @@
       "source": ".squad/heroes/companion/issue-template-standard.yaml",
       "target": ".squad/heroes/companion/issue-template-standard.yaml",
       "owner": "companion",
-      "sha256": "f82056d9bdb086a51b41750ce187dc67953068954a298b3575400258adb07841"
+      "sha256": "c7f48640551c96cf1028ece2364e688917c6a1521ab45235ec94809bd20c85d7"
     },
     {
       "id": ".squad:heroes:companion:pr-requirements.de.md",
@@ -274,7 +274,21 @@
       "source": ".squad/heroes/companion/scripts/heroes-configure.mjs",
       "target": ".squad/heroes/companion/scripts/heroes-configure.mjs",
       "owner": "companion",
-      "sha256": "b377a8ca68c81afe01967cfb263ee3af1a67150363a895974ad23fa060669693"
+      "sha256": "1981c9a166b3533a0cab47be08940f565bdc62bbebd71679e1cb56505933e27e"
+    },
+    {
+      "id": ".squad:heroes:companion:scripts:heroes-issue-defaults.mjs",
+      "source": ".squad/heroes/companion/scripts/heroes-issue-defaults.mjs",
+      "target": ".squad/heroes/companion/scripts/heroes-issue-defaults.mjs",
+      "owner": "companion",
+      "sha256": "39fff971c9bb9e90c338df9cba0df16c0dd00e513813627023221c89003fffca"
+    },
+    {
+      "id": ".squad:heroes:companion:scripts:heroes-labels.mjs",
+      "source": ".squad/heroes/companion/scripts/heroes-labels.mjs",
+      "target": ".squad/heroes/companion/scripts/heroes-labels.mjs",
+      "owner": "companion",
+      "sha256": "871a52aa6bfdfbe515aa5a0e34d2960d5c326fbcd3a6726dd3163566fcd2b271"
     },
     {
       "id": ".squad:heroes:companion:scripts:reqeng-block.mjs",
@@ -295,7 +309,7 @@
       "source": ".squad/heroes/companion/scripts/start-reqeng.mjs",
       "target": ".squad/heroes/companion/scripts/start-reqeng.mjs",
       "owner": "companion",
-      "sha256": "3dd2e96460076a0618daf1c131df504249b023926ab3d07362ef534be52c6be7"
+      "sha256": "2f1af74f5f2768b67444f074c11e0a90621400f2bfc80b0118d826d1cfe3dc30"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-review.mjs",
@@ -351,7 +365,14 @@
       "source": ".squad/heroes/companion/workflows/heroes-configure.yml",
       "target": ".squad/heroes/companion/workflows/heroes-configure.yml",
       "owner": "companion",
-      "sha256": "4b4ec11aeafc8d25b5e07782407ca8610c4acfc1c0c7b3d0109161facbc3a3d0"
+      "sha256": "98a7569556157e94ba14b870cebc1b5c93f7c674b96b25ea1ca4b18c2ee9f120"
+    },
+    {
+      "id": ".squad:heroes:companion:workflows:heroes-issue-defaults.yml",
+      "source": ".squad/heroes/companion/workflows/heroes-issue-defaults.yml",
+      "target": ".squad/heroes/companion/workflows/heroes-issue-defaults.yml",
+      "owner": "companion",
+      "sha256": "f3c1a64f0a86bb7e5716a4d7b006a122db826a3d5a01569a22b28ce9a137b25e"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-label-enforce.yml",

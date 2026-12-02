@@ -10,6 +10,7 @@ import {
   assertSquadCompatibility,
   assertStartupChecks,
   detectSquadVersion,
+  ensureRepositoryLabels,
   listBoardProjects,
   preflightGithubAccess,
 } from '../src/preflight.mjs';
@@ -448,4 +449,26 @@ test('startup checks collect Node, target and Squad problems in one error', () =
     error.details.problems.length === 2 &&
     /Node\.js 20 or newer is required \(found 18\.0\.0\)/u.test(error.message) &&
     /target directory does not exist/u.test(error.message));
+});
+
+test('installer label step lists once, creates only the missing Heroes labels without --force and reports failures', () => {
+  const team = ['| Name | Role |', '| --- | --- |', '| Nick | DevOps |', ''].join('\n');
+  const calls = [];
+  const spawn = (_command, args) => {
+    calls.push(args.join(' '));
+    if (args[1] === 'list') return { status: 0, stdout: '[{"name":"squad"},{"name":"go:no"}]', stderr: '' };
+    if (args[2] === 'release:no') return { status: 1, stdout: '', stderr: 'denied' };
+    return { status: 0, stdout: '', stderr: '' };
+  };
+  const result = ensureRepositoryLabels('o/r', team, { spawn });
+  assert.deepEqual(result.existing, ['squad', 'go:no']);
+  assert.deepEqual(result.failed, ['release:no']);
+  assert.deepEqual(result.created.sort(), ['go:needs-research', 'go:yes', 'release:yes', 'squad:nick']);
+  assert.equal(calls.filter((call) => call.startsWith('label list')).length, 1);
+  assert.ok(calls.every((call) => !call.includes('--force')));
+  assert.ok(calls.some((call) => /^label create release:yes --repo o\/r --color \w{6} --description /u.test(call)));
+
+  const unreadable = ensureRepositoryLabels('o/r', team, { spawn: () => ({ status: 1, stdout: '', stderr: 'no access' }) });
+  assert.ok(unreadable.error);
+  assert.deepEqual(unreadable.created, []);
 });

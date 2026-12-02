@@ -51,11 +51,14 @@ node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" \
   --conflict-policy merge --yes --dry-run
 ```
 
-Erwartet: kompakter Plan ohne Konflikte (u. a. `scripts/start-work.mjs`, `.github/workflows/heroes-ci.yml`, `.squad/001/profile.json`), nichts geschrieben. Danach ohne `--dry-run` wiederholen (bei einem bestehenden Project `--project-number N` statt `--create-project`, gegebenenfalls `--adapt-project`). Dann Dateien unter `scripts/`, `.github/` und `.squad/` sind angelegt, das Project existiert, die Repository-Variable `HEROES_BOARD_SYNC=enabled` ist gesetzt (ohne Admin-Recht stoppt der Installer mit dem manuellen Befehl); am Ende steht ein cyan TODO-Block. Committen und pushen:
+Erwartet: kompakter Plan ohne Konflikte (u. a. `scripts/start-work.mjs`, `.github/workflows/heroes-ci.yml`, `.squad/001/profile.json`), nichts geschrieben. Danach ohne `--dry-run` wiederholen (bei einem bestehenden Project `--project-number N` statt `--create-project`, gegebenenfalls `--adapt-project`). Dann Dateien unter `scripts/`, `.github/` und `.squad/` sind angelegt, das Project existiert, die Repository-Variable `HEROES_BOARD_SYNC=enabled` ist gesetzt (ohne Admin-Recht stoppt der Installer mit dem manuellen Befehl); der Installer legt außerdem die fehlenden Heroes-Labels an (`squad`, `squad:<member>`, `go:no`, `go:needs-research`, `go:yes`, `release:yes`, `release:no`; `--no-labels` überspringt das); am Ende steht ein cyan TODO-Block. Prüfen: `gh label list --repo {owner}/squad-heroes-snake`. Committen und pushen:
 
 ```bash
 git add -A && git commit -m "Install squad-heroes" && git push
+gh run list --workflow heroes-configure.yml --repo {owner}/squad-heroes-snake
 ```
+
+Erwartet: Der Lauf von `heroes-configure.yml` (läuft beim Push, der `.squad/team.md` oder den Workflow ändert) ist grün; er legt fehlende Labels nach und prüft die Status-Optionen des Projects. Alle sieben Heroes-Labels existieren.
 
 ## Project und Board-Sync
 
@@ -73,13 +76,13 @@ Erwartet: Das Project hat das Feld `Status` mit den acht Optionen Backlog, Needs
 
 ```bash
 gh issue create --repo {owner}/squad-heroes-snake \
-  --title "Build browser-based Snake game" \
+  --title "[FEATURE] Browserbasiertes Snake-Spiel" \
   --body-file {heroes-dir}/docs/de/testplan-snake-issue.md \
-  --label squad --label squad:<member> --assignee @me
+  --label squad --label squad:<member> --label go:no --assignee @me
 gh project item-add {project-number} --owner {owner} --url <issue-url>
 ```
 
-Erwartet: ein offenes Issue mit `Branch-Slug (EN)`; Nummer als `{snake-issue}` merken. Board-Status `Backlog` (setzt „Item added to project“, sobald dessen Ziel eingestellt ist).
+Erwartet: ein offenes Issue, dessen Abschnitte (`### Ziel`, `### Technische Beschreibung`, …) der Vorlage `.github/ISSUE_TEMPLATE/standard.yaml` folgen, bewusst grob (Akzeptanzkriterien und offene Fragen leer; die klärt Pepper im ReqEng-Lauf), mit dem Label `go:no` (nicht freigegeben); Nummer als `{snake-issue}` merken. Ein Issue ohne jedes `go:*`-Label bekommt `go:no` vom Workflow `heroes-issue-defaults.yml` (Probe: `gh issue create --title test --body test`, nach wenigen Sekunden `gh issue view <n> --json labels`). Board-Status `Backlog` (setzt „Item added to project“, sobald dessen Ziel eingestellt ist).
 
 ## Flows durchlaufen
 
@@ -87,13 +90,13 @@ Erwartet: ein offenes Issue mit `Branch-Slug (EN)`; Nummer als `{snake-issue}` m
 npm run start-reqeng IS{snake-issue}
 ```
 
-Erwartet: ReqEng-Fragen sind beantwortet, Status `Needs Research`. Danach folgt die doppelte Freigabe: Tony (der Lead) setzt das Label `go:yes`, sobald die Anforderungen geklärt sind (im Test von Hand: `gh issue edit {snake-issue} --add-label go:yes`), und ein Mensch setzt den Status `Ready to Implement`. `start-work` startet nur mit beidem (ohne `go:yes` nennt es die fehlende Freigabe von Tony).
+Erwartet: ReqEng-Fragen sind beantwortet, die Spezifikation steht im Issue, Status `Needs Research`, Label `go:needs-research` (`start-reqeng` ersetzt `go:no`). Danach folgt die doppelte Freigabe: Tony (der Lead) setzt das Label `go:yes`, sobald die Anforderungen geklärt sind (im Test von Hand: `gh issue edit {snake-issue} --remove-label go:needs-research --add-label go:yes`), und ein Mensch setzt den Status `Ready to Implement`. `start-work` startet nur mit beidem (ohne `go:yes` nennt es die fehlende Freigabe von Tony).
 
 ```bash
 npm run start-work IS{snake-issue}
 ```
 
-Gates: Label `squad:<member>`, du bist alleinige:r Assignee, Status `Ready to Implement` (Mensch), `Branch-Slug (EN)` im Issue, `go:yes` (Tony). Erwartet: Branch `squad/{snake-issue}-<slug>`, Worktree, Draft-PR mit `Closes #{snake-issue}`, Status `In Progress`. Implementieren und pushen. Dann setzt ein Mensch das Release-Label (das Release-Gate „Heroes release label“ verlangt genau eines von `release:yes`/`release:no`; `start-work` legt den PR ohne Label an; `release:no` verlangt dieselbe `package.json`-Version wie der Merge-Base) und markiert den PR als bereit (kein Draft mehr; das Issue bleibt `In Progress`):
+Gates: Label `squad:<member>`, du bist alleinige:r Assignee, Status `Ready to Implement` (Mensch), `go:yes` (Tony); der Branch-Slug kommt aus `Branch-Slug (EN)` im Issue, sonst aus dem Titel. Erwartet: Branch `squad/{snake-issue}-<slug>`, Worktree, Draft-PR mit `Closes #{snake-issue}`, Status `In Progress`. Implementieren und pushen. Dann setzt ein Mensch das Release-Label (das Release-Gate „Heroes release label“ verlangt genau eines von `release:yes`/`release:no`; `start-work` legt den PR ohne Label an; `release:no` verlangt dieselbe `package.json`-Version wie der Merge-Base) und markiert den PR als bereit (kein Draft mehr; das Issue bleibt `In Progress`):
 
 ```bash
 gh pr edit {snake-pr} --add-label release:no
@@ -117,12 +120,15 @@ Erwartet: Das Issue steht nach dem Merge automatisch auf `In Review` (Sync-Workf
 ## Snake prüfen
 
 ```bash
-git clone {repo-url} snake-verify && cd snake-verify   # frischer Klon statt Pull im Haupt-Checkout (ein dort liegendes, nicht versioniertes package-lock.json würde den Pull abbrechen)
-npm ci && npm test && npm run build
+git clone {repo-url} snake-verify && cd snake-verify   # frischer Klon: unabhängig vom lokalen Stand
+npm ci && npm test
 npm run dev   # lokaler Entwicklungsserver, Standardport 5173
+cd {snake-dir} && git pull --ff-only origin main && npm run dev   # Haupt-Checkout
 ```
 
-Erwartet: `src/snake.mjs` und `src/snake.test.mjs` liegen auf `main`, Tests grün (seed-deterministisch, nur achsenparallele Bewegung, Umkehr blockiert, Wachstum und Score, Wand- und Selbstkollision, Restart ohne zweite Schleife). `npm run dev` startet den Server; `http://localhost:5173` im Browser öffnen und kurz spielen (Desktop und schmales Fenster): Steuerung, Score, Game Over, Restart, keine Konsolenfehler.
+Wichtig: Die Flows aktualisieren den Haupt-Checkout nicht. Das Spiel liegt nach `start-work` nur im Worktree und auf dem Branch, nach dem Merge zusätzlich auf `origin/main`; ohne `git pull` zeigt der Haupt-Checkout noch den Installer-Commit und `npm run dev` bricht mit `Missing script: "dev"` ab. Der Pull setzt voraus, dass der Checkout auf `main` steht und keine versionierten Dateien geändert hat; ein dort nach einem manuellen `npm install` liegendes, nicht versioniertes `package-lock.json` bricht ihn ab (verschieben, dann pullen).
+
+Erwartet: `package.json` auf `main` hat die Scripts `dev` und `test`, Tests grün (Umfang und Details legt die Spezifikation aus dem ReqEng-Lauf fest). `npm run dev` startet den Server; `http://localhost:5173` im Browser öffnen und kurz spielen (Desktop und schmales Fenster): Steuerung, Score, Game Over, Restart, keine Konsolenfehler.
 
 ## Aufräumen
 

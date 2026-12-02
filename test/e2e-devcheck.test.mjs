@@ -129,3 +129,16 @@ test('a dev server that exits early or serves no page is reported with its outpu
     rmSync(silent, { recursive: true, force: true });
   }
 });
+
+test('the play hint only prepends npm install when package.json declares dependencies', () => {
+  const plain = project({ dev: 'node dev-server.mjs' });
+  const withDeps = project({ dev: 'vite' });
+  try {
+    writeFileSync(path.join(withDeps, 'package.json'), JSON.stringify({ scripts: { dev: 'vite' }, devDependencies: { vite: '^5' } }));
+    assert.doesNotMatch(playHint('en', plain)[0], /npm install/u);
+    assert.match(playHint('en', withDeps)[0], /&& npm install && npm run dev$/u);
+  } finally {
+    rmSync(plain, { recursive: true, force: true });
+    rmSync(withDeps, { recursive: true, force: true });
+  }
+});

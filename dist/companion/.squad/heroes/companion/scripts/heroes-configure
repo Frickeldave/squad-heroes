@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { heroesLabels, rosterSlugs } from './heroes-labels.mjs';
 
 function projectCommand(args) {
   return args[0] === 'project' ||
@@ -17,7 +18,10 @@ function gh(args) {
     encoding: 'utf8',
     env: { ...process.env, GH_TOKEN: token },
   });
-  if (result.status !== 0) throw new Error(`gh ${args[0]} failed (exit status ${result.status})`);
+  if (result.status !== 0) {
+    const reason = String(result.stderr ?? '').trim().split(/\r?\n/u)[0];
+    throw new Error(`gh ${args[0]} failed (exit status ${result.status})${reason ? `: ${reason}` : ''}`);
+  }
   return result.stdout.trim();
 }
 
@@ -150,31 +154,24 @@ function projectConfiguration() {
 const roster = ['.squad/team.md', '.ai-team/team.md'].find(existsSync);
 if (!roster) throw new Error('roster file is missing');
 const source = readFileSync(roster, 'utf8');
-// `@copilot` (coding agent) maps to squad:copilot like the stock label sync does.
-const rows = [...source.matchAll(/^\|\s*([^|]+)\s*\|/gmu)].map((match) => match[1].trim().toLowerCase().replace(/^@/u, ''));
-const slugs = [...new Set(rows)].filter((row) => /^[a-z0-9][a-z0-9-]*$/u.test(row) && !['name', '---'].includes(row));
+const slugs = rosterSlugs(source);
 if (slugs.length === 0) throw new Error('roster has no valid member table rows');
 const checkOnly = process.env.HEROES_CHECK_ONLY === 'true';
 const projectConfig = projectConfiguration();
 const current = new Set(JSON.parse(gh(['label', 'list', '--limit', '1000', '--json', 'name'])).map(({ name }) => name));
-const labels = [
-  ...slugs.map((slug) => ({
-    name: `squad:${slug}`,
-    color: '0366d6',
-    description: `Assigned to Squad member ${slug}`,
-  })),
-  { name: 'squad', color: '5319e7', description: 'Squad triage inbox' },
-  { name: 'go:no', color: 'b60205', description: 'Not approved yet (default of the issue form); Tony replaces it' },
-  { name: 'go:needs-research', color: 'fbca04', description: 'Requirements are being clarified; Tony sets go:yes afterwards' },
-  { name: 'go:yes', color: '0e8a16', description: 'Set by Tony (Lead) once the requirements are clarified; start-work also needs Ready to Implement from the human' },
-  { name: 'release:yes', color: '0e8a16', description: 'Versioned release' },
-  { name: 'release:no', color: '6a737d', description: 'No release version change' },
-];
-for (const label of labels) {
+// One failing label must not stop the others: every missing label is attempted, failures are reported at the end.
+const failedLabels = [];
+for (const label of heroesLabels(slugs)) {
   const { name, color, description } = label;
   if (current.has(name)) continue;
   console.log(`${checkOnly ? 'would create' : 'creating'} label ${name}`);
-  if (!checkOnly) gh(['label', 'create', name, '--color', color, '--description', description]);
+  if (checkOnly) continue;
+  try {
+    gh(['label', 'create', name, '--color', color, '--description', description]);
+  } catch (error) {
+    console.error(`label ${name} could not be created: ${error.message}`);
+    failedLabels.push(name);
+  }
 }
 
 if (projectConfig) {
@@ -204,3 +201,4 @@ if (projectConfig) {
   }
   console.log('Project configuration validated.');
 }
+if (failedLabels.length) throw new Error(`Labels could not be created: ${failedLabels.join(', ')}`);

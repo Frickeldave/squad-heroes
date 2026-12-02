@@ -5,10 +5,11 @@ import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { retryTransient } from '../.squad/heroes/companion/scripts/flow-gates.mjs';
+import { heroesLabels, rosterSlugs } from '../.squad/heroes/companion/scripts/heroes-labels.mjs';
 import {
   BUILTIN_WORKFLOWS, E2E_RELEASE_LABEL, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, PROJECT_SETTINGS_QUERY, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
   parseArgs, preflightPassed, projectSettingsProblems, redact, removeLock, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
-  packageProblem, teamMemberSlug, timestampName, waitForFreshReleaseRun, writeLock,
+  configureRunProblem, missingLabels, packageProblem, teamMemberSlug, timestampName, updateMainCheckout, waitForFreshReleaseRun, writeLock,
 } from './e2e-helpers.mjs';
 import { playHint, verifyDevServer } from './e2e-devcheck.mjs';
 import { PauseAborted, buildStep, humanPause, interactiveProblem, introLines, keepOffer } from './e2e-interactive.mjs';
@@ -169,11 +170,79 @@ async function checkDevServer(ctx, dir) {
   say(`  ✔ npm run dev liefert die Spielseite (${result.url})`);
 }
 
+// The product must create its labels (installer right after the files are written, heroes-configure.yml on push). The E2E
+// only verifies that; it never creates a label itself.
+function verifyLabels(ctx) {
+  const team = existsSync(path.join(ctx.repoDir, '.squad/team.md')) ? readFileSync(path.join(ctx.repoDir, '.squad/team.md'), 'utf8') : '';
+  const required = heroesLabels(rosterSlugs(team)).map(({ name }) => name);
+  const listed = must(ctx, 'gh', ['label', 'list', '--repo', slug(ctx), '--limit', '1000', '--json', 'name']).stdout;
+  const missing = missingLabels(JSON.parse(listed || '[]'), required);
+  if (missing.length) throw new PhaseError(`Heroes-Labels fehlen im Repository: ${missing.join(', ')}. Der Installer bzw. heroes-configure.yml hätte sie anlegen müssen (gh workflow run heroes-configure.yml).`);
+  say(`  ✔ Alle ${required.length} Heroes-Labels vorhanden (${required.join(', ')}).`);
+}
+
+// heroes-configure.yml runs on the first push (roster/workflow file changed): it must have succeeded, otherwise labels and the
+// Project statuses are not guaranteed.
+async function verifyConfigureRun(ctx) {
+  let runs = [];
+  for (let attempt = 0; attempt < 36; attempt += 1) {
+    const listed = main_run(ctx, 'gh', ['run', 'list', '--repo', slug(ctx), '--workflow', 'heroes-configure.yml', '--limit', '1', '--json', 'databaseId,status,conclusion']);
+    runs = listed.status === 0 ? JSON.parse(listed.stdout || '[]') : [];
+    if (runs[0]?.status === 'completed') break;
+    await sleep(5000);
+  }
+  if (!runs.length) return say('  ! Kein Lauf von heroes-configure.yml nach dem Push gefunden (Pfadfilter?); die Labels wurden vom Installer angelegt.');
+  const problem = configureRunProblem(runs);
+  if (problem) throw new PhaseError(problem);
+  if (runs[0].status !== 'completed') return say('  ! heroes-configure.yml läuft noch; Ergebnis nicht abgewartet.');
+  say(`  ✔ heroes-configure.yml erfolgreich (Lauf ${runs[0].databaseId}).`);
+}
+
+// heroes-issue-defaults.yml: an issue opened without any label (like `gh issue create` or the API do) must get go:no.
+async function verifyIssueDefaults(ctx) {
+  if (ctx.state.defaultsIssue) return say(`  Prüf-Issue #${ctx.state.defaultsIssue} existiert bereits.`);
+  const url = must(ctx, 'gh', ['issue', 'create', '--repo', slug(ctx), '--title', 'E2E: Standard-Label go:no', '--body', 'Ohne Label angelegt; heroes-issue-defaults.yml muss go:no ergänzen. Wird automatisch geschlossen.']).stdout.trim();
+  const number = Number(url.match(/\/issues\/(\d+)/u)?.[1]);
+  if (!number) throw new PhaseError(`Issue-Nummer nicht lesbar: ${url}`);
+  ctx.state.defaultsIssue = number;
+  saveState(ctx.state);
+  let labels = [];
+  for (let attempt = 0; attempt < 18 && !labels.includes('go:no'); attempt += 1) {
+    if (attempt) await sleep(5000);
+    labels = (ghTry(ctx, ['issue', 'view', String(number), '--repo', slug(ctx), '--json', 'labels'])?.labels ?? []).map(({ name }) => name);
+  }
+  main_run(ctx, 'gh', ['issue', 'close', String(number), '--repo', slug(ctx), '--reason', 'not planned']);
+  if (!labels.includes('go:no')) throw new PhaseError(`Ein Issue ohne Label bekam kein go:no (Issue #${number}). Prüfe den Lauf von heroes-issue-defaults.yml: gh run list --workflow heroes-issue-defaults.yml`);
+  say(`  ✔ heroes-issue-defaults.yml hat dem Issue #${number} ohne Label go:no gegeben (danach geschlossen).`);
+}
+
+// The ticket only demands a minimal contract (npm run dev, npm test); the model chooses the file layout, so package.json is checked.
+function scriptsCheck(dir, where) {
+  const manifest = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  const missing = ['dev', 'test'].filter((name) => !manifest.scripts?.[name]);
+  if (missing.length) throw new PhaseError(`package.json ${where} hat kein Script ${missing.map((name) => `"${name}"`).join(' und ')} (Mindestvertrag des Tickets: npm run dev, npm test).`);
+}
+
+// The flows never update the user's main checkout: the game lives on the branch/worktree and, after the merge, on origin/main.
+// Pulls main into the checkout (when clean) and proves that `npm run dev` works exactly there, where the user would run it.
+async function updateAndCheckMainCheckout(ctx, { check = true } = {}) {
+  const updated = updateMainCheckout({ run: (command, args, options) => main_run(ctx, command, args, options), dir: ctx.repoDir, language: ctx.options.language });
+  if (!updated.pulled) {
+    say(`  ! ${updated.instructions}`);
+    return false;
+  }
+  say(`  ✔ Haupt-Checkout ${ctx.repoDir} auf origin/main aktualisiert (${updated.detail || 'git pull --ff-only'}).`);
+  if (!check) return true;
+  scriptsCheck(ctx.repoDir, 'im Haupt-Checkout');
+  await checkDevServer(ctx, ctx.repoDir);
+  return true;
+}
+
 function stubEnv(ctx, flow, extra = {}) {
   return {
     ...process.env,
     PATH: `${path.join(ctx.workdir, 'stub-bin')}${path.delimiter}${process.env.PATH}`,
-    E2E_STUB_FLOW: flow, E2E_STUB_ISSUE: String(ctx.state.issue ?? ''), E2E_STUB_PR: String(ctx.state.pr ?? ''),
+    E2E_STUB_FLOW: flow, E2E_STUB_LANG: ctx.options.language, E2E_STUB_ISSUE: String(ctx.state.issue ?? ''), E2E_STUB_PR: String(ctx.state.pr ?? ''),
     ...extra,
   };
 }
@@ -245,6 +314,7 @@ const phases = {
     ctx.state.project = Number(config.extensions?.['board-sync']?.number);
     if (!Number.isInteger(ctx.state.project) || ctx.state.project < 1) throw new PhaseError('heroes.json enthält keine echte Project-Nummer.');
     saveState(ctx.state);
+    verifyLabels(ctx);
   },
   async push(ctx) {
     for (const file of ['scripts/start-work.mjs', '.github/workflows/heroes-ci.yml', '.github/workflows/heroes-sync-project-board.yml', '.squad/heroes.json']) {
@@ -268,10 +338,9 @@ const phases = {
     must(ctx, 'gh', ['secret', 'set', 'HEROES_PROJECT_TOKEN', '--repo', slug(ctx)], { input: token });
     const team = existsSync(path.join(ctx.repoDir, '.squad/team.md')) ? readFileSync(path.join(ctx.repoDir, '.squad/team.md'), 'utf8') : '';
     ctx.state.member = teamMemberSlug(team);
-    for (const [name, color] of [['squad', '5319e7'], [`squad:${ctx.state.member}`, '0366d6'], ['go:yes', '0e8a16']]) {
-      must(ctx, 'gh', ['label', 'create', name, '--repo', slug(ctx), '--color', color, '--force']);
-    }
     saveState(ctx.state);
+    await verifyConfigureRun(ctx);
+    verifyLabels(ctx);
   },
   async 'project-manual'(ctx) {
     const info = projectInfo(ctx);
@@ -299,18 +368,22 @@ const phases = {
   async issue(ctx) {
     const english = ctx.options.language === 'en';
     const body = path.join(heroesDir, `docs/${ctx.options.language}/testplan-snake-issue.md`);
-    const title = english ? 'Implement a browser-based Snake game' : 'Browserbasiertes Snake-Spiel implementieren';
+    const title = english ? '[FEATURE] Browser-based Snake game' : '[FEATURE] Browserbasiertes Snake-Spiel';
     // A resumed run reuses the issue created before the failing project step instead of opening a second one.
     const known = ctx.state.issue ? main_run(ctx, 'gh', ['issue', 'view', String(ctx.state.issue), '--repo', slug(ctx), '--json', 'url']) : null;
     let url = known?.status === 0 ? JSON.parse(known.stdout).url : null;
     if (url) say(`  Issue #${ctx.state.issue} existiert bereits, wird wiederverwendet.`);
     else {
       url = must(ctx, 'gh', ['issue', 'create', '--repo', slug(ctx), '--title', title,
-        '--body-file', body, '--label', 'squad', '--label', `squad:${ctx.state.member}`, '--assignee', '@me']).stdout.trim();
+        '--body-file', body, '--label', 'squad', '--label', `squad:${ctx.state.member}`, '--label', 'go:no', '--assignee', '@me']).stdout.trim();
       ctx.state.issue = Number(url.match(/\/issues\/(\d+)/u)?.[1]);
       if (!ctx.state.issue) throw new PhaseError(`Issue-Nummer nicht lesbar: ${url}`);
       saveState(ctx.state);
     }
+    // The ticket starts "not approved": go:no (issue form default) and nothing else of the go family.
+    const goLabels = interactiveApi(ctx).labels().filter((name) => name.startsWith('go:'));
+    if (goLabels.join() !== 'go:no') throw new PhaseError(`Das neue Ticket muss genau das go-Label go:no tragen, gefunden: ${goLabels.join(', ') || 'keins'}.`);
+    say('  ✔ Ticket nach standard.yaml angelegt, Label go:no (noch nicht freigegeben).');
     const added = addIssueToProject({
       run: (command, args) => main_run(ctx, command, args), project: ctx.state.project, owner: ctx.owner,
       repo: ctx.state.name, issue: ctx.state.issue, url, retry: { log: say },
@@ -326,17 +399,28 @@ const phases = {
       setStatus(ctx, 'Backlog');
       await assertStatus(ctx, 'Backlog');
     }
+    await verifyIssueDefaults(ctx);
   },
   async reqeng(ctx) {
     if (ctx.options.interactive) {
       await human(ctx, 'board-needs-research');
       await human(ctx, 'run-reqeng');
-      return;
+    } else {
+      setStatus(ctx, 'Needs Research');
+      await assertStatus(ctx, 'Needs Research');
+      await runFlow(ctx, 'reqeng', `IS${ctx.state.issue}`);
     }
-    setStatus(ctx, 'Needs Research');
     await assertStatus(ctx, 'Needs Research');
-    await runFlow(ctx, 'reqeng', `IS${ctx.state.issue}`);
-    await assertStatus(ctx, 'Needs Research');
+    // ReqEng takes over the go family: go:no (new ticket) becomes go:needs-research.
+    const goLabels = interactiveApi(ctx).labels().filter((name) => name.startsWith('go:'));
+    if (goLabels.join() !== 'go:needs-research') throw new PhaseError(`Nach ReqEng muss das Ticket genau go:needs-research tragen, gefunden: ${goLabels.join(', ') || 'keins'}.`);
+    say('  ✔ go:no → go:needs-research (ReqEng klärt die Anforderungen).');
+    if (ctx.stage === 'stubs' && !ctx.options.interactive) {
+      // The stub stands in for Pepper: it must have refined the rough ticket (acceptance criteria and open questions as a comment).
+      const comments = ghJson(ctx, ['issue', 'view', String(ctx.state.issue), '--repo', slug(ctx), '--json', 'comments']).comments ?? [];
+      if (!comments.some(({ body }) => /akzeptanzkriterien|acceptance criteria/iu.test(body))) throw new PhaseError('ReqEng hat das grobe Ticket nicht verfeinert (kein Kommentar mit Akzeptanzkriterien).');
+      say('  ✔ ReqEng hat das Ticket verfeinert (Akzeptanzkriterien und offene Fragen als Kommentar).');
+    }
   },
   // Dual approval: go:yes comes from Tony (the Lead, once the requirements are clarified), "Ready to Implement" from the human.
   // The script plays Tony for the label; the human part is the board move (interactive) or its API stand-in.
@@ -365,9 +449,7 @@ const phases = {
     ctx.state.worktree = path.join(ctx.workdir, `${ctx.state.name}_IS_${ctx.state.issue}`);
     saveState(ctx.state);
     const tree = existsSync(ctx.state.worktree) ? ctx.state.worktree : ctx.repoDir;
-    for (const file of ['src/snake.mjs', 'src/snake.test.mjs']) {
-      if (!existsSync(path.join(tree, file))) throw new PhaseError(`Snake-Datei fehlt im Worktree: ${file}`);
-    }
+    scriptsCheck(tree, 'im Worktree');
     must({ ...ctx, repoDir: tree }, 'npm', ['test']);
     await checkDevServer(ctx, tree);
   },
@@ -456,6 +538,8 @@ const phases = {
     }
     const state = main_run(ctx, 'gh', ['pr', 'view', String(ctx.state.pr), '--repo', slug(ctx), '--json', 'state', '--jq', '.state']).stdout.trim();
     if (state !== 'MERGED') throw new PhaseError(`PR-Status ist ${state}, erwartet MERGED.`);
+    // Without this the main checkout keeps the "Install" commit and `npm run dev` there fails with "Missing script: dev".
+    await updateAndCheckMainCheckout(ctx, { check: false });
   },
   async sync(ctx) {
     const since = ctx.state.mergeStartedAt ?? new Date(0).toISOString();
@@ -491,8 +575,8 @@ const phases = {
     }
     await assertStatus(ctx, 'Done');
   },
-  // Verifies the merged main in a fresh clone: the main checkout may carry local files (for example a lockfile created by a manual
-  // npm install) that would make `git pull --ff-only` abort, and it is never touched by this phase.
+  // Verifies the merged main in a fresh clone (independent of local state) and in the user's main checkout (pulled after the merge;
+  // skipped with instructions if it is dirty, on another branch or blocked by untracked files such as a lockfile of a manual npm install).
   async verify(ctx) {
     const dir = path.join(ctx.workdir, `${ctx.state.name}_verify`);
     const sub = { ...ctx, repoDir: dir };
@@ -500,9 +584,7 @@ const phases = {
     else must({ ...ctx, repoDir: ctx.workdir }, 'gh', ['repo', 'clone', slug(ctx), dir, '--', '--branch', 'main']);
     ctx.state.verifyDir = dir;
     saveState(ctx.state);
-    for (const file of ['src/snake.mjs', 'src/snake.test.mjs']) {
-      if (!existsSync(path.join(dir, file))) throw new PhaseError(`Nach dem Merge fehlt auf main: ${file}`);
-    }
+    scriptsCheck(dir, 'auf main');
     // Same rule as the consumer CI: npm ci needs a lockfile, otherwise npm install.
     must(sub, 'npm', [existsSync(path.join(dir, 'package-lock.json')) ? 'ci' : 'install']);
     must(sub, 'npm', ['test']);
@@ -510,9 +592,10 @@ const phases = {
     if (pr.state !== 'MERGED') throw new PhaseError('PR ist nicht gemergt.');
     await assertStatus(ctx, 'Done');
     await checkDevServer(ctx, dir);
+    const mainReady = await updateAndCheckMainCheckout(ctx);
     if (ctx.options.keep) {
       say('');
-      for (const line of playHint(ctx.options.language, dir)) say(line);
+      for (const line of playHint(ctx.options.language, mainReady ? ctx.repoDir : dir)) say(line);
     }
   },
 };

@@ -4,7 +4,12 @@ import {
   UsageError, addIssueToProject, parseArgs, parseScopes, preflightPassed, redact, refreshCommand, renderPreflight, renderResults,
   runPreflight, semverAtLeast, statusFromIssueQuery, teamMemberSlug, timestampName, guardCleanupTarget,
   latestReleaseLabelTime, packageProblem, projectSettingsProblems, waitForFreshReleaseRun,
+  configureRunProblem, missingLabels, updateMainCheckout,
 } from '../scripts/e2e-helpers.mjs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { STUB_REQENG_COMMENT } from '../scripts/e2e-snake-stub.mjs';
 
 const ok = (stdout = '') => ({ status: 0, stdout, stderr: '' });
 const fail = (stderr = '') => ({ status: 1, stdout: '', stderr });
@@ -272,4 +277,100 @@ test('waitForFreshReleaseRun gives up after the timeout and does nothing without
   const none = releaseRuns({ events: [], batches: [[stale]] });
   assert.deepEqual(await waitForFreshReleaseRun({ run: none.run, repo: 'me/demo', pr: 2, sleep: async () => {} }), { run: null, since: null });
   assert.equal(none.calls.length, 1);
+});
+
+test('missingLabels and configureRunProblem judge what gh label list / gh run list return', () => {
+  assert.deepEqual(missingLabels([{ name: 'squad' }, { name: 'go:no' }], ['squad', 'go:no', 'release:no']), ['release:no']);
+  assert.deepEqual(missingLabels(null, ['squad']), ['squad']);
+  assert.equal(configureRunProblem([]), null);
+  assert.equal(configureRunProblem([{ status: 'in_progress', conclusion: null, databaseId: 1 }]), null);
+  assert.equal(configureRunProblem([{ status: 'completed', conclusion: 'success', databaseId: 1 }]), null);
+  assert.match(configureRunProblem([{ status: 'completed', conclusion: 'failure', databaseId: 42 }]), /gh run view 42 --log-failed/u);
+});
+
+test('the stub ReqEng refines the rough ticket as a comment with acceptance criteria and open questions in both languages', () => {
+  assert.match(STUB_REQENG_COMMENT.de, /Akzeptanzkriterien/u);
+  assert.match(STUB_REQENG_COMMENT.de, /Offene Fragen/u);
+  assert.match(STUB_REQENG_COMMENT.en, /acceptance criteria/iu);
+  assert.match(STUB_REQENG_COMMENT.en, /open questions/iu);
+});
+
+// Real git: the merged game lives only on origin/main; the user's main checkout stays on the "Install" commit.
+function mainCheckoutScenario() {
+  const base = mkdtempSync(path.join(path.resolve(import.meta.dirname, '..'), '.main-checkout-test-'));
+  const git = (cwd, ...args) => {
+    const result = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' });
+    assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`);
+    return result;
+  };
+  const origin = path.join(base, 'origin.git');
+  const checkout = path.join(base, 'checkout');
+  const other = path.join(base, 'other');
+  git(base, 'init', '--bare', '-b', 'main', origin);
+  git(base, 'clone', origin, checkout);
+  writeFileSync(path.join(checkout, 'package.json'), JSON.stringify({ name: 'demo', scripts: { 'heroes:install': 'node install.mjs' } }));
+  git(checkout, 'add', '.');
+  git(checkout, 'commit', '-m', 'Install squad-heroes');
+  git(checkout, 'push', 'origin', 'main');
+  git(base, 'clone', origin, other);
+  writeFileSync(path.join(other, 'package.json'), JSON.stringify({ name: 'demo', scripts: { 'heroes:install': 'node install.mjs', dev: 'node dev-server.mjs', test: 'node --test' } }));
+  git(other, 'commit', '-am', 'Merge PR: snake game');
+  git(other, 'push', 'origin', 'main');
+  const devScript = () => JSON.parse(readFileSync(path.join(checkout, 'package.json'), 'utf8')).scripts.dev ?? null;
+  const run = (command, args, { cwd }) => spawnSync(command, args, { cwd, encoding: 'utf8' });
+  git(checkout, 'fetch', 'origin');
+  return { base, checkout, git, run, devScript };
+}
+
+test('updateMainCheckout reproduces and fixes "npm run dev: Missing script" in the main checkout after the merge', () => {
+  const scenario = mainCheckoutScenario();
+  try {
+    assert.equal(scenario.devScript(), null);
+    const result = updateMainCheckout({ run: scenario.run, dir: scenario.checkout, language: 'en' });
+    assert.equal(result.pulled, true, result.instructions ?? '');
+    assert.equal(scenario.devScript(), 'node dev-server.mjs');
+  } finally {
+    rmSync(scenario.base, { recursive: true, force: true });
+  }
+});
+
+test('updateMainCheckout touches nothing on another branch or with tracked changes and names the exact commands', () => {
+  const scenario = mainCheckoutScenario();
+  try {
+    writeFileSync(path.join(scenario.checkout, 'package.json'), '{"name":"edited"}');
+    const dirty = updateMainCheckout({ run: scenario.run, dir: scenario.checkout, language: 'en' });
+    assert.deepEqual([dirty.pulled, dirty.reason], [false, 'dirty']);
+    assert.match(dirty.instructions, /git stash.*git pull --ff-only origin main/u);
+    scenario.git(scenario.checkout, 'checkout', '--', 'package.json');
+    assert.equal(scenario.devScript(), null);
+
+    scenario.git(scenario.checkout, 'switch', '-c', 'feature');
+    const branch = updateMainCheckout({ run: scenario.run, dir: scenario.checkout, language: 'de' });
+    assert.deepEqual([branch.pulled, branch.reason, branch.detail], [false, 'branch', 'feature']);
+    assert.match(branch.instructions, /git switch main && git pull --ff-only origin main/u);
+  } finally {
+    rmSync(scenario.base, { recursive: true, force: true });
+  }
+});
+
+test('updateMainCheckout explains an untracked package-lock.json from a manual npm install that blocks the pull', () => {
+  const scenario = mainCheckoutScenario();
+  try {
+    scenario.git(scenario.checkout, 'switch', '-c', 'tmp');
+    scenario.git(scenario.checkout, 'switch', 'main');
+    // The merged commit also adds package-lock.json on origin/main; the local untracked copy makes the pull abort.
+    const other = path.join(scenario.base, 'other');
+    writeFileSync(path.join(other, 'package-lock.json'), '{}');
+    scenario.git(other, 'add', 'package-lock.json');
+    scenario.git(other, 'commit', '-m', 'lockfile');
+    scenario.git(other, 'push', 'origin', 'main');
+    writeFileSync(path.join(scenario.checkout, 'package-lock.json'), '{"local":true}');
+    const result = updateMainCheckout({ run: scenario.run, dir: scenario.checkout, language: 'en' });
+    assert.deepEqual([result.pulled, result.reason], [false, 'pull-failed']);
+    assert.match(result.instructions, /package-lock\.json/u);
+    assert.ok(existsSync(path.join(scenario.checkout, 'package-lock.json')));
+    assert.equal(scenario.devScript(), null);
+  } finally {
+    rmSync(scenario.base, { recursive: true, force: true });
+  }
 });

@@ -319,3 +319,46 @@ export const stubReadme = (existing) => `${(existing ?? '# Snake').trimEnd()}
 - Test: npm test.
 - Limits: fixed 10x10 board, no touch controls, no persistence.
 `;
+
+// What the stub stands in for Pepper (ReqEng) posts: the rough ticket (goal, frame, minimal contract) is refined into
+// acceptance criteria, edge cases and open questions with recommendations. The E2E run checks that this comment exists.
+export const STUB_REQENG_COMMENT = {
+  de: `**Stub ReqEng (Pepper): Verfeinerung des groben Tickets**
+
+Gelesen: Ziel, Rahmen und Mindestvertrag (\`npm run dev\`, \`npm test\`). Vorschlag:
+
+### Akzeptanzkriterien
+- Die Schlange bewegt sich pro Tick um ein Feld, Pfeiltasten steuern sie, eine direkte Umkehr wird ignoriert.
+- Fressen lässt sie wachsen und erhöht den Punktestand; Wand- oder Selbstkontakt beendet das Spiel.
+- Nach Spielende startet ein Neustart per Taste ein neues Spiel.
+- \`npm run dev\` liefert die Spielseite, \`npm test\` ist grün.
+
+### Randfälle
+- Futter erscheint nie auf der Schlange.
+
+### Offene Fragen
+1. Spielfeldgröße? Empfehlung: 10 × 10.
+2. Tempo? Empfehlung: konstant, 150 ms pro Tick.
+3. Highscore speichern? Empfehlung: nein (kein Backend).
+
+Antworten bitte ins Ticket; danach setzt Tony go:yes.`,
+  en: `**Stub ReqEng (Pepper): refinement of the rough ticket**
+
+Read: goal, frame and minimal contract (\`npm run dev\`, \`npm test\`). Proposal:
+
+### Acceptance criteria
+- The snake moves one cell per tick, the arrow keys steer it, a direct reversal is ignored.
+- Eating makes it grow and raises the score; touching a wall or itself ends the game.
+- After game over a restart key starts a new game.
+- \`npm run dev\` serves the game page, \`npm test\` is green.
+
+### Edge cases
+- Food never appears on the snake.
+
+### Open questions
+1. Board size? Recommendation: 10 × 10.
+2. Speed? Recommendation: constant, 150 ms per tick.
+3. Store a high score? Recommendation: no (no backend).
+
+Please answer in the ticket; Tony then sets go:yes.`,
+};

@@ -74,6 +74,7 @@ export function parseInstallArguments(argv) {
     boardSync: false,
     boardSyncExplicit: false,
     boardSyncVariable: true,
+    labels: true,
     board: {},
     createProject: false,
     createProjectApproved: false,
@@ -106,6 +107,8 @@ export function parseInstallArguments(argv) {
     }
     else if (arg === '--board-sync-variable') options.boardSyncVariable = true;
     else if (arg === '--no-board-sync-variable') options.boardSyncVariable = false;
+    else if (arg === '--labels') options.labels = true;
+    else if (arg === '--no-labels') options.labels = false;
     else if (arg === '--project-owner') options.board.owner = argv[++index];
     else if (arg === '--project-number') options.board.number = argv[++index];
     else if (arg === '--create-project') {

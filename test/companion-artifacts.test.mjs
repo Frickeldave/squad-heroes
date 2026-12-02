@@ -96,7 +96,7 @@ test('issue template installs as Heroes Ticket, stays idempotent and respects lo
     const installed = readFileSync(path.join(root, target), 'utf8');
     assert.match(installed, /^name: Heroes Ticket$/mu);
     assert.match(installed, /^description: Standard ticket for heroes development tasks$/mu);
-    assert.match(installed, /^labels: \['go:no', 'squad', 'priority:p1', 'type:feature'\]$/mu);
+    assert.match(installed, /^labels: \['go:no', 'squad'\]$/mu);
     assert.doesNotMatch(installed, /CRAFT/iu);
     for (const id of ['goal', 'technical', 'acceptance_criteria', 'scope_out_of_scope', 'affected_components', 'open_questions', 'risk']) {
       assert.match(installed, new RegExp(`id: ${id}$`, 'mu'));

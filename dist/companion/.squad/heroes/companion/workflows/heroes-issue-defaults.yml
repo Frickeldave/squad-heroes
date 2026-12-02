@@ -1,0 +1,28 @@
+# <!-- squad-heroes:workflow:heroes-issue-defaults:begin -->
+name: Heroes issue defaults
+
+# An issue without any go:* label gets go:no ("not approved yet"). The issue form's `labels:` list only applies to issues
+# created through the web form; issues from `gh issue create`, the API or other tools arrive without it. ReqEng later
+# replaces go:no with go:needs-research, Tony (Lead) sets go:yes. Issues opened with the repository GITHUB_TOKEN (for example by
+# another workflow) do not trigger this workflow; create such issues with `--label go:no` yourself.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  default-go-label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add go:no when the issue has no go:* label
+        env:
+          GH_REPOSITORY_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
+        run: node scripts/heroes-issue-defaults.mjs
+# <!-- squad-heroes:workflow:heroes-issue-defaults:end -->

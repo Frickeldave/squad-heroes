@@ -141,10 +141,14 @@ export async function verifyDevServer({
   }
 }
 
-// Printed at the end of the verify phase of a kept attempt: how to play the generated game.
+// Printed at the end of the verify phase of a kept attempt: how to play the generated game. `npm install` is only mentioned
+// when package.json declares dependencies.
 export function playHint(lang, dir) {
+  let manifest = {};
+  try { manifest = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')); } catch { /* no manifest: plain hint */ }
+  const install = manifest.dependencies || manifest.devDependencies ? 'npm install && ' : '';
   if (lang === 'en') {
-    return [`Play the game: cd ${dir} && npm run dev`, `Then open http://localhost:${DEV_DEFAULT_PORT} in a browser (the command prints the URL; set PORT=… to change it).`];
+    return [`Play the game: cd ${dir} && ${install}npm run dev`, `Then open http://localhost:${DEV_DEFAULT_PORT} in a browser (the command prints the URL; set PORT=… to change it).`];
   }
-  return [`Spiel starten und spielen: cd ${dir} && npm run dev`, `Danach im Browser http://localhost:${DEV_DEFAULT_PORT} öffnen (die Ausgabe des Befehls nennt die URL; Port per PORT=… änderbar).`];
+  return [`Spiel starten und spielen: cd ${dir} && ${install}npm run dev`, `Danach im Browser http://localhost:${DEV_DEFAULT_PORT} öffnen (die Ausgabe des Befehls nennt die URL; Port per PORT=… änderbar).`];
 }

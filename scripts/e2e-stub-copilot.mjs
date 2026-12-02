@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { STUB_FILES, STUB_SCRIPTS, stubReadme } from './e2e-snake-stub.mjs';
+import { STUB_FILES, STUB_REQENG_COMMENT, STUB_SCRIPTS, stubReadme } from './e2e-snake-stub.mjs';
 
 const flow = process.env.E2E_STUB_FLOW;
 const issue = process.env.E2E_STUB_ISSUE;
@@ -19,7 +19,7 @@ if (process.argv.includes('--version')) { console.log('copilot-stub 0.0.0'); pro
 if (process.argv[2] === 'config' && process.argv[3] === 'model') process.exit(0);
 
 if (flow === 'reqeng') {
-  sh('gh', ['issue', 'comment', issue, '--body', 'Stub ReqEng: Anforderungen gelesen; keine offenen Fragen. Branch-Slug und Akzeptanzkriterien sind vorhanden.']);
+  sh('gh', ['issue', 'comment', issue, '--body', STUB_REQENG_COMMENT[process.env.E2E_STUB_LANG === 'en' ? 'en' : 'de']]);
 } else if (flow === 'work') {
   for (const [file, content] of Object.entries(STUB_FILES)) {
     mkdirSync(path.dirname(file), { recursive: true });

@@ -97,10 +97,12 @@ test('"continue anyway" is only offered after a failed check and is logged', asy
 });
 
 test('start-reqeng is verified by status, worktree and a changed issue', async () => {
-  const state = { status: 'Needs Research', exists: [], issue: { body: 'a', comments: 0 } };
+  const state = { status: 'Needs Research', labels: ['squad', 'go:no'], exists: [], issue: { body: 'a', comments: 0 } };
   const api = fakeApi(state);
   const step = buildStep('run-reqeng', view(), api);
   await step.prepare();
+  assert.match(await step.check(), /nicht genau das go-Label go:needs-research/u);
+  state.labels = ['squad', 'go:needs-research'];
   assert.match(await step.check(), /Worktree \/w\/demo\/demo_IS_7 fehlt/u);
   state.exists = ['/w/demo/demo_IS_7'];
   assert.match(await step.check(), /Weder Issue-Text noch Kommentare/u);

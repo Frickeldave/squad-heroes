@@ -211,3 +211,9 @@ test('flow prompts exist in de and en with the same structure and the fixed stat
     assert.match(text, /labels? never replace/iu);
   }
 });
+
+test('ReqEng replaces a new ticket\'s go:no by go:needs-research in one call, whatever the entry state', () => {
+  const calls = [];
+  gates.swapGoYesForNeedsResearch((args) => { calls.push(args.join(' ')); return ok(''); }, 5, ['squad', 'go:no']);
+  assert.deepEqual(calls, ['issue edit 5 --remove-label go:no --add-label go:needs-research']);
+});

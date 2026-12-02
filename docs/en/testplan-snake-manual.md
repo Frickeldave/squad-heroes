@@ -51,11 +51,14 @@ node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" \
   --conflict-policy merge --yes --dry-run
 ```
 
-Expected: compact plan without conflicts (including `scripts/start-work.mjs`, `.github/workflows/heroes-ci.yml`, `.squad/001/profile.json`), nothing written. Then repeat without `--dry-run` (for an existing Project use `--project-number N` instead of `--create-project`, plus `--adapt-project` if needed). Then files under `scripts/`, `.github/`, and `.squad/` exist, the Project exists, and the repository variable `HEROES_BOARD_SYNC=enabled` is set (without admin rights the installer stops with the manual command); a cyan TODO block ends the run. Commit and push:
+Expected: compact plan without conflicts (including `scripts/start-work.mjs`, `.github/workflows/heroes-ci.yml`, `.squad/001/profile.json`), nothing written. Then repeat without `--dry-run` (for an existing Project use `--project-number N` instead of `--create-project`, plus `--adapt-project` if needed). Then files under `scripts/`, `.github/`, and `.squad/` exist, the Project exists, and the repository variable `HEROES_BOARD_SYNC=enabled` is set (without admin rights the installer stops with the manual command); the installer also creates the missing Heroes labels (`squad`, `squad:<member>`, `go:no`, `go:needs-research`, `go:yes`, `release:yes`, `release:no`; `--no-labels` skips it); a cyan TODO block ends the run. Check: `gh label list --repo {owner}/squad-heroes-snake`. Commit and push:
 
 ```bash
 git add -A && git commit -m "Install squad-heroes" && git push
+gh run list --workflow heroes-configure.yml --repo {owner}/squad-heroes-snake
 ```
+
+Expected: the run of `heroes-configure.yml` (it runs on a push that changes `.squad/team.md` or the workflow) is green; it creates missing labels and checks the Project's status options. All seven Heroes labels exist.
 
 ## Project and board sync
 
@@ -73,13 +76,13 @@ Expected: the Project has the field `Status` with the eight options Backlog, Nee
 
 ```bash
 gh issue create --repo {owner}/squad-heroes-snake \
-  --title "Build browser-based Snake game" \
+  --title "[FEATURE] Browser-based Snake game" \
   --body-file {heroes-dir}/docs/en/testplan-snake-issue.md \
-  --label squad --label squad:<member> --assignee @me
+  --label squad --label squad:<member> --label go:no --assignee @me
 gh project item-add {project-number} --owner {owner} --url <issue-url>
 ```
 
-Expected: an open issue with `Branch-Slug (EN)`; remember the number as `{snake-issue}`. Board status `Backlog` (set by "Item added to project" once its target is configured).
+Expected: an open issue whose sections (`### Goal`, `### Technical description`, …) follow the template `.github/ISSUE_TEMPLATE/standard.yaml`, deliberately rough (acceptance criteria and open questions empty; Pepper clarifies them in the ReqEng run), with the label `go:no` (not approved); remember the number as `{snake-issue}`. An issue without any `go:*` label gets `go:no` from the `heroes-issue-defaults.yml` workflow (probe: `gh issue create --title test --body test`, then `gh issue view <n> --json labels` after a few seconds). Board status `Backlog` (set by "Item added to project" once its target is configured).
 
 ## Run the flows
 
@@ -87,13 +90,13 @@ Expected: an open issue with `Branch-Slug (EN)`; remember the number as `{snake-
 npm run start-reqeng IS{snake-issue}
 ```
 
-Expected: ReqEng questions are answered, status `Needs Research`. The dual approval follows: Tony (the Lead) sets the label `go:yes` once the requirements are clarified (by hand in the test: `gh issue edit {snake-issue} --add-label go:yes`), and a human sets the status `Ready to Implement`. `start-work` only starts with both (without `go:yes` it names the missing approval from Tony).
+Expected: ReqEng questions are answered, the specification is in the issue, status `Needs Research`, label `go:needs-research` (`start-reqeng` replaces `go:no`). The dual approval follows: Tony (the Lead) sets the label `go:yes` once the requirements are clarified (by hand in the test: `gh issue edit {snake-issue} --remove-label go:needs-research --add-label go:yes`), and a human sets the status `Ready to Implement`. `start-work` only starts with both (without `go:yes` it names the missing approval from Tony).
 
 ```bash
 npm run start-work IS{snake-issue}
 ```
 
-Gates: label `squad:<member>`, you are the sole assignee, status `Ready to Implement` (human), `Branch-Slug (EN)` in the issue, `go:yes` (Tony). Expected: branch `squad/{snake-issue}-<slug>`, worktree, draft PR with `Closes #{snake-issue}`, status `In Progress`. Implement and push. Then a human sets the release label (the release gate "Heroes release label" requires exactly one of `release:yes`/`release:no`; `start-work` opens the PR without a label; `release:no` requires the same `package.json` version as the merge base) and marks the PR ready (no longer a draft; the issue stays `In Progress`):
+Gates: label `squad:<member>`, you are the sole assignee, status `Ready to Implement` (human), `go:yes` (Tony); the branch slug comes from `Branch-Slug (EN)` in the issue, otherwise from the title. Expected: branch `squad/{snake-issue}-<slug>`, worktree, draft PR with `Closes #{snake-issue}`, status `In Progress`. Implement and push. Then a human sets the release label (the release gate "Heroes release label" requires exactly one of `release:yes`/`release:no`; `start-work` opens the PR without a label; `release:no` requires the same `package.json` version as the merge base) and marks the PR ready (no longer a draft; the issue stays `In Progress`):
 
 ```bash
 gh pr edit {snake-pr} --add-label release:no
@@ -117,12 +120,15 @@ Expected: after the merge the issue is automatically `In Review` (sync workflow,
 ## Verify Snake
 
 ```bash
-git clone {repo-url} snake-verify && cd snake-verify   # fresh clone instead of pulling in the main checkout (an untracked package-lock.json there would abort the pull)
-npm ci && npm test && npm run build
+git clone {repo-url} snake-verify && cd snake-verify   # fresh clone: independent of the local state
+npm ci && npm test
 npm run dev   # local development server, default port 5173
+cd {snake-dir} && git pull --ff-only origin main && npm run dev   # main checkout
 ```
 
-Expected: `src/snake.mjs` and `src/snake.test.mjs` are on `main`, tests green (seeded determinism, axis-aligned movement only, reversal blocked, growth and score, wall and self collision, restart without a second loop). `npm run dev` starts the server; open `http://localhost:5173` in a browser and briefly play (desktop and narrow window): controls, score, game over, restart, no console errors.
+Important: the flows do not update the main checkout. After `start-work` the game exists only in the worktree and on the branch, after the merge also on `origin/main`; without `git pull` the main checkout still shows the installer commit and `npm run dev` fails with `Missing script: "dev"`. The pull requires the checkout to be on `main` without changes to tracked files; an untracked `package-lock.json` left by a manual `npm install` aborts it (move it away, then pull).
+
+Expected: `package.json` on `main` has the scripts `dev` and `test`, tests green (scope and details are set by the specification from the ReqEng run). `npm run dev` starts the server; open `http://localhost:5173` in a browser and briefly play (desktop and narrow window): controls, score, game over, restart, no console errors.
 
 ## Cleanup
 

@@ -106,6 +106,7 @@ Every wizard question has a switch. In the wizard a switch skips its question; w
 | Adapt the Project's Status options | `--adapt-project` / `--no-adapt-project` |
 | Conflicts (one decision for all files) | `--conflict-policy merge`, `heroes`, `keep` or `cancel` |
 | Per-file conflict decisions | `--decisions FILE` (wins over `--conflict-policy` for the listed files) |
+| Heroes labels in the repository | created by default; `--no-labels` skips it |
 | Repository variable `HEROES_BOARD_SYNC=enabled` | set with board sync; `--no-board-sync-variable` skips it (`--board-sync-variable` is the default) |
 | Expected GitHub account (optional) | `--expected-github-account NAME` |
 | Final apply approvals | `--yes` (`-y`, `--approve-apply`) |
@@ -120,6 +121,8 @@ Without a TTY and without a required switch, the installer fails with an error t
 The installer contains no general migration logic, with one explicit exception: it removes the obsolete stock Squad workflows that Heroes supersedes (exact file names in `.github/workflows/`, no per-file prompt; plan, dry run and apply list every file; see [Workflows](workflows.md)). `--conflict-policy keep` keeps them, `cancel` aborts. An old `.squad/heroes.json` from earlier states must be deleted manually before installation. It never pushes; committing and pushing the generated files stays with the user.
 
 With board sync the installer also sets the repository variable `HEROES_BOARD_SYNC=enabled` (plan line "Set repository variable HEROES_BOARD_SYNC=enabled in owner/repo"), which the sync workflow needs. This needs repository admin rights; if `gh variable set` fails, the run stops with the manual command `gh variable set HEROES_BOARD_SYNC --body enabled --repo owner/repo`, and nothing else is changed. Use `--no-board-sync-variable` to set it yourself.
+
+After the files are written the installer creates the missing Heroes labels in the repository (`squad`, `squad:<member>` per roster row of `.squad/team.md`, `go:no`, `go:needs-research`, `go:yes`, `release:yes`, `release:no`; existing labels are never changed) and prints how many it created. This needs triage or write access; if it fails the installer only warns and names the fallback. `heroes-configure.yml` creates the same labels on the first push that contains `.squad/team.md` (or the workflow file) and on `gh workflow run heroes-configure.yml`; it needs `issues: write` (set in the workflow) and a first push. `--dry-run` creates no labels.
 
 At the end the installer prints a colored TODO block with the remaining manual steps (see [Configuration](configuration.md#board-sync)).
 

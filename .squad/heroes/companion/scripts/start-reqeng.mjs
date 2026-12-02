@@ -29,7 +29,7 @@ await runFlow(async () => {
   const slug = options.slug ?? workspace.extractBranchSlug(data.body) ?? workspace.proposeBranchSlug(data.title);
   if (options.plan) {
     log(`Requirements worktree ${workspace.canonicalWorktreePath(mainPath, 'issue', issue)}, tmux session ${session}${options.notmux ? ' (disabled)' : ''}.`);
-    if (gate.status === 'Ready to Implement') log('Labels go:yes -> go:needs-research (the approval is withdrawn).');
+    if (!gate.issue.labelNames.includes('go:needs-research')) log('Labels go:no/go:yes -> go:needs-research (requirements are being clarified; a given approval is withdrawn).');
     if (gate.write) log(`Status ${gate.status} -> ${gate.write}.`);
     return 0;
   }
@@ -39,9 +39,10 @@ await runFlow(async () => {
   const resolved = workspace.resolveIssueBranch({ issue, slug, base });
   const prepared = workspace.prepareWorktree({ kind: 'issue', number: issue, branch: resolved.branch, base });
   workspace.syncWithBase({ path: prepared.path, base });
-  if (gate.status === 'Ready to Implement') {
+  // ReqEng owns go:needs-research: go:no (new ticket) or go:yes (approval withdrawn after Ready to Implement) is replaced.
+  if (!gate.issue.labelNames.includes('go:needs-research') || gate.issue.labelNames.some((name) => name === 'go:yes' || name === 'go:no')) {
     swapGoYesForNeedsResearch(gh, issue, gate.issue.labelNames);
-    log('Labels go:yes -> go:needs-research (the approval is withdrawn).');
+    log('Labels go:no/go:yes -> go:needs-research (requirements are being clarified; a given approval is withdrawn).');
   }
   if (gate.write) {
     writeIssueStatus(gh, gate.item, gate.write);

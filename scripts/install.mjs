@@ -17,6 +17,7 @@ import { HeroesError, INCOMPATIBLE_SQUAD_EXIT } from '../src/errors.mjs';
 import {
   assertGithubAuthentication,
   assertStartupChecks,
+  ensureRepositoryLabels,
   assertReviewBaseline,
   discoverModels,
   detectBoardProjects,
@@ -45,6 +46,11 @@ function existingOptions(target) {
   const configPath = resolve(target ?? process.cwd(), '.squad/heroes.json');
   if (!existsSync(configPath)) return null;
   return JSON.parse(readFileSync(configPath, 'utf8'));
+}
+
+function readRoster(repoRoot) {
+  const roster = ['.squad/team.md', '.ai-team/team.md'].map((file) => resolve(repoRoot, file)).find(existsSync);
+  return roster ? readFileSync(roster, 'utf8') : '';
 }
 
 function wizardText(language, id) {
@@ -705,6 +711,13 @@ export async function main() {
       if (removedLines.length) process.stdout.write(`${removedLines.join('\n')}\n`);
       const message = translate(plan.config.language, 'apply_complete_result', { count: result.changed }).text;
       process.stdout.write(`${message}\n`);
+      if (options.labels !== false && plan.config.repository) {
+        const labels = ensureRepositoryLabels(plan.config.repository, readRoster(repoRoot), { terminalSession: terminal });
+        const language = plan.config.language;
+        const values = { repository: plan.config.repository, created: labels.created.length, existing: labels.existing.length, failed: labels.failed.join(', '), reason: labels.error ?? '' };
+        const key = labels.error ? 'labels_unreadable' : labels.failed.length ? 'labels_partial' : 'labels_ready';
+        process.stdout.write(`${translate(language, key, values).text}\n`);
+      }
       const todo = manualTodo(plan, plan.config.language, {
         language: plan.config.language,
         color: true,

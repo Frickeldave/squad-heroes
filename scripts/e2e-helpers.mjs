@@ -345,3 +345,50 @@ export async function waitForFreshReleaseRun({ run = defaultRun, repo, pr, branc
     await sleep(intervalMs);
   }
 }
+
+// Names from `gh label list --json name` that are not in `required`.
+export function missingLabels(listed, required) {
+  const present = new Set((Array.isArray(listed) ? listed : []).map((entry) => entry?.name));
+  return required.filter((name) => !present.has(name));
+}
+
+// Judges `gh run list --workflow heroes-configure.yml --json status,conclusion,databaseId`: null when the latest run is fine or
+// still running, a problem text when it failed. The workflow is the second way (besides the installer) labels get created.
+export function configureRunProblem(runs) {
+  const latest = Array.isArray(runs) ? runs[0] : null;
+  if (!latest) return null;
+  if (latest.status === 'completed' && latest.conclusion !== 'success') {
+    return `heroes-configure.yml (Lauf ${latest.databaseId}) endete mit "${latest.conclusion}"; Logs: gh run view ${latest.databaseId} --log-failed`;
+  }
+  return null;
+}
+
+// The user's main checkout is never updated by the flows: start-work and the merge happen on a branch in a worktree and on GitHub,
+// so the checkout still shows the "Install" commit (no `dev`/`test` scripts) and `npm run dev` fails with "Missing script: dev".
+// Fast-forwards it to origin/main when that is safe (on main, no tracked changes). Otherwise nothing is touched and the caller
+// prints `instructions`. Returns { pulled, reason, detail, instructions }.
+export function updateMainCheckout({ run = defaultRun, dir, branch = 'main', language = 'de' }) {
+  const git = (...args) => run('git', args, { cwd: dir });
+  const command = `cd ${dir} && git pull --ff-only origin ${branch}`;
+  const de = language !== 'en';
+  const current = git('rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
+  if (current !== branch) {
+    return { pulled: false, reason: 'branch', detail: current, instructions: de
+      ? `Der Haupt-Checkout steht auf "${current}", nicht auf ${branch}; er wurde nicht angefasst. Wechseln und aktualisieren: cd ${dir} && git switch ${branch} && git pull --ff-only origin ${branch}`
+      : `The main checkout is on "${current}", not ${branch}; it was left untouched. Switch and update: cd ${dir} && git switch ${branch} && git pull --ff-only origin ${branch}` };
+  }
+  const dirty = git('status', '--porcelain', '--untracked-files=no').stdout.trim();
+  if (dirty) {
+    return { pulled: false, reason: 'dirty', detail: dirty, instructions: de
+      ? `Der Haupt-Checkout hat lokale Änderungen an versionierten Dateien und wurde nicht angefasst. Sichern (git stash) und dann: ${command}`
+      : `The main checkout has local changes to tracked files and was left untouched. Stash them (git stash), then: ${command}` };
+  }
+  const pulled = git('pull', '--ff-only', 'origin', branch);
+  if (pulled.status !== 0) {
+    const detail = `${pulled.stderr}${pulled.stdout}`.trim().split('\n').slice(0, 4).join(' | ');
+    return { pulled: false, reason: 'pull-failed', detail, instructions: de
+      ? `git pull in ${dir} schlug fehl (${detail}). Meist liegt eine unversionierte Datei (z. B. package-lock.json aus einem manuellen npm install) im Weg: verschieben oder löschen, dann: ${command}`
+      : `git pull in ${dir} failed (${detail}). Usually an untracked file (for example package-lock.json from a manual npm install) is in the way: move or delete it, then: ${command}` };
+  }
+  return { pulled: true, reason: null, detail: pulled.stdout.trim().split('\n').at(-1) ?? '', instructions: null };
+}

@@ -91,13 +91,14 @@ const TEXT = {
       title: 'Workflow 1/3 starten: npm run start-reqeng',
       steps: (v) => [
         'Führe den Befehl aus. Es öffnet sich eine Copilot-Sitzung (Pepper, Requirements Engineering).',
-        'Beantworte die Fragen der Sitzung (Pepper gibt zu jeder Frage eine Empfehlung); die Spezifikation wird ins Issue geschrieben.',
+        'Das Ticket ist absichtlich grob (Ziel, Rahmen); Akzeptanzkriterien und offene Fragen fehlen. Pepper fragt sie ab – beantworte die Fragen der Sitzung (Pepper gibt zu jeder Frage eine Empfehlung); die Spezifikation wird ins Issue geschrieben.',
         'Beende die Sitzung (/exit oder Strg+C), dann hier Enter drücken.',
       ],
-      expected: (v) => `Worktree ${v.worktree}; Issue #${v.issue} enthält Fragenblock bzw. Spezifikation; Status bleibt „Needs Research“.`,
+      expected: (v) => `Worktree ${v.worktree}; Issue #${v.issue} enthält Fragenblock bzw. Spezifikation; Status „Needs Research“, Label go:needs-research (start-reqeng ersetzt go:no).`,
       why: 'start-reqeng prüft die Gates, richtet den Worktree ein und startet die Anforderungsarbeit. Das Starten des Flows ist ein Mensch-Schritt.',
-      verifies: 'Board-Status „Needs Research“, Worktree vorhanden, Issue-Text oder Kommentare gegenüber vorher geändert.',
+      verifies: 'Board-Status „Needs Research“, Label go:needs-research, Worktree vorhanden, Issue-Text oder Kommentare gegenüber vorher geändert.',
       problems: {
+        label: 'Das Issue trägt nicht genau das go-Label go:needs-research – start-reqeng ersetzt go:no dadurch.',
         worktree: (v) => `Worktree ${v.worktree} fehlt – wurde start-reqeng wirklich gestartet (siehe Fehlermeldung des Befehls)?`,
         unchanged: 'Weder Issue-Text noch Kommentare haben sich geändert – hat die Sitzung Fragen oder Spezifikation ins Issue geschrieben?',
       },
@@ -106,7 +107,7 @@ const TEXT = {
       title: 'Karte auf „Ready to Implement“ setzen (zweite Freigabe)',
       steps: (v) => [
         `Lies die Spezifikation im Issue: ${v.issueUrl}`,
-        'Das Label go:yes (erste Freigabe) wurde soeben vom Script in der Rolle von Tony (Lead) gesetzt – automatisiert, KEIN Mensch-Schritt. Tony setzt es im echten Ablauf, sobald die Anforderungen geklärt sind.',
+        'Das Label go:yes (erste Freigabe, ersetzt go:needs-research) wurde soeben vom Script in der Rolle von Tony (Lead) gesetzt – automatisiert, KEIN Mensch-Schritt. Tony setzt es im echten Ablauf, sobald die Anforderungen geklärt sind.',
         `Setze Issue #${v.issue} im Board von „Needs Research“ auf „Ready to Implement“: ${v.projectUrl ?? '(Project des Testrepos)'}`,
       ],
       expected: 'Label go:yes (von Tony) gesetzt und Board-Status „Ready to Implement“ (von dir).',
@@ -118,13 +119,13 @@ const TEXT = {
       title: 'Workflow 2/3 starten: npm run start-work',
       steps: () => [
         'Führe den Befehl aus. Das Script legt Branch, Worktree und Draft-PR an und setzt den Status auf „In Progress“.',
-        'Lass Copilot die Aufgabe in der Sitzung umsetzen (Snake inkl. Tests), committen und pushen.',
+        'Lass Copilot die Aufgabe in der Sitzung umsetzen (Snake inkl. Tests; `npm run dev` und `npm test` müssen funktionieren), committen und pushen. Das Spiel liegt danach NUR im Worktree und auf dem Branch – der Haupt-Checkout bekommt es erst nach dem Merge (Pull).',
         'Beende die Sitzung (/exit oder Strg+C), dann hier Enter drücken.',
         'Wichtig: Führe im Haupt-Checkout kein npm install aus (Lockfile würde dort untracked liegen und den späteren Pull von main blockieren); Abhängigkeiten gehören in den Worktree.',
       ],
       expected: (v) => `Branch squad/${v.issue}-<slug>, Worktree ${v.worktree}, offener Draft-PR mit „Closes #${v.issue}“, Status „In Progress“.`,
       why: 'start-work prüft die Gates (go:yes von Tony UND Status „Ready to Implement“ vom Menschen, alleiniger Assignee), setzt In Progress und startet die Umsetzung. Das Starten ist ein Mensch-Schritt.',
-      verifies: 'Board-Status „In Progress“, offener PR auf squad/<n>-…, Worktree vorhanden (danach: Snake-Dateien, npm test und npm run dev liefert die Spielseite).',
+      verifies: 'Board-Status „In Progress“, offener PR auf squad/<n>-…, Worktree vorhanden (danach: package.json-Scripts dev und test, npm test und npm run dev liefert die Spielseite – im Worktree).',
       problems: {
         pr: (v) => `Kein offener PR auf einem Branch squad/${v.issue}-… gefunden.`,
         worktree: (v) => `Worktree ${v.worktree} fehlt.`,
@@ -216,7 +217,7 @@ const TEXT = {
         `Merge (Squash) im Browser: ${v.prUrl} → „Squash and merge“.`,
         `Oder: gh pr merge ${v.pr} --repo ${v.slug} --squash${v.admin ? ' --admin' : ' (bei Branch-Schutz zusätzlich --admin)'}`,
       ],
-      expected: 'Der PR ist gemergt (MERGED), der Branch liegt in main.',
+      expected: 'Der PR ist gemergt (MERGED), der Branch liegt in main; danach holt das Script main in den Haupt-Checkout (git pull --ff-only), falls dieser sauber auf main steht.',
       why: 'Der Merge ist die menschliche Abnahme. Er löst den Sync-Workflow aus, der das Issue automatisch auf „In Review“ setzt (Vorstellung in der Review-Runde des Teams). „Done“ setzt danach ein Mensch.',
       verifies: 'PR-Status MERGED (danach wartet das Script auf den Lauf von heroes-sync-project-board.yml und erwartet „In Review“).',
       problems: { open: (v) => `Der PR ist ${v.state || 'nicht lesbar'}, erwartet MERGED.` },
@@ -282,13 +283,14 @@ const TEXT = {
       title: 'Start workflow 1/3: npm run start-reqeng',
       steps: () => [
         'Run the command. A Copilot session opens (Pepper, requirements engineering).',
-        'Answer the questions of the session (Pepper gives a recommendation for every question); the specification is written into the issue.',
+        'The ticket is deliberately rough (goal, frame); acceptance criteria and open questions are missing. Pepper asks for them – answer the questions of the session (Pepper gives a recommendation for every question); the specification is written into the issue.',
         'End the session (/exit or Ctrl+C), then press Enter here.',
       ],
-      expected: (v) => `Worktree ${v.worktree}; issue #${v.issue} contains the question block or specification; status stays "Needs Research".`,
+      expected: (v) => `Worktree ${v.worktree}; issue #${v.issue} contains the question block or specification; status "Needs Research", label go:needs-research (start-reqeng replaces go:no).`,
       why: 'start-reqeng checks the gates, sets up the worktree, and starts the requirements work. Starting the flow is a human step.',
-      verifies: 'Board status "Needs Research", worktree present, issue text or comments changed compared with before.',
+      verifies: 'Board status "Needs Research", label go:needs-research, worktree present, issue text or comments changed compared with before.',
       problems: {
+        label: 'The issue does not carry exactly the go label go:needs-research – start-reqeng replaces go:no with it.',
         worktree: (v) => `Worktree ${v.worktree} is missing – was start-reqeng really started (see the command's error message)?`,
         unchanged: 'Neither the issue text nor the comments changed – did the session write questions or the specification into the issue?',
       },
@@ -297,7 +299,7 @@ const TEXT = {
       title: 'Move the card to "Ready to Implement" (second approval)',
       steps: (v) => [
         `Read the specification in the issue: ${v.issueUrl}`,
-        'The label go:yes (first approval) was just set by the script in the role of Tony (the Lead) – automated, NOT a human step. In the real flow Tony sets it once the requirements are clarified.',
+        'The label go:yes (first approval, replaces go:needs-research) was just set by the script in the role of Tony (the Lead) – automated, NOT a human step. In the real flow Tony sets it once the requirements are clarified.',
         `Move issue #${v.issue} in the board from "Needs Research" to "Ready to Implement": ${v.projectUrl ?? '(project of the test repo)'}`,
       ],
       expected: 'Label go:yes set (by Tony) and board status "Ready to Implement" (by you).',
@@ -309,13 +311,13 @@ const TEXT = {
       title: 'Start workflow 2/3: npm run start-work',
       steps: () => [
         'Run the command. The script creates branch, worktree, and draft PR and sets the status to "In Progress".',
-        'Let Copilot implement the task in the session (Snake incl. tests), then commit and push.',
+        'Let Copilot implement the task in the session (Snake incl. tests; `npm run dev` and `npm test` must work), then commit and push. Afterwards the game exists ONLY in the worktree and on the branch – the main checkout gets it after the merge (pull).',
         'End the session (/exit or Ctrl+C), then press Enter here.',
         'Important: do not run npm install in the main checkout (the lockfile would sit there untracked and block the later pull of main); dependencies belong in the worktree.',
       ],
       expected: (v) => `Branch squad/${v.issue}-<slug>, worktree ${v.worktree}, open draft PR with "Closes #${v.issue}", status "In Progress".`,
       why: 'start-work checks the gates (go:yes from Tony AND status "Ready to Implement" from the human, sole assignee), sets In Progress, and starts the implementation. Starting it is a human step.',
-      verifies: 'Board status "In Progress", open PR on squad/<n>-…, worktree present (afterwards: Snake files, npm test, and npm run dev serves the game page).',
+      verifies: 'Board status "In Progress", open PR on squad/<n>-…, worktree present (afterwards: package.json scripts dev and test, npm test, and npm run dev serves the game page – in the worktree).',
       problems: {
         pr: (v) => `No open PR on a branch squad/${v.issue}-… found.`,
         worktree: (v) => `Worktree ${v.worktree} is missing.`,
@@ -407,7 +409,7 @@ const TEXT = {
         `Merge (squash) in the browser: ${v.prUrl} → "Squash and merge".`,
         `Or: gh pr merge ${v.pr} --repo ${v.slug} --squash${v.admin ? ' --admin' : ' (with branch protection add --admin)'}`,
       ],
-      expected: 'The PR is merged (MERGED), the branch is in main.',
+      expected: 'The PR is merged (MERGED), the branch is in main; afterwards the script pulls main into the main checkout (git pull --ff-only) if it is clean and on main.',
       why: 'The merge is the human acceptance. It triggers the sync workflow, which sets the issue to "In Review" automatically (presentation in the team\'s review round). A human then sets "Done".',
       verifies: 'PR state MERGED (afterwards the script waits for the run of heroes-sync-project-board.yml and expects "In Review").',
       problems: { open: (v) => `The PR is ${v.state || 'unreadable'}, expected MERGED.` },
@@ -499,6 +501,7 @@ export function buildStep(id, v, api) {
         prepare: async () => { baseline = await api.issue(); },
         check: () => first(
           () => statusProblem('Needs Research'),
+          async () => ((await api.labels()).filter((name) => name.startsWith('go:')).join() === 'go:needs-research' ? null : p(id, 'label')),
           () => (api.exists(view.worktree) ? null : p(id, 'worktree')),
           async () => {
             const now = await api.issue();

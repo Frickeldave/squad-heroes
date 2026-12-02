@@ -209,6 +209,16 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/scripts/heroes-issue-defaults",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-issue-defaults",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/scripts/heroes-labels",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-labels",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/scripts/reqeng-block",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/reqeng-block",
       "type": "template"
@@ -261,6 +271,11 @@
     {
       "source": "dist/companion/.squad/heroes/companion/workflows/heroes-configure.yml",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-configure.yml",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/workflows/heroes-issue-defaults.yml",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-issue-defaults.yml",
       "type": "template"
     },
     {
