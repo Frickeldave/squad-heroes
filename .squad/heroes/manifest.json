@@ -330,7 +330,7 @@
       "source": ".squad/heroes/companion/scripts/sync-go-labels.mjs",
       "target": ".squad/heroes/companion/scripts/sync-go-labels.mjs",
       "owner": "companion",
-      "sha256": "6e0b19a49ecfdd4a94e2f31900945c18736287ee75ba55ba788c14fd4c952a51"
+      "sha256": "0a50535ae5f601d6085566724541c46decf906f306ff4f6c363038a34aec0062"
     },
     {
       "id": ".squad:heroes:companion:scripts:sync-project-board.mjs",
@@ -365,7 +365,7 @@
       "source": ".squad/heroes/companion/workflows/heroes-ci.yml",
       "target": ".squad/heroes/companion/workflows/heroes-ci.yml",
       "owner": "companion",
-      "sha256": "90131184f64eabe2fb2df26e0c2a3690df02e9aac644d956fa788c7d698b9499"
+      "sha256": "8d7c9b4983b2ae07a7e4326a55dc10024721f9220b5211185fc4952bf02358fb"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-configure.yml",
@@ -379,7 +379,7 @@
       "source": ".squad/heroes/companion/workflows/heroes-go-label-sync.yml",
       "target": ".squad/heroes/companion/workflows/heroes-go-label-sync.yml",
       "owner": "companion",
-      "sha256": "9c2b8745c25e5a08d6d7c7d27fdbb2ac6a6c3fda62fdb7200f258a298c8c670e"
+      "sha256": "8357a1643f9fc3613b3dc75603da2a19a124dbce6886991e90e8d0a05b6e4071"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-issue-defaults.yml",

@@ -106,6 +106,11 @@ export function syncGoLabels({ gh, repository, owner, number, only = null, dryRu
     if (result.status !== 0) { summary.failed.push(`#${issue.number}: ${String(result.stderr).trim().split(/\r?\n/u)[0] || 'label edit failed'}`); continue; }
     summary.changed += 1;
   }
+  // A single-issue run (issue event) can find the issue not on the board yet (the item is added a moment after `opened`) or in another status.
+  if (only !== null && !summary.checked) {
+    const seen = issues.find((issue) => issue.number === only);
+    log(`#${only}: ${seen ? `status "${seen.status ?? '(unset)'}" is not mirrored` : 'not on the board (yet)'}; nothing to do.`);
+  }
   return summary;
 }
 

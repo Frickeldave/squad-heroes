@@ -218,13 +218,24 @@ test('board workflow and script are absent without opt-in and complete when enab
     assert.doesNotMatch(goSync.replace(/^#.*$/gmu, ''), /projects_v2_item/u);
     assert.match(goSync, /issues: write/u);
     assert.doesNotMatch(goSync, /pull-requests|contents: write/u);
-    assert.match(goSync, /concurrency:\n {2}group: heroes-go-label-sync\n {2}cancel-in-progress: false/u);
+    // Touching an issue starts the sync for that issue; a card move alone still creates no event (documented limitation).
+    assert.match(goSync, /^ {2}issues:\n {4}types: \[opened, edited, labeled, unlabeled, assigned, unassigned, reopened, milestoned, demilestoned\]$/mu);
+    assert.match(goSync, /^ {2}issue_comment:\n {4}types: \[created\]$/mu);
+    // One concurrency group per issue (a queued run for another issue must not replace this one), never cancelling a running sync.
+    assert.match(goSync, /concurrency:\n {2}group: heroes-go-label-sync-\$\{\{ github\.event\.issue\.number \|\| inputs\.issue \|\| 'all' \}\}\n {2}cancel-in-progress: false/u);
+    // Cheap job-level early exits: pull request comments, closed issues, go:yes, Dependabot, sync disabled.
+    const guard = goSync.slice(goSync.indexOf('    if: >-'), goSync.indexOf('    steps:'));
+    for (const part of ["vars.HEROES_BOARD_SYNC == 'enabled'", "github.actor != 'dependabot[bot]'", 'github.event.issue.pull_request == null', "github.event.issue.state == 'open'", "!contains(github.event.issue.labels.*.name, 'go:yes')"]) {
+      assert.ok(guard.includes(part), part);
+    }
+    assert.match(goSync, /HEROES_ISSUE_NUMBER: \$\{\{ github\.event\.issue\.number \|\| inputs\.issue \}\}/u);
+    // Label edits must keep using the repository token so they start no workflow (no loop).
+    assert.doesNotMatch(goSync, /GH_REPOSITORY_TOKEN: \$\{\{ secrets/u);
     assert.match(goSync, /vars\.HEROES_BOARD_SYNC == 'enabled'/u);
     assert.match(goSync, /GH_PROJECT_TOKEN: \$\{\{ secrets\.HEROES_PROJECT_TOKEN \}\}/u);
     assert.match(goSync, /GH_REPOSITORY_TOKEN: \$\{\{ github\.token \}\}/u);
     assert.match(goSync, /HEROES_PROJECT_OWNER: "owner"/u);
     assert.match(goSync, /HEROES_PROJECT_NUMBER: "7"/u);
-    assert.match(goSync, /HEROES_ISSUE_NUMBER: \$\{\{ inputs\.issue \}\}/u);
     assert.doesNotMatch(goSync, /\{\{\s*(projectOwner|projectNumber)/u);
     assert.match(goSync, /<!-- squad-heroes:workflow:heroes-go-label-sync:begin -->/u);
     assert.ok(existsSync(path.join(root, 'scripts/sync-go-labels.mjs')));
@@ -332,8 +343,20 @@ test('consumer CI caches npm only with a lockfile and falls back to npm install 
     assert.doesNotMatch(ci, /^\s*- run: npm ci\s*$/mu);
     const install = ci.slice(ci.indexOf('- name: Install dependencies'), ci.indexOf('npm run lint'));
     assert.match(install, /if \[ -f package-lock\.json \] \|\| \[ -f npm-shrinkwrap\.json \]; then\s+npm ci\s+else[\s\S]*\bnpm install\s+fi/u);
+    // A fresh consumer repo has no test script yet: npm test only runs when package.json defines one (no "Missing script: test" failure).
+    assert.doesNotMatch(ci, /^\s*- run: npm test\s*$/mu);
+    assert.match(ci, /scripts\?\.test \? 0 : 1\)'; then\s+npm test\s+else\s+echo '::notice::[^\n]*no "test" script[^\n]*\s+fi/u);
     assert.match(ci, /^# <!-- squad-heroes:workflow:heroes-ci:begin -->/mu);
     assert.match(ci, /^# <!-- squad-heroes:workflow:heroes-ci:end -->/mu);
+    // The rendered guard itself: only a package.json with a test script selects `npm test`.
+    const condition = /if (node -e '[^\n]*'); then/u.exec(ci)[1];
+    const probe = (packageJson) => {
+      write(root, 'package.json', JSON.stringify(packageJson));
+      return spawnSync('sh', ['-c', condition], { cwd: root }).status;
+    };
+    assert.equal(probe({ name: 'x', scripts: { dev: 'node .' } }), 1);
+    assert.equal(probe({ name: 'x' }), 1);
+    assert.equal(probe({ name: 'x', scripts: { test: 'node --test' } }), 0);
   } finally {
     cleanup(root);
   }

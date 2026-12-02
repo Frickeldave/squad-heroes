@@ -596,6 +596,30 @@ test('go-label sync dry-run, --issue filter and a failing issue behave as docume
   assert.deepEqual(failing.state.issues[2].labels, ['go:no']);
 });
 
+// An `issues` / `issue_comment` run passes only the touched issue (HEROES_ISSUE_NUMBER); the board status stays leading.
+test('go-label sync event run handles only the touched issue and mirrors the board over a contradicting human label', () => {
+  const items = [goItem(1, 'Backlog', ['go:needs-research', 'go:no']), goItem(2, 'Backlog', ['go:needs-research'])];
+  const issues = { 1: open('go:needs-research', 'go:no'), 2: open('go:needs-research') };
+  const first = runGoSync({ items, issues, env: { HEROES_ISSUE_NUMBER: '1', GITHUB_EVENT_NAME: 'issues' } });
+  assert.equal(first.result.status, 0, first.result.stderr);
+  assert.deepEqual(first.state.issues[1].labels, ['go:no']);
+  assert.deepEqual(first.state.issues[2].labels, ['go:needs-research']);
+  // A repeated touch writes nothing (idempotent, no flapping).
+  const again = runGoSync({ items, issues: first.state.issues, env: { HEROES_ISSUE_NUMBER: '1', GITHUB_EVENT_NAME: 'issue_comment' } });
+  assert.doesNotMatch(again.calls, /issue edit|label create/u);
+});
+
+test('go-label sync event run leaves a closed issue, go:yes and an issue without board status untouched without failing', () => {
+  const items = [goItem(1, 'Backlog', ['go:needs-research']), goItem(2, 'Needs Research', ['go:yes']), goItem(3, 'Backlog', [], { status: null }), goItem(4, 'Backlog', ['go:no'], { status: undefined })];
+  const issues = { 1: { state: 'CLOSED', labels: [{ name: 'go:needs-research' }] }, 2: open('go:yes'), 3: open(), 4: open('go:no') };
+  for (const [number, expected] of [[1, /closed issues are not touched/u], [2, /has go:yes/u], [3, /not mirrored/u], [4, /not mirrored/u], [5, /not on the board \(yet\); nothing to do/u]]) {
+    const { result, calls } = runGoSync({ items, issues, env: { HEROES_ISSUE_NUMBER: String(number), GITHUB_EVENT_NAME: 'issues' } });
+    assert.equal(result.status, 0, `${number}: ${result.stderr}`);
+    assert.doesNotMatch(calls, /issue edit|label create/u, `#${number}`);
+    assert.match(result.stdout, expected, `#${number}`);
+  }
+});
+
 test('go-label sync never writes the Project status and never sets or removes go:yes', async () => {
   const script = readFileSync(path.resolve(product, '.squad/heroes/companion/scripts/sync-go-labels.mjs'), 'utf8');
   assert.doesNotMatch(script, /item-edit|item-add|updateProjectV2|addProjectV2|mutation/u);

@@ -90,16 +90,17 @@ test('a board move waits for the human, then verifies the status and offers retr
   assert.match(moved.out.join('\n'), /Prüfung fehlgeschlagen[\s\S]*Prüfung bestanden/u);
 });
 
-test('the optional reverse board moves of the cosmetic go-label sync explain the workflow_dispatch and check the target status', async () => {
+test('the optional reverse board moves of the cosmetic go-label sync explain the touch / workflow_dispatch and check the target status', async () => {
   const state = { status: 'Needs Research' };
   const back = buildStep('board-backlog-again', view(), fakeApi(state));
-  assert.match(renderStep('de', back), /von „Needs Research“[\s\S]*auf „Backlog“[\s\S]*workflow_dispatch/u);
+  assert.match(renderStep('de', back), /von „Needs Research“[\s\S]*auf „Backlog“[\s\S]*Kartenzug allein löst keinen Sync aus[\s\S]*Kommentar[\s\S]*workflow_dispatch/u);
   assert.match(await back.check(), /erwartet „Backlog“/u);
   state.status = 'Backlog';
   assert.equal(await back.check(), null);
   const again = renderStep('en', buildStep('board-needs-research-again', view({ lang: 'en' }), fakeApi(state)));
-  assert.match(again, /from "Backlog"[\s\S]*to "Needs Research"[\s\S]*workflow_dispatch/u);
-  assert.match(renderStep('en', buildStep('board-needs-research', view({ lang: 'en' }), fakeApi(state))), /about every 15 minutes[\s\S]*workflow_dispatch/u);
+  assert.match(again, /from "Backlog"[\s\S]*to "Needs Research"[\s\S]*card move alone[\s\S]*comment[\s\S]*workflow_dispatch/u);
+  assert.match(renderStep('en', buildStep('board-needs-research', view({ lang: 'en' }), fakeApi(state))), /card move alone does not start the sync[\s\S]*touches the issue[\s\S]*workflow_dispatch/u);
+  assert.match(renderStep('de', buildStep('board-needs-research', view(), fakeApi(state))), /Kartenzug allein löst keinen Sync aus[\s\S]*fasst das Issue[\s\S]*Kommentar[\s\S]*workflow_dispatch/u);
 });
 
 test('"continue anyway" is only offered after a failed check and is logged', async () => {

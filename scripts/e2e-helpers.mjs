@@ -354,49 +354,67 @@ export function goLabelProblem(labelNames, expected) {
   return found.join() === expected ? null : `Das Issue trägt die go-Labels [${found.join(', ') || 'keins'}], erwartet genau ${expected}.`;
 }
 
-// Cosmetic go-label sync (heroes-go-label-sync.yml): GitHub Actions has no trigger for Project item changes, so the label only appears with
-// the next scheduled run (about every 15 minutes). The E2E starts the workflow itself (workflow_dispatch, only this issue), then polls the
-// labels. Returns null on success, otherwise a problem text. Idempotent: labels that are already right need no dispatch.
-export async function waitForGoLabel({ run = defaultRun, repo, issue, expected, sleep, timeoutMs = 300_000, intervalMs = 5000, now = Date.now, log = () => {} }) {
+export const GO_LABEL_TOUCH_COMMENT = 'Heroes E2E: Board-Status geändert; dieser Kommentar fasst das Issue an und löst den kosmetischen Label-Sync aus (kein Inhalt).';
+
+// Cosmetic go-label sync (heroes-go-label-sync.yml): a card move on the Project board creates no issue event, so nothing starts the sync by itself.
+// The E2E does what any real touch of the issue does: it posts a short comment with the E2E account's own token (events made with the repository
+// GITHUB_TOKEN would not start workflows, a user token does), which fires the `issue_comment` trigger for exactly this issue. If no run shows up
+// within `touchWaitMs` (or the comment cannot be posted) it falls back to workflow_dispatch and logs which path worked. Then it polls the labels.
+// Returns null on success, otherwise a problem text. Idempotent: labels that are already right need neither touch nor dispatch.
+export async function waitForGoLabel({ run = defaultRun, repo, issue, expected, sleep, timeoutMs = 300_000, touchWaitMs = 60_000, intervalMs = 5000, now = Date.now, log = () => {} }) {
   const readLabels = () => {
     const result = run('gh', ['issue', 'view', String(issue), '--repo', repo, '--json', 'labels']);
     try { return result.status === 0 ? JSON.parse(result.stdout || '{}').labels.map(({ name }) => name) : null; } catch { return null; }
   };
   const readRuns = () => {
-    const listed = run('gh', ['run', 'list', '--repo', repo, '--workflow', GO_LABEL_WORKFLOW, '--event', 'workflow_dispatch', '--limit', '10', '--json', 'databaseId,status,conclusion']);
+    const listed = run('gh', ['run', 'list', '--repo', repo, '--workflow', GO_LABEL_WORKFLOW, '--limit', '20', '--json', 'databaseId,status,conclusion,event']);
     try { return listed.status === 0 ? JSON.parse(listed.stdout || '[]') : []; } catch { return []; }
   };
   if (goLabelProblem(readLabels(), expected) === null) {
-    log(`  ${expected} ist bereits gesetzt (Label-Sync oder Flow war schneller); kein Workflow-Start nötig.`);
+    log(`  ${expected} ist bereits gesetzt (Label-Sync oder Flow war schneller); weder Touch noch Workflow-Start nötig.`);
     return null;
   }
-  const deadline = now() + timeoutMs;
-  // Runs older than this call (for example the previous dispatch of the same E2E) must not be mistaken for ours.
+  const startedAt = now();
+  const deadline = startedAt + timeoutMs;
+  // Runs older than this call (for example the previous touch of the same E2E) must not be mistaken for ours.
   const knownRunId = Math.max(0, ...readRuns().map((entry) => Number(entry.databaseId) || 0));
+  const touch = run('gh', ['issue', 'comment', String(issue), '--repo', repo, '--body', GO_LABEL_TOUCH_COMMENT]);
+  const touched = touch.status === 0;
+  if (!touched) log(`  Kommentar-Touch nicht möglich (${`${touch.stderr ?? ''}${touch.stdout ?? ''}`.trim().split('\n').pop() || 'unbekannter Fehler'}); Fallback auf workflow_dispatch.`);
+  else log('  Issue angefasst (Kommentar); der Trigger issue_comment startet den Label-Sync für genau dieses Issue.');
+  let path = touched ? 'touch' : 'dispatch';
   let dispatched = false;
   let dispatchError = '';
   let workflowRun = null;
   let settle = 0;
   for (;;) {
-    if (!dispatched) {
-      // Right after the push the workflow may not be registered yet; retry a few times.
+    const labels = readLabels();
+    if (goLabelProblem(labels, expected) === null) {
+      log(`  Pfad: ${path === 'touch' ? 'Kommentar-Touch (issue_comment-Trigger)' : 'workflow_dispatch (Fallback; ein Touch löste keinen Lauf aus oder war nicht möglich)'}.`);
+      return null;
+    }
+    workflowRun = readRuns().find((entry) => Number(entry.databaseId) > knownRunId) ?? workflowRun;
+    if (path === 'touch' && !workflowRun && now() - startedAt >= touchWaitMs) {
+      path = 'dispatch';
+      log(`  Der Touch hat binnen ${Math.round(touchWaitMs / 1000)} s keinen Lauf von ${GO_LABEL_WORKFLOW} erzeugt; Fallback auf workflow_dispatch.`);
+    }
+    if (path === 'dispatch' && !dispatched) {
+      // Right after the push the workflow may not be registered yet; retry on the next poll.
       const started = run('gh', ['workflow', 'run', GO_LABEL_WORKFLOW, '--repo', repo, '-f', `issue=${issue}`]);
       dispatched = started.status === 0;
       dispatchError = `${started.stderr ?? ''}${started.stdout ?? ''}`.trim().split('\n').pop();
-      if (dispatched) log(`  Workflow ${GO_LABEL_WORKFLOW} per workflow_dispatch gestartet (Zeitplan wäre erst in ~15 Minuten dran).`);
+      if (dispatched) log(`  Workflow ${GO_LABEL_WORKFLOW} per workflow_dispatch gestartet.`);
     }
-    const labels = readLabels();
-    if (goLabelProblem(labels, expected) === null) return null;
-    workflowRun = readRuns().find((entry) => Number(entry.databaseId) > knownRunId) ?? workflowRun;
-    if (workflowRun?.status === 'completed' && workflowRun.conclusion !== 'success') {
-      return `${GO_LABEL_WORKFLOW} (Lauf ${workflowRun.databaseId}) endete mit "${workflowRun.conclusion}"; Logs: gh run view ${workflowRun.databaseId} --repo ${repo} --log-failed (Secret HEROES_PROJECT_TOKEN und Variable HEROES_BOARD_SYNC=enabled prüfen).`;
+    if (workflowRun?.status === 'completed' && !['success', 'skipped'].includes(workflowRun.conclusion)) {
+      return `${GO_LABEL_WORKFLOW} (Lauf ${workflowRun.databaseId}, ${workflowRun.event ?? 'unbekanntes Ereignis'}) endete mit "${workflowRun.conclusion}"; Logs: gh run view ${workflowRun.databaseId} --repo ${repo} --log-failed (Secret HEROES_PROJECT_TOKEN und Variable HEROES_BOARD_SYNC=enabled prüfen).`;
     }
     // A successful run that left the labels wrong gets two more polls (API lag), then it is a real finding.
     if (workflowRun?.status === 'completed' && (settle += 1) > 2) {
-      return `${GO_LABEL_WORKFLOW} lief erfolgreich, aber ${goLabelProblem(labels, expected)} (hat das Issue go:yes? Das bleibt absichtlich unberührt; sonst Board-Status prüfen).`;
+      return `${GO_LABEL_WORKFLOW} lief ohne Fehler (Ergebnis: ${workflowRun.conclusion}), aber ${goLabelProblem(labels, expected)} (hat das Issue go:yes oder ist HEROES_BOARD_SYNC nicht „enabled“? Das bleibt dann absichtlich unberührt; sonst Board-Status prüfen).`;
     }
     if (now() >= deadline) {
-      return `${goLabelProblem(labels, expected)} ${dispatched ? `Lauf von ${GO_LABEL_WORKFLOW} nicht rechtzeitig fertig (${Math.round(timeoutMs / 1000)} s).` : `${GO_LABEL_WORKFLOW} ließ sich nicht starten (${dispatchError || 'unbekannter Fehler'}); ohne Dispatch käme der Zeitplan erst nach ~15 Minuten.`}`;
+      const reason = workflowRun || dispatched ? `Lauf von ${GO_LABEL_WORKFLOW} nicht rechtzeitig fertig (${Math.round(timeoutMs / 1000)} s).` : `Weder der Kommentar-Touch noch workflow_dispatch haben einen Lauf von ${GO_LABEL_WORKFLOW} erzeugt (${dispatchError || 'kein Fehler gemeldet'}); ohne Trigger käme erst der Zeitplan (~15 Minuten).`;
+      return `${goLabelProblem(labels, expected)} ${reason}`;
     }
     log(`  Warte auf ${expected} am Issue #${issue} …`);
     await sleep(intervalMs);

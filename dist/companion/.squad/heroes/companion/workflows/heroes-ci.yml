@@ -46,6 +46,12 @@ jobs:
       - run: npm run lint --if-present
       - run: npm run format:check --if-present
       - run: npm run typecheck --if-present
-      - run: npm test
+      - name: Run tests when package.json defines a test script
+        run: |
+          if node -e 'process.exit(require("./package.json").scripts?.test ? 0 : 1)'; then
+            npm test
+          else
+            echo '::notice::package.json has no "test" script yet, so no tests ran. Add one as soon as there is code to test.'
+          fi
       - run: npm run build --if-present
 # <!-- squad-heroes:workflow:heroes-ci:end -->

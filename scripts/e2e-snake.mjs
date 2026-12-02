@@ -153,10 +153,10 @@ async function assertStatus(ctx, expected, { wait = 0 } = {}) {
   say(`  ✔ Board-Status = ${expected}`);
 }
 
-// Cosmetic go-label sync (heroes-go-label-sync.yml): GitHub Actions cannot react to Project item changes, the workflow polls the board on a
-// schedule (about every 15 minutes). To avoid that wait the E2E dispatches it for this issue and polls the labels (see waitForGoLabel).
+// Cosmetic go-label sync (heroes-go-label-sync.yml): a card move alone creates no issue event, so the E2E touches the issue like a real user
+// would (short comment -> issue_comment trigger) or, failing that, dispatches the workflow, then polls the labels (see waitForGoLabel).
 async function verifyGoLabelSync(ctx, expected, transition) {
-  say(`  Label-Sync prüfen (${transition}): GitHub kennt keinen Actions-Trigger für Board-Änderungen; der Workflow läuft sonst nur alle ~15 Minuten – das Script startet ihn deshalb selbst (workflow_dispatch).`);
+  say(`  Label-Sync prüfen (${transition}): Ein Kartenzug allein löst keinen Sync aus (kein Issue-Ereignis); das Script fasst das Issue an (Kommentar, Trigger issue_comment) bzw. startet den Sync per workflow_dispatch.`);
   const problem = await waitForGoLabel({ run: (command, args) => main_run(ctx, command, args), repo: slug(ctx), issue: ctx.state.issue, expected, sleep, log: say });
   if (problem) throw new PhaseError(problem);
   say(`  ✔ Kosmetischer Label-Sync: ${transition} → ${expected} (ohne Wirkung auf Gates; go:yes bleibt unberührt).`);

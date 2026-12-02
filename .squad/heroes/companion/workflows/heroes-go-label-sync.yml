@@ -6,12 +6,24 @@ name: Heroes go-label sync
 # The script reads the Project and writes labels only; labels never drive the Status.
 #
 # Triggers: GitHub Actions has no trigger for Project (v2) item changes, for user Projects and for organization Projects alike
-# (`projects_v2_item` is only an organization webhook event). The workflow therefore polls: `schedule` mirrors the CURRENT
-# status of all open Backlog/Needs Research issues about every 15 minutes (GitHub's minimum is 5 minutes and runs can be
-# delayed or dropped under load; minutes are billed per run in private repositories), and `workflow_dispatch` runs it on demand.
+# (`projects_v2_item` is only an organization webhook event), so moving a card on the board creates NO event by itself. The sync
+# therefore runs whenever the ISSUE is touched, for exactly that issue: `issues` (opened, edited, labeled, unlabeled, assigned,
+# unassigned, reopened, milestoned, demilestoned) and `issue_comment` (created; pull request comments are skipped). The label then
+# follows the board status of the next touch. A pure card move still needs one of these: a touch of the issue, the `schedule`
+# (about every 15 minutes, a fallback that mirrors all open Backlog/Needs Research issues; GitHub's minimum is 5 minutes and runs
+# can be delayed or dropped under load; minutes are billed per run in private repositories) or `workflow_dispatch` on demand.
 # `repository_dispatch` (heroes-project-status-changed) accepts a forwarded organization `projects_v2_item` webhook payload
 # (changes.field_value.from/to) for an immediate update of that one issue; Heroes ships no relay for it.
+#
+# The board status is leading: a go:* label a human sets against the board (for example go:needs-research on a Backlog card) is
+# mirrored back (go:no). Label edits made here use the repository GITHUB_TOKEN and therefore start no workflow (no loop); the script
+# is idempotent, so a repeated or racing run writes nothing. Event runs read the Project with HEROES_PROJECT_TOKEN, which is
+# available for events of this repository (not for Dependabot actors); the job-level `if` ends the run before checkout and Node.
 on:
+  issues:
+    types: [opened, edited, labeled, unlabeled, assigned, unassigned, reopened, milestoned, demilestoned]
+  issue_comment:
+    types: [created]
   schedule:
     - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
@@ -30,14 +42,23 @@ permissions:
   contents: read
   issues: write
 
+# One group per issue, so a run for issue 5 never replaces the queued run for issue 6; schedule, full dispatch and relay share "all".
+# Runs are never cancelled in progress; of several queued runs for one issue only the newest stays (it reads the current board anyway).
 concurrency:
-  group: heroes-go-label-sync
+  group: heroes-go-label-sync-${{ github.event.issue.number || inputs.issue || 'all' }}
   cancel-in-progress: false
 
 jobs:
   sync:
     runs-on: ubuntu-latest
-    if: ${{ vars.HEROES_BOARD_SYNC == 'enabled' }}
+    timeout-minutes: 10
+    # Cheap early exits (no runner minutes beyond the skipped job): sync disabled, Dependabot actor, and for issue events: pull request
+    # comment, issue not open, or go:yes already present (Tony's approval is never touched).
+    if: >-
+      ${{ vars.HEROES_BOARD_SYNC == 'enabled' && github.actor != 'dependabot[bot]' &&
+      ((github.event_name != 'issues' && github.event_name != 'issue_comment') ||
+      (github.event.issue.pull_request == null && github.event.issue.state == 'open' &&
+      !contains(github.event.issue.labels.*.name, 'go:yes'))) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,7 +69,7 @@ jobs:
           GH_PROJECT_TOKEN: ${{ secrets.HEROES_PROJECT_TOKEN }}
           HEROES_PROJECT_OWNER: "{{projectOwner}}"
           HEROES_PROJECT_NUMBER: "{{projectNumber}}"
-          HEROES_ISSUE_NUMBER: ${{ inputs.issue }}
+          HEROES_ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue }}
         run: |
           test -n "$GH_REPOSITORY_TOKEN"
           test -n "$GH_PROJECT_TOKEN"
