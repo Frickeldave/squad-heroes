@@ -228,10 +228,14 @@ export function buildCopilotArgs(model, prompt) {
   return ['--agent', 'Squad', '--yolo', '--model', model, '-i', prompt];
 }
 
+// Exactly "true" makes Copilot trust the working directory for this process without prompting (so Ralph can start the flows unattended);
+// it loads the worktree's hooks, MCP servers, skills and plugins like --yolo allows every tool, and it never touches ~/.copilot/config.json.
+export const COPILOT_ENV = { COPILOT_ALLOW_ALL: 'true' };
+
 // Foreground launch inside the prepared worktree; returns the Copilot exit code instead of throwing.
 export function launchCopilot(model, prompt, options, { cwd, spawn = spawnSync } = {}) {
   if (options.plan) return { planned: true, code: 0 };
-  const result = spawn('copilot', buildCopilotArgs(model, prompt), { stdio: 'inherit', cwd });
+  const result = spawn('copilot', buildCopilotArgs(model, prompt), { stdio: 'inherit', cwd, env: { ...process.env, ...COPILOT_ENV } });
   return { planned: false, code: result.status ?? 1 };
 }
 
@@ -252,19 +256,19 @@ export function printHelp(usage) {
   console.log(`${usage}\n${FLOW_OPTIONS_HELP}`);
 }
 
-// Copilot asks for folder trust in every worktree (sibling folder, so no trusted parent applies); the flows never edit ~/.copilot/config.json.
+// The flows trust the worktree they created for this one Copilot process (COPILOT_ALLOW_ALL=true), so no folder-trust prompt can block an unattended start.
 export function trustFolderNotice(path, language = 'en') {
   if (language === 'de') {
     return [
-      `Hinweis: Copilot fragt gleich "Do you trust the files in this folder?" für ${path}.`,
-      'Wähle 1 (Yes, nur diese Sitzung) oder 2 (Yes, and remember: merkt sich genau diesen Worktree-Ordner in ~/.copilot/config.json, trustedFolders). Mit 3/Esc brichst du ab.',
-      'squad-heroes ändert diese Konfiguration nie selbst. Einen übergeordneten Ordner mit allen Worktrees einmalig zu vertrauen spart die Abfrage, gilt aber für alles darunter (Repo-Hooks, MCP-Server, Agents laufen mit deinen Rechten).',
+      `Sicherheitshinweis: Der Flow vertraut den Worktree ${path} für diese eine Copilot-Sitzung (COPILOT_ALLOW_ALL=true, keine Ordnervertrauen-Abfrage).`,
+      'Dadurch lädt Copilot Hooks, MCP-Server, Skills und Plugins dieses Worktrees (Hooks können Shell-Befehle ausführen), konsistent mit --yolo. Keine globale Konfigurationsänderung (~/.copilot/config.json bleibt unberührt).',
+      'Nur in von diesem Flow angelegten Worktrees des eigenen Repos verwenden; Branches und Hooks fremder Autoren vorher prüfen.',
     ];
   }
   return [
-    `Note: Copilot will now ask "Do you trust the files in this folder?" for ${path}.`,
-    'Choose 1 (Yes, this session only) or 2 (Yes, and remember: stores exactly this worktree folder in ~/.copilot/config.json, trustedFolders). 3/Esc aborts.',
-    'squad-heroes never edits that configuration itself. Trusting a parent folder that holds all worktrees once avoids the prompt, but covers everything below it (repo hooks, MCP servers and agents run with your rights).',
+    `Security note: the flow trusts the worktree ${path} for this one Copilot session (COPILOT_ALLOW_ALL=true, no folder-trust prompt).`,
+    'Copilot therefore loads the hooks, MCP servers, skills and plugins of this worktree (hooks can run shell commands), consistent with --yolo. No global configuration change (~/.copilot/config.json stays untouched).',
+    'Use it only in worktrees this flow created for your own repository; review branches and hooks from other authors first.',
   ];
 }
 
@@ -273,6 +277,7 @@ export function launchFlow({ model, prompt, options, session, path, workspace, s
   if (!options.plan) for (const line of trustFolderNotice(path, language)) log(line);
   const useTmux = !options.notmux && workspace.tmuxAvailable() && !process.env.TMUX;
   if (!useTmux) return launchCopilot(model, prompt, options, { cwd: path, spawn }).code;
-  const command = ['copilot', ...buildCopilotArgs(model, prompt)].map(workspace.shellQuote).join(' ');
+  const assignments = Object.entries(COPILOT_ENV).map(([key, value]) => `${key}=${value}`);
+  const command = ['env', ...assignments, 'copilot', ...buildCopilotArgs(model, prompt)].map(workspace.shellQuote).join(' ');
   return workspace.launchInTmux(session, path, command);
 }

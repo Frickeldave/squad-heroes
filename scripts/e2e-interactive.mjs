@@ -11,10 +11,10 @@ export const RELEASE_LABELS = ['release:yes', 'release:no'];
 
 export const REVIEW_SCRIPT = { reqeng: 'start-reqeng', work: 'start-work', review: 'start-review' };
 
-// Real Copilot asks for folder trust in every worktree (sibling folder); stubs never ask. Honest about the security trade-off of trusting a parent.
+// Real Copilot would ask for folder trust in every worktree; the flows set COPILOT_ALLOW_ALL=true for the process, so no confirmation is needed. Stubs never ask.
 const TRUST_NOTE = {
-  de: 'Copilot fragt beim Start „Do you trust the files in this folder?“ für den Worktree-Ordner (<repo>_IS_<n>): wähle 1 (nur diese Sitzung) oder 2 (merkt sich genau diesen Ordner in ~/.copilot/config.json; die Flows ändern diese Datei nie selbst). Alternativ einmalig den übergeordneten Ordner mit allen Worktrees vertrauen – das gilt dann aber auch für alles darunter (Repo-Hooks, MCP-Server, Agents laufen mit deinen Rechten). Der Startprompt wird als Argument übergeben, nicht per Tastatureingabe.',
-  en: 'Copilot asks "Do you trust the files in this folder?" for the worktree folder (<repo>_IS_<n>) on startup: choose 1 (this session only) or 2 (remembers exactly this folder in ~/.copilot/config.json; the flows never edit that file). Alternatively trust the parent folder holding all worktrees once – but that then covers everything below it (repo hooks, MCP servers and agents run with your rights). The start prompt is passed as an argument, not typed via keystrokes.',
+  de: 'Sicherheitshinweis: Der Flow vertraut den Worktree <repo>_IS_<n> für diese eine Copilot-Sitzung (COPILOT_ALLOW_ALL=true); es erscheint keine Ordnervertrauen-Abfrage, die Sitzung startet ohne Bestätigung. Copilot lädt dadurch Hooks, MCP-Server, Skills und Plugins des Worktrees (konsistent mit --yolo); ~/.copilot/config.json bleibt unberührt. Nur in vom Flow angelegten Worktrees des eigenen Repos verwenden.',
+  en: 'Security note: the flow trusts the worktree <repo>_IS_<n> for this one Copilot session (COPILOT_ALLOW_ALL=true); no folder-trust prompt appears, the session starts without confirmation. Copilot therefore loads the hooks, MCP servers, skills and plugins of the worktree (consistent with --yolo); ~/.copilot/config.json stays untouched. Use it only in worktrees the flow created for your own repository.',
 };
 export const trustNote = (lang, v) => (v.stage === 'stubs' ? [] : [TRUST_NOTE[lang]]);
 

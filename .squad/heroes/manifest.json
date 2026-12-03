@@ -260,7 +260,7 @@
       "source": ".squad/heroes/companion/scripts/flow-shared.mjs",
       "target": ".squad/heroes/companion/scripts/flow-shared.mjs",
       "owner": "companion",
-      "sha256": "cf48f2db5bcc1642d5358f9d3a5761e14facbb1694576e44cc16fe909120a11f"
+      "sha256": "c4d0e3731665b47e9bc28b212fd56c9bc33622520fe7f6e0032f15fa78838c0f"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-workspace.mjs",

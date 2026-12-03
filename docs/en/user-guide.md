@@ -113,7 +113,7 @@ Exit codes: `0` ok, `1` gate or runtime failure, `2` Squad version problem, `64`
 
 Worktrees sit beside the main checkout, never inside it. Reviews check out the exact PR head; a locally modified review worktree is not overwritten.
 
-**Folder trust:** Copilot asks `Do you trust the files in this folder?` in the new worktree (it is a sibling folder, so a trusted main checkout does not cover it). Choose 1 (this session only) or 2 (remembers exactly this folder in `~/.copilot/config.json`); the flows never edit that file and print a notice beforehand. Trusting the parent folder once avoids the prompt but covers everything below it. Details: [Installation](installation.md#copilot-folder-trust-worktrees).
+**Folder trust:** the flows launch Copilot with `COPILOT_ALLOW_ALL=true`, so the new worktree is trusted for this one session without a prompt (needed so Ralph can start them automatically). This loads the worktree's hooks, MCP servers, skills and plugins (consistent with `--yolo`) but changes no global configuration. Use it only in worktrees the flows created for your own repository. Details: [Installation](installation.md#copilot-folder-trust-worktrees).
 
 ## Labels
 

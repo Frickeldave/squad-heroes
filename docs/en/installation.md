@@ -91,12 +91,12 @@ Activation copies the bundled `.squad/heroes/001/` source into the consumer's `.
 
 ## Copilot folder trust (worktrees)
 
-On startup Copilot (interactive) asks `Do you trust the files in this folder?` for the worktree folder `<repo>_IS_<n>` or `<repo>_PR_<n>`. The worktree is a sibling of the main checkout, so a trusted main checkout does not cover it: the prompt appears in every new worktree.
+Copilot would ask `Do you trust the files in this folder?` on every start in the worktree folder `<repo>_IS_<n>` or `<repo>_PR_<n>` (a sibling of the main checkout). Because Ralph will start the flows automatically, no manual confirmation may be required: the flows therefore launch Copilot with `COPILOT_ALLOW_ALL=true` (as process environment in the foreground, as `env COPILOT_ALLOW_ALL=true copilot …` inside the command in tmux). According to the Copilot docs exactly this value trusts the working directory without a prompt; other truthy spellings (`1`, `yes`) only auto-approve tools. Verified in practice (Copilot 1.0.119, fresh folder and fresh `COPILOT_HOME`, tmux): without the variable "Confirm folder trust" appears (also with `--yolo`), with `COPILOT_ALLOW_ALL=true` it does not, with `COPILOT_ALLOW_ALL=1` it still does.
 
-- Option 1 trusts this session only; option 2 ("remember") writes exactly this folder to `trustedFolders` in `~/.copilot/config.json`; 3/Esc aborts.
-- The flows print a notice before starting and **never** edit the Copilot configuration themselves (the prompt is a security boundary: repo hooks, MCP servers and agents run with your rights). `--trust-folder` only applies to prompt mode (`-p`), but the flows start interactively (`-i`); `--add-dir` does not replace the prompt.
-- The start prompt is passed as an argument (not typed via tmux keystrokes). Whether Copilot holds it back until the prompt is answered has not been verified live; answer the prompt first.
-- Optionally, once: trust the parent folder that contains all repos and worktrees (subfolders are then covered). Security consequence: that applies to **everything** below it, including unreviewed repos cloned there later. This is a deliberate user decision, not something Heroes does for you.
+- **Security model:** the worktree is trusted for this one Copilot session only. Copilot thereby loads the worktree's hooks (including shell commands), MCP servers, skills and plugins, consistent with `--yolo` (all tools allowed). Use the flows only in worktrees they created themselves for your own repository, and review branches and hooks from other authors as well as prompt injection via issue/PR text before Ralph or you start them.
+- There is **no** global configuration change: `~/.copilot/config.json` (`trustedFolders`) stays untouched, nothing is remembered. The flows print a security note before starting.
+- The flows start interactively (`-i`), never with `-p`; `--trust-folder` (prompt mode only) and `--add-dir` are not involved.
+- One-time terminal dialogs of Copilot (e.g. "Set up terminal for multi-line input" in a fresh `COPILOT_HOME`) are independent of folder trust and belong to the user's own configuration.
 
 ## Fully automatic runs (CI, no TTY)
 

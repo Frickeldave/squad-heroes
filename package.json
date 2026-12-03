@@ -10,7 +10,7 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "e2e": "node scripts/e2e-snake.mjs",
-    "e2e:interactive": "node scripts/e2e-snake.mjs --interactive",
+    "e2e:interactive": "node scripts/e2e-snake.mjs --interactive --stage real --keep",
     "e2e:cleanup": "node scripts/e2e-cleanup.mjs",
     "check": "node scripts/generate-manifest.mjs && node scripts/validate-product.mjs && npm test && git diff --exit-code -- .squad/heroes/manifest.json",
     "manifest": "node scripts/generate-manifest.mjs",

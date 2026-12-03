@@ -177,20 +177,44 @@ test('launch runs Copilot in the worktree and --plan launches nothing', () => {
   assert.equal(calls.length, 1);
 });
 
-test('launch warns about the folder-trust prompt before starting (de/en), stays silent for --plan, and uses interactive mode (-i), not -p', () => {
+test('launch trusts the worktree for the Copilot process via COPILOT_ALLOW_ALL=true in the foreground and tmux paths, interactive (-i), no -p, no config writes', () => {
+  const calls = [];
+  const spawn = (command, args, options) => { calls.push({ command, args, options }); return { status: 0 }; };
+  const tmux = [];
+  const workspace = { tmuxAvailable: () => true, shellQuote: (value) => `'${value}'`, launchInTmux: (session, path, command) => { tmux.push({ session, path, command }); return 0; } };
+  const base = { model: 'm', prompt: 'p q', session: 'IS5', path: '/w/repo_IS_5', workspace, spawn, language: 'en', log: () => {} };
+  const previous = process.env.COPILOT_ALLOW_ALL;
+  process.env.COPILOT_ALLOW_ALL = '1';
+  try {
+    shared.launchFlow({ ...base, options: { notmux: true } });
+    assert.equal(calls[0].command, 'copilot');
+    assert.equal(calls[0].options.env.COPILOT_ALLOW_ALL, 'true');
+    assert.equal(calls[0].options.cwd, '/w/repo_IS_5');
+    const inherited = process.env.TMUX;
+    delete process.env.TMUX;
+    try { shared.launchFlow({ ...base, options: {} }); } finally { if (inherited !== undefined) process.env.TMUX = inherited; }
+  } finally {
+    if (previous === undefined) delete process.env.COPILOT_ALLOW_ALL; else process.env.COPILOT_ALLOW_ALL = previous;
+  }
+  assert.equal(calls.length, 1);
+  assert.equal(tmux[0].command, "'env' 'COPILOT_ALLOW_ALL=true' 'copilot' '--agent' 'Squad' '--yolo' '--model' 'm' '-i' 'p q'");
+  assert.deepEqual(shared.buildCopilotArgs('m', 'p').filter((arg) => ['-p', '--prompt', '--trust-folder'].includes(arg)), []);
+  assert.deepEqual(shared.COPILOT_ENV, { COPILOT_ALLOW_ALL: 'true' });
+});
+
+test('launch prints a security note (de/en) about the one-session worktree trust and stays silent for --plan', () => {
   const spawn = () => ({ status: 0 });
   const workspace = { tmuxAvailable: () => false, shellQuote: String, launchInTmux: () => 0 };
-  const lines = [];
-  shared.launchFlow({ model: 'm', prompt: 'p', options: { notmux: true }, session: 'IS5', path: '/w/repo_IS_5', workspace, spawn, language: 'en', log: (line) => lines.push(line) });
-  assert.match(lines.join('\n'), /Do you trust the files in this folder\?" for \/w\/repo_IS_5/u);
-  assert.match(lines.join('\n'), /1 .*2 .*trustedFolders.*never edits/su);
-  const german = [];
-  shared.launchFlow({ model: 'm', prompt: 'p', options: { notmux: true }, session: 'IS5', path: '/w/repo_IS_5', workspace, spawn, language: 'de', log: (line) => german.push(line) });
-  assert.match(german.join('\n'), /Wähle 1 .*2 .*trustedFolders.*nie selbst/su);
+  const run = (extra) => { const lines = []; shared.launchFlow({ model: 'm', prompt: 'p', options: { notmux: true }, session: 'IS5', path: '/w/repo_IS_5', workspace, spawn, log: (line) => lines.push(line), ...extra }); return lines.join('\n'); };
+  const english = run({ language: 'en' });
+  assert.match(english, /trusts the worktree \/w\/repo_IS_5 for this one Copilot session \(COPILOT_ALLOW_ALL=true[\s\S]*hooks, MCP servers[\s\S]*untouched/u);
+  assert.doesNotMatch(english, /Choose 1|option 2/iu);
+  const german = run({ language: 'de' });
+  assert.match(german, /vertraut den Worktree \/w\/repo_IS_5 für diese eine Copilot-Sitzung[\s\S]*Hooks, MCP-Server[\s\S]*unberührt/u);
+  assert.doesNotMatch(german, /Wähle 1/u);
   const planned = [];
   shared.launchFlow({ model: 'm', prompt: 'p', options: { plan: true }, session: 'IS5', path: '/w', workspace, spawn, log: (line) => planned.push(line) });
   assert.deepEqual(planned, []);
-  assert.deepEqual(shared.buildCopilotArgs('m', 'p').filter((arg) => ['-p', '--prompt', '--trust-folder'].includes(arg)), []);
 });
 
 test('review gate demands matching branch, non-author reviewer, and In Progress linked issue', () => {

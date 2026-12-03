@@ -91,12 +91,12 @@ Der Plugin-Bestand unter `.squad/heroes/001/` wird beim Aktivieren als lokale Pr
 
 ## Copilot-Ordnervertrauen (Worktrees)
 
-Beim Start fragt Copilot (interaktiv) `Do you trust the files in this folder?` für den Worktree-Ordner `<repo>_IS_<n>` bzw. `<repo>_PR_<n>`. Der Worktree ist ein Geschwisterordner des Haupt-Checkouts, daher gilt ein vertrauter Haupt-Checkout nicht für ihn: die Abfrage kommt in jedem neuen Worktree.
+Copilot würde im Worktree-Ordner `<repo>_IS_<n>` bzw. `<repo>_PR_<n>` (Geschwisterordner des Haupt-Checkouts) bei jedem Start `Do you trust the files in this folder?` fragen. Da Ralph die Flows künftig automatisch startet, darf keine manuelle Bestätigung nötig sein: die Flows starten Copilot daher mit `COPILOT_ALLOW_ALL=true` (im Vordergrund als Prozess-Umgebung, in tmux als `env COPILOT_ALLOW_ALL=true copilot …` im Kommando). Laut Copilot-Doku vertraut genau dieser Wert den Arbeitsordner ohne Abfrage; andere „wahre“ Schreibweisen (`1`, `yes`) genehmigen nur Tools. Praktisch geprüft (Copilot 1.0.119, frischer Ordner und frisches `COPILOT_HOME`, tmux): ohne die Variable erscheint „Confirm folder trust“ (auch mit `--yolo`), mit `COPILOT_ALLOW_ALL=true` nicht, mit `COPILOT_ALLOW_ALL=1` weiterhin.
 
-- Option 1 vertraut nur diese Sitzung; Option 2 („remember“) schreibt genau diesen Ordner in `trustedFolders` in `~/.copilot/config.json`; 3/Esc bricht ab.
-- Die Flows zeigen vor dem Start einen Hinweis und ändern die Copilot-Konfiguration **nie** selbst (die Abfrage ist eine Sicherheitsgrenze: Repo-Hooks, MCP-Server und Agents laufen mit deinen Rechten). `--trust-folder` gilt nur im Prompt-Modus (`-p`), die Flows starten aber interaktiv (`-i`); `--add-dir` ersetzt die Abfrage nicht.
-- Der Startprompt wird als Argument übergeben (nicht per tmux-Tastatureingabe). Ob Copilot ihn bis zur Antwort auf die Abfrage zurückhält, wurde nicht live geprüft; antworte zuerst auf die Abfrage.
-- Optional einmalig: den übergeordneten Ordner vertrauen, der alle Repos und Worktrees enthält (Unterordner sind dann abgedeckt). Sicherheitsfolge: das gilt für **alles** darunter, auch für später dort geklonte, nicht geprüfte Repos. Das ist eine bewusste Entscheidung des Nutzers, nichts, was Heroes für dich tut.
+- **Sicherheitsmodell:** Der Worktree wird nur für diese eine Copilot-Sitzung vertraut. Copilot lädt dadurch Hooks (auch Shell-Befehle), MCP-Server, Skills und Plugins des Worktrees, konsistent mit `--yolo` (alle Tools erlaubt). Verwende die Flows nur in Worktrees, die sie selbst für dein eigenes Repo angelegt haben, und prüfe Branches und Hooks fremder Autoren sowie Prompt-Injection über Issue-/PR-Text, bevor Ralph oder du sie startest.
+- Es gibt **keine** globale Konfigurationsänderung: `~/.copilot/config.json` (`trustedFolders`) bleibt unberührt, es wird nichts gemerkt. Die Flows zeigen vor dem Start einen Sicherheitshinweis.
+- Die Flows starten interaktiv (`-i`), nie mit `-p`; `--trust-folder` (nur Prompt-Modus) und `--add-dir` sind nicht beteiligt.
+- Einmalige Terminal-Dialoge von Copilot (z. B. „Set up terminal for multi-line input“ in einem frischen `COPILOT_HOME`) sind unabhängig vom Ordnervertrauen und gehören zur Nutzer-Konfiguration.
 
 ## Vollautomatische Läufe (CI, ohne TTY)
 

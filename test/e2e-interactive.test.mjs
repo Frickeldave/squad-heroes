@@ -71,11 +71,15 @@ test('flow commands are the exact npm scripts; stubs add the stub environment, r
   assert.match(stub, /PATH="\/w\/demo\/stub-bin:\$PATH" E2E_STUB_FLOW=work E2E_STUB_ISSUE=7 E2E_STUB_PR=9 npm run start-work -- --notmux --noprompt IS7$/u);
 });
 
-test('real-stage start pauses warn about the Copilot folder-trust prompt (options 1/2, parent folder trade-off); stubs do not', () => {
+test('real-stage start pauses state the automatic worktree trust (COPILOT_ALLOW_ALL=true, no prompt, no option 1/2); stubs do not', () => {
   for (const id of ['run-reqeng', 'run-work', 'run-review']) {
-    assert.match(renderStep('de', buildStep(id, view(), fakeApi())), /Do you trust the files in this folder\?[\s\S]*wähle 1[\s\S]*2[\s\S]*~\/\.copilot\/config\.json[\s\S]*nie selbst[\s\S]*übergeordneten Ordner[\s\S]*Repo-Hooks/u, id);
-    assert.match(renderStep('en', buildStep(id, view({ lang: 'en' }), fakeApi())), /choose 1[\s\S]*2[\s\S]*never edit[\s\S]*parent folder[\s\S]*repo hooks/u, id);
-    assert.doesNotMatch(renderStep('de', buildStep(id, view({ stage: 'stubs' }), fakeApi())), /Do you trust/u, id);
+    const german = renderStep('de', buildStep(id, view(), fakeApi()));
+    assert.match(german, /Sicherheitshinweis: Der Flow vertraut den Worktree[\s\S]*COPILOT_ALLOW_ALL=true[\s\S]*keine Ordnervertrauen-Abfrage[\s\S]*Hooks, MCP-Server[\s\S]*unberührt/u, id);
+    assert.doesNotMatch(german, /wähle 1|Option 1|Do you trust/iu, id);
+    const english = renderStep('en', buildStep(id, view({ lang: 'en' }), fakeApi()));
+    assert.match(english, /Security note: the flow trusts the worktree[\s\S]*COPILOT_ALLOW_ALL=true[\s\S]*no folder-trust prompt[\s\S]*hooks, MCP servers[\s\S]*untouched/u, id);
+    assert.doesNotMatch(english, /choose 1|option 1|Do you trust/iu, id);
+    assert.doesNotMatch(renderStep('de', buildStep(id, view({ stage: 'stubs' }), fakeApi())), /COPILOT_ALLOW_ALL/u, id);
   }
 });
 

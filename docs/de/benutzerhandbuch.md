@@ -113,7 +113,7 @@ Exit-Codes: `0` ok, `1` Gate- oder Laufzeitfehler, `2` Squad-Versionsproblem, `6
 
 Die Worktrees stehen neben dem Haupt-Checkout, nie darin. Reviews prüfen den exakten PR-Head; ein lokal geänderter Review-Worktree wird nicht überschrieben.
 
-**Ordnervertrauen:** Copilot fragt im neuen Worktree `Do you trust the files in this folder?` (der Worktree ist ein Geschwisterordner, ein vertrauter Haupt-Checkout gilt nicht). Wähle 1 (nur diese Sitzung) oder 2 (merkt sich genau diesen Ordner in `~/.copilot/config.json`); die Flows ändern diese Datei nie selbst und zeigen vorab einen Hinweis. Den übergeordneten Ordner einmalig zu vertrauen spart die Abfrage, gilt aber für alles darunter. Details: [Installation](installation.md#copilot-ordnervertrauen-worktrees).
+**Ordnervertrauen:** Die Flows starten Copilot mit `COPILOT_ALLOW_ALL=true`; dadurch wird der neue Worktree für diese eine Sitzung ohne Abfrage vertraut (wichtig, damit Ralph sie automatisch starten kann). Das lädt Hooks, MCP-Server, Skills und Plugins des Worktrees (konsistent mit `--yolo`), ändert aber keine globale Konfiguration. Nur in von den Flows angelegten Worktrees des eigenen Repos verwenden. Details: [Installation](installation.md#copilot-ordnervertrauen-worktrees).
 
 ## Labels
 
