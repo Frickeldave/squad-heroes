@@ -113,6 +113,8 @@ Exit-Codes: `0` ok, `1` Gate- oder Laufzeitfehler, `2` Squad-Versionsproblem, `6
 
 Die Worktrees stehen neben dem Haupt-Checkout, nie darin. Reviews prüfen den exakten PR-Head; ein lokal geänderter Review-Worktree wird nicht überschrieben.
 
+**Ordnervertrauen:** Copilot fragt im neuen Worktree `Do you trust the files in this folder?` (der Worktree ist ein Geschwisterordner, ein vertrauter Haupt-Checkout gilt nicht). Wähle 1 (nur diese Sitzung) oder 2 (merkt sich genau diesen Ordner in `~/.copilot/config.json`); die Flows ändern diese Datei nie selbst und zeigen vorab einen Hinweis. Den übergeordneten Ordner einmalig zu vertrauen spart die Abfrage, gilt aber für alles darunter. Details: [Installation](installation.md#copilot-ordnervertrauen-worktrees).
+
 ## Labels
 
 - `squad:<member>`: verantwortliches Teammitglied (Pflicht für `start-work`); `squad`: Triage-Eingang. Nichts vergibt `squad:<member>` automatisch: die Standard-Triage-Workflows von Squad entfernt der Installer, ein Mensch setzt das Label (`start-reqeng` schlägt das Mitglied vor).

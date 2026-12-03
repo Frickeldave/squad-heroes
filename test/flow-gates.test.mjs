@@ -177,6 +177,22 @@ test('launch runs Copilot in the worktree and --plan launches nothing', () => {
   assert.equal(calls.length, 1);
 });
 
+test('launch warns about the folder-trust prompt before starting (de/en), stays silent for --plan, and uses interactive mode (-i), not -p', () => {
+  const spawn = () => ({ status: 0 });
+  const workspace = { tmuxAvailable: () => false, shellQuote: String, launchInTmux: () => 0 };
+  const lines = [];
+  shared.launchFlow({ model: 'm', prompt: 'p', options: { notmux: true }, session: 'IS5', path: '/w/repo_IS_5', workspace, spawn, language: 'en', log: (line) => lines.push(line) });
+  assert.match(lines.join('\n'), /Do you trust the files in this folder\?" for \/w\/repo_IS_5/u);
+  assert.match(lines.join('\n'), /1 .*2 .*trustedFolders.*never edits/su);
+  const german = [];
+  shared.launchFlow({ model: 'm', prompt: 'p', options: { notmux: true }, session: 'IS5', path: '/w/repo_IS_5', workspace, spawn, language: 'de', log: (line) => german.push(line) });
+  assert.match(german.join('\n'), /Wähle 1 .*2 .*trustedFolders.*nie selbst/su);
+  const planned = [];
+  shared.launchFlow({ model: 'm', prompt: 'p', options: { plan: true }, session: 'IS5', path: '/w', workspace, spawn, log: (line) => planned.push(line) });
+  assert.deepEqual(planned, []);
+  assert.deepEqual(shared.buildCopilotArgs('m', 'p').filter((arg) => ['-p', '--prompt', '--trust-folder'].includes(arg)), []);
+});
+
 test('review gate demands matching branch, non-author reviewer, and In Progress linked issue', () => {
   const pr = { number: 9, state: 'OPEN', isDraft: false, isCrossRepository: false, headRefName: 'squad/5-x', headRefOid: 'a'.repeat(40), baseRefName: 'main', closingIssuesReferences: [{ number: 5 }], url: 'u', author: { login: 'dev' }, reviewRequests: [{ login: 'me' }], reviews: [] };
   const make = (overrides = {}, status = 'In Progress') => {

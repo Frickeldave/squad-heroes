@@ -252,8 +252,25 @@ export function printHelp(usage) {
   console.log(`${usage}\n${FLOW_OPTIONS_HELP}`);
 }
 
+// Copilot asks for folder trust in every worktree (sibling folder, so no trusted parent applies); the flows never edit ~/.copilot/config.json.
+export function trustFolderNotice(path, language = 'en') {
+  if (language === 'de') {
+    return [
+      `Hinweis: Copilot fragt gleich "Do you trust the files in this folder?" für ${path}.`,
+      'Wähle 1 (Yes, nur diese Sitzung) oder 2 (Yes, and remember: merkt sich genau diesen Worktree-Ordner in ~/.copilot/config.json, trustedFolders). Mit 3/Esc brichst du ab.',
+      'squad-heroes ändert diese Konfiguration nie selbst. Einen übergeordneten Ordner mit allen Worktrees einmalig zu vertrauen spart die Abfrage, gilt aber für alles darunter (Repo-Hooks, MCP-Server, Agents laufen mit deinen Rechten).',
+    ];
+  }
+  return [
+    `Note: Copilot will now ask "Do you trust the files in this folder?" for ${path}.`,
+    'Choose 1 (Yes, this session only) or 2 (Yes, and remember: stores exactly this worktree folder in ~/.copilot/config.json, trustedFolders). 3/Esc aborts.',
+    'squad-heroes never edits that configuration itself. Trusting a parent folder that holds all worktrees once avoids the prompt, but covers everything below it (repo hooks, MCP servers and agents run with your rights).',
+  ];
+}
+
 // Launches Copilot in the prepared worktree: tmux session by default, foreground with --notmux or without tmux.
-export function launchFlow({ model, prompt, options, session, path, workspace, spawn }) {
+export function launchFlow({ model, prompt, options, session, path, workspace, spawn, language, log = console.error }) {
+  if (!options.plan) for (const line of trustFolderNotice(path, language)) log(line);
   const useTmux = !options.notmux && workspace.tmuxAvailable() && !process.env.TMUX;
   if (!useTmux) return launchCopilot(model, prompt, options, { cwd: path, spawn }).code;
   const command = ['copilot', ...buildCopilotArgs(model, prompt)].map(workspace.shellQuote).join(' ');

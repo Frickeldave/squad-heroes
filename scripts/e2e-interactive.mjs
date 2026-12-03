@@ -11,6 +11,13 @@ export const RELEASE_LABELS = ['release:yes', 'release:no'];
 
 export const REVIEW_SCRIPT = { reqeng: 'start-reqeng', work: 'start-work', review: 'start-review' };
 
+// Real Copilot asks for folder trust in every worktree (sibling folder); stubs never ask. Honest about the security trade-off of trusting a parent.
+const TRUST_NOTE = {
+  de: 'Copilot fragt beim Start „Do you trust the files in this folder?“ für den Worktree-Ordner (<repo>_IS_<n>): wähle 1 (nur diese Sitzung) oder 2 (merkt sich genau diesen Ordner in ~/.copilot/config.json; die Flows ändern diese Datei nie selbst). Alternativ einmalig den übergeordneten Ordner mit allen Worktrees vertrauen – das gilt dann aber auch für alles darunter (Repo-Hooks, MCP-Server, Agents laufen mit deinen Rechten). Der Startprompt wird als Argument übergeben, nicht per Tastatureingabe.',
+  en: 'Copilot asks "Do you trust the files in this folder?" for the worktree folder (<repo>_IS_<n>) on startup: choose 1 (this session only) or 2 (remembers exactly this folder in ~/.copilot/config.json; the flows never edit that file). Alternatively trust the parent folder holding all worktrees once – but that then covers everything below it (repo hooks, MCP servers and agents run with your rights). The start prompt is passed as an argument, not typed via keystrokes.',
+};
+export const trustNote = (lang, v) => (v.stage === 'stubs' ? [] : [TRUST_NOTE[lang]]);
+
 // Pause points per phase in order (conditional ones are marked in the phase code of e2e-snake.mjs).
 // With a reviewer account: accept-invitation, run-review, approve-pr (stubs approve themselves). Without: run-review-refused, review-comment.
 // view-labels (Labels visible) and board-in-review (sync fallback) only appear when their automatic check fails.
@@ -94,6 +101,7 @@ const TEXT = {
       title: 'Workflow 1/3 starten: npm run start-reqeng',
       steps: (v) => [
         'Führe den Befehl aus. Es öffnet sich eine Copilot-Sitzung (Pepper, Requirements Engineering).',
+        ...trustNote('de', v),
         'Das Ticket ist absichtlich grob (Ziel, Rahmen); Akzeptanzkriterien und offene Fragen fehlen. Pepper fragt sie ab – beantworte die Fragen der Sitzung (Pepper gibt zu jeder Frage eine Empfehlung); die Spezifikation wird ins Issue geschrieben.',
         'Beende die Sitzung (/exit oder Strg+C), dann hier Enter drücken.',
       ],
@@ -120,8 +128,9 @@ const TEXT = {
     },
     'run-work': {
       title: 'Workflow 2/3 starten: npm run start-work',
-      steps: () => [
+      steps: (v) => [
         'Führe den Befehl aus. Das Script legt Branch, Worktree und Draft-PR an und setzt den Status auf „In Progress“.',
+        ...trustNote('de', v),
         'Lass Copilot die Aufgabe in der Sitzung umsetzen (Snake inkl. Tests; `npm run dev` und `npm test` müssen funktionieren), committen und pushen. Das Spiel liegt danach NUR im Worktree und auf dem Branch – der Haupt-Checkout bekommt es erst nach dem Merge (Pull).',
         'Beende die Sitzung (/exit oder Strg+C), dann hier Enter drücken.',
         'Wichtig: Führe im Haupt-Checkout kein npm install aus (Lockfile würde dort untracked liegen und den späteren Pull von main blockieren); Abhängigkeiten gehören in den Worktree.',
@@ -170,6 +179,7 @@ const TEXT = {
       steps: (v) => [
         'Voraussetzung (das Gate prüft sie): Issue „In Progress“, PR offen und kein Draft mehr, du bist nicht der PR-Autor, sondern angefragter Reviewer.',
         `Führe den Befehl als zweiter Account (${v.reviewer}) aus; der Präfix GH_TOKEN=… nutzt dessen Anmeldung, ohne den aktiven gh-Account zu wechseln.`,
+        ...trustNote('de', v),
         v.stage === 'stubs'
           ? 'Stage stubs: der Copilot-Ersatz gibt das Review selbst ab (Approve als zweiter Account); es gibt keinen weiteren Menschen-Schritt dafür.'
           : 'Lass Copilot den PR in der Sitzung prüfen; die Findings werden dort ausgegeben (Empfehlung, kein Approve). Das Approve folgt im nächsten Schritt.',
@@ -286,8 +296,9 @@ const TEXT = {
     },
     'run-reqeng': {
       title: 'Start workflow 1/3: npm run start-reqeng',
-      steps: () => [
+      steps: (v) => [
         'Run the command. A Copilot session opens (Pepper, requirements engineering).',
+        ...trustNote('en', v),
         'The ticket is deliberately rough (goal, frame); acceptance criteria and open questions are missing. Pepper asks for them – answer the questions of the session (Pepper gives a recommendation for every question); the specification is written into the issue.',
         'End the session (/exit or Ctrl+C), then press Enter here.',
       ],
@@ -314,8 +325,9 @@ const TEXT = {
     },
     'run-work': {
       title: 'Start workflow 2/3: npm run start-work',
-      steps: () => [
+      steps: (v) => [
         'Run the command. The script creates branch, worktree, and draft PR and sets the status to "In Progress".',
+        ...trustNote('en', v),
         'Let Copilot implement the task in the session (Snake incl. tests; `npm run dev` and `npm test` must work), then commit and push. Afterwards the game exists ONLY in the worktree and on the branch – the main checkout gets it after the merge (pull).',
         'End the session (/exit or Ctrl+C), then press Enter here.',
         'Important: do not run npm install in the main checkout (the lockfile would sit there untracked and block the later pull of main); dependencies belong in the worktree.',
@@ -364,6 +376,7 @@ const TEXT = {
       steps: (v) => [
         'Precondition (the gate checks it): issue "In Progress", PR open and no longer a draft, you are not the PR author but a requested reviewer.',
         `Run the command as the second account (${v.reviewer}); the GH_TOKEN=… prefix uses its login without switching the active gh account.`,
+        ...trustNote('en', v),
         v.stage === 'stubs'
           ? 'Stage stubs: the Copilot substitute submits the review itself (approve as the second account); there is no further human step for that.'
           : 'Let Copilot review the PR in the session; the findings are printed there (recommendation, no approve). The approve follows in the next step.',

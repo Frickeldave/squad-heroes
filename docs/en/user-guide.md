@@ -113,6 +113,8 @@ Exit codes: `0` ok, `1` gate or runtime failure, `2` Squad version problem, `64`
 
 Worktrees sit beside the main checkout, never inside it. Reviews check out the exact PR head; a locally modified review worktree is not overwritten.
 
+**Folder trust:** Copilot asks `Do you trust the files in this folder?` in the new worktree (it is a sibling folder, so a trusted main checkout does not cover it). Choose 1 (this session only) or 2 (remembers exactly this folder in `~/.copilot/config.json`); the flows never edit that file and print a notice beforehand. Trusting the parent folder once avoids the prompt but covers everything below it. Details: [Installation](installation.md#copilot-folder-trust-worktrees).
+
 ## Labels
 
 - `squad:<member>`: responsible team member (required for `start-work`); `squad`: triage inbox. Nothing assigns `squad:<member>` automatically: the stock Squad triage workflows are removed by the installer, so a human sets it (`start-reqeng` proposes the member).

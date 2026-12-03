@@ -30,5 +30,5 @@ await runFlow(async () => {
     issue, pr: gate.pr, head: gate.headRefOid, base: gate.baseRefName, baseline, worktree: prepared.path,
   });
   console.log(JSON.stringify({ flow: 'review', model, pr: gate.pr, baseline, worktree: prepared.path, session }));
-  return launchFlow({ model, prompt, options, session, path: prepared.path, workspace });
+  return launchFlow({ model, prompt, options, session, path: prepared.path, workspace, language: config.language });
 });

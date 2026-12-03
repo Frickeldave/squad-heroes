@@ -89,6 +89,15 @@ CI passes per-file decisions through `--decisions` (values: `use`, `keep`, `merg
 
 Activation copies the bundled `.squad/heroes/001/` source into the consumer's `.squad/001/`. Agent charters are materialized from that namespace under `.squad/agents/`, and Humanizer is installed under `.github/skills/humanizer/`. Shared ReqEng, Work, and Review launchers, prompts, and workflows remain singletons in the shared bundle.
 
+## Copilot folder trust (worktrees)
+
+On startup Copilot (interactive) asks `Do you trust the files in this folder?` for the worktree folder `<repo>_IS_<n>` or `<repo>_PR_<n>`. The worktree is a sibling of the main checkout, so a trusted main checkout does not cover it: the prompt appears in every new worktree.
+
+- Option 1 trusts this session only; option 2 ("remember") writes exactly this folder to `trustedFolders` in `~/.copilot/config.json`; 3/Esc aborts.
+- The flows print a notice before starting and **never** edit the Copilot configuration themselves (the prompt is a security boundary: repo hooks, MCP servers and agents run with your rights). `--trust-folder` only applies to prompt mode (`-p`), but the flows start interactively (`-i`); `--add-dir` does not replace the prompt.
+- The start prompt is passed as an argument (not typed via tmux keystrokes). Whether Copilot holds it back until the prompt is answered has not been verified live; answer the prompt first.
+- Optionally, once: trust the parent folder that contains all repos and worktrees (subfolders are then covered). Security consequence: that applies to **everything** below it, including unreviewed repos cloned there later. This is a deliberate user decision, not something Heroes does for you.
+
 ## Fully automatic runs (CI, no TTY)
 
 Every wizard question has a switch. In the wizard a switch skips its question; without a TTY a required switch that is missing stops the run with an error naming it, before anything is written.

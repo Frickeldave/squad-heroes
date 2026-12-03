@@ -73,5 +73,5 @@ await runFlow(async () => {
   }
   const prompt = composeFlowPrompt('work', resolvePrompt('work', config.language), options, config, { issue: data, branch, base, worktree: prepared.path });
   console.log(JSON.stringify({ flow: 'work', model, branch, worktree: prepared.path, session }));
-  return launchFlow({ model, prompt, options, session, path: prepared.path, workspace });
+  return launchFlow({ model, prompt, options, session, path: prepared.path, workspace, language: config.language });
 });

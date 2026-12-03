@@ -89,6 +89,15 @@ CI übergibt dateiweise Entscheidungen mit `--decisions` (Werte: `use`, `keep`, 
 
 Der Plugin-Bestand unter `.squad/heroes/001/` wird beim Aktivieren als lokale Profilquelle nach `.squad/001/` geschrieben. Agenten-Charters werden von dort nach `.squad/agents/` materialisiert; Humanizer wird unter `.github/skills/humanizer/` installiert. Gemeinsame ReqEng-/Work-/Review-Launcher, Prompts und Workflows bleiben einmalig im shared Bundle.
 
+## Copilot-Ordnervertrauen (Worktrees)
+
+Beim Start fragt Copilot (interaktiv) `Do you trust the files in this folder?` für den Worktree-Ordner `<repo>_IS_<n>` bzw. `<repo>_PR_<n>`. Der Worktree ist ein Geschwisterordner des Haupt-Checkouts, daher gilt ein vertrauter Haupt-Checkout nicht für ihn: die Abfrage kommt in jedem neuen Worktree.
+
+- Option 1 vertraut nur diese Sitzung; Option 2 („remember“) schreibt genau diesen Ordner in `trustedFolders` in `~/.copilot/config.json`; 3/Esc bricht ab.
+- Die Flows zeigen vor dem Start einen Hinweis und ändern die Copilot-Konfiguration **nie** selbst (die Abfrage ist eine Sicherheitsgrenze: Repo-Hooks, MCP-Server und Agents laufen mit deinen Rechten). `--trust-folder` gilt nur im Prompt-Modus (`-p`), die Flows starten aber interaktiv (`-i`); `--add-dir` ersetzt die Abfrage nicht.
+- Der Startprompt wird als Argument übergeben (nicht per tmux-Tastatureingabe). Ob Copilot ihn bis zur Antwort auf die Abfrage zurückhält, wurde nicht live geprüft; antworte zuerst auf die Abfrage.
+- Optional einmalig: den übergeordneten Ordner vertrauen, der alle Repos und Worktrees enthält (Unterordner sind dann abgedeckt). Sicherheitsfolge: das gilt für **alles** darunter, auch für später dort geklonte, nicht geprüfte Repos. Das ist eine bewusste Entscheidung des Nutzers, nichts, was Heroes für dich tut.
+
 ## Vollautomatische Läufe (CI, ohne TTY)
 
 Jede Wizard-Frage hat einen Schalter. Im Wizard überspringt ein Schalter seine Frage; ohne TTY stoppt ein fehlender Pflichtschalter den Lauf mit einer Fehlermeldung, die ihn nennt, bevor etwas geschrieben wird.

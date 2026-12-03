@@ -71,6 +71,14 @@ test('flow commands are the exact npm scripts; stubs add the stub environment, r
   assert.match(stub, /PATH="\/w\/demo\/stub-bin:\$PATH" E2E_STUB_FLOW=work E2E_STUB_ISSUE=7 E2E_STUB_PR=9 npm run start-work -- --notmux --noprompt IS7$/u);
 });
 
+test('real-stage start pauses warn about the Copilot folder-trust prompt (options 1/2, parent folder trade-off); stubs do not', () => {
+  for (const id of ['run-reqeng', 'run-work', 'run-review']) {
+    assert.match(renderStep('de', buildStep(id, view(), fakeApi())), /Do you trust the files in this folder\?[\s\S]*wähle 1[\s\S]*2[\s\S]*~\/\.copilot\/config\.json[\s\S]*nie selbst[\s\S]*übergeordneten Ordner[\s\S]*Repo-Hooks/u, id);
+    assert.match(renderStep('en', buildStep(id, view({ lang: 'en' }), fakeApi())), /choose 1[\s\S]*2[\s\S]*never edit[\s\S]*parent folder[\s\S]*repo hooks/u, id);
+    assert.doesNotMatch(renderStep('de', buildStep(id, view({ stage: 'stubs' }), fakeApi())), /Do you trust/u, id);
+  }
+});
+
 test('an explanation block says what, where, why and what is verified afterwards', () => {
   const text = renderStep('de', buildStep('run-work', view(), fakeApi()));
   for (const part of ['DU BIST DRAN', 'Wo: /w/demo/demo', 'npm run start-work IS7', '/w/demo/demo_IS_7', 'Warum:', 'Danach prüft das Script:', 'https://github.com/me/demo/issues/7']) {
