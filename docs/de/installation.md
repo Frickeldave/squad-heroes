@@ -114,7 +114,7 @@ Jede Wizard-Frage hat einen Schalter. Im Wizard überspringt ein Schalter seine 
 | Project anlegen | `--create-project --project-title TITEL` |
 | Status-Optionen des Projects anpassen | `--adapt-project` / `--no-adapt-project` |
 | Konflikte (eine Entscheidung für alle Dateien) | `--conflict-policy merge`, `heroes`, `keep` oder `cancel` |
-| Dateiweise Konfliktentscheidungen | `--decisions DATEI` (geht für die genannten Dateien vor) |
+| Dateiweise Konfliktentscheidungen | `--decisions DATEI` (geht für die genannten Dateien vor `--conflict-policy`) |
 | Heroes-Labels im Repository | werden standardmäßig angelegt; `--no-labels` überspringt das |
 | Repository-Variable `HEROES_BOARD_SYNC=enabled` | wird mit Board-Sync gesetzt; `--no-board-sync-variable` überspringt sie (`--board-sync-variable` ist der Standard) |
 | Erwarteter GitHub-Account (optional) | `--expected-github-account NAME` |

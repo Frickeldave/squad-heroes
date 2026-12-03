@@ -90,13 +90,13 @@ Expected: an open issue whose sections (`### Goal`, `### Technical description`,
 npm run start-reqeng IS{snake-issue}
 ```
 
-Expected: ReqEng questions are answered, the specification is in the issue, status `Needs Research`, label `go:needs-research` (`start-reqeng` replaces `go:no`). The dual approval follows: Tony (the Lead) sets the label `go:yes` once the requirements are clarified (by hand in the test: `gh issue edit {snake-issue} --remove-label go:needs-research --add-label go:yes`), and a human sets the status `Ready to Implement`. `start-work` only starts with both (without `go:yes` it names the missing approval from Tony).
+Expected: ReqEng questions are answered, the specification is in the issue, status `Needs Research`, label `go:needs-research` (`start-reqeng` replaces `go:no`). The dual approval follows: Tony (the Lead) sets the label `go:yes` once the requirements are clarified (by hand in the test: `gh issue edit {snake-issue} --remove-label go:needs-research --add-label go:yes`), and a human sets the status `Ready to Implement`. `start-work` only starts with both (without `go:yes` it names the missing approval from Tony; a resume from `In Progress` needs no new `go:yes`). A rerun of `start-reqeng` replaces `go:yes` by `go:needs-research` again; Tony may also set `go:yes` at the end of the ReqEng session itself.
 
 ```bash
 npm run start-work IS{snake-issue}
 ```
 
-Gates: label `squad:<member>`, you are the sole assignee, status `Ready to Implement` (human), `go:yes` (Tony); the branch slug comes from `Branch-Slug (EN)` in the issue, otherwise from the title. Expected: branch `squad/{snake-issue}-<slug>`, worktree, draft PR with `Closes #{snake-issue}`, status `In Progress`. Implement and push. Then a human sets the release label (the release gate "Heroes release label" requires exactly one of `release:yes`/`release:no`; `start-work` opens the PR without a label; `release:no` requires the same `package.json` version as the merge base) and marks the PR ready (no longer a draft; the issue stays `In Progress`):
+Gates: label `squad:<member>`, you are the sole assignee, status `Ready to Implement` (human), `go:yes` (Tony); the branch slug comes from an optional `Branch-Slug (EN)` line in the issue (the form has no such field), otherwise from `--slug` or a proposal from the title. Expected: branch `squad/{snake-issue}-<slug>`, worktree, draft PR with `Closes #{snake-issue}`, status `In Progress`. Implement and push. Then a human sets the release label (the release gate "Heroes release label" requires exactly one of `release:yes`/`release:no`; `start-work` opens the PR without a label; `release:no` requires the same `package.json` version as the merge base) and marks the PR ready (no longer a draft; the issue stays `In Progress`):
 
 ```bash
 gh pr edit {snake-pr} --add-label release:no
@@ -146,7 +146,7 @@ Expected: only your own worktrees and sessions removed; delete the test reposito
 | Step | manual | automated (`npm run e2e`) |
 | --- | --- | --- |
 | Prerequisites | `gh auth status`, `squad --version`, `npm run check` | preflight (`--preflight-only`) |
-| Repository, secret, labels | `gh repo create`, `gh secret set` | phase `repo` |
+| Repository, secret, labels | `gh repo create`, `gh secret set` | phases `repo`, `push` (secret); labels: installer |
 | Squad | `squad init`, `squad upgrade` | phase `squad` |
 | Plugin | `squad plugin validate` … `verify` | phase `plugin` |
 | Companion | `install --…` | phases `companion`, `push` |

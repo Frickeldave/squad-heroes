@@ -16,7 +16,7 @@ npm run e2e -- --stage real            # echtes Modell mai-code-2
 | `--preflight-only` | nur Voraussetzungen prüfen, nichts anlegen |
 | `--keep` | Repo, Project und Arbeitsverzeichnis behalten |
 | `--resume NAME`, `--only PHASE` | Lauf fortsetzen bzw. nur eine Phase ausführen (`--only` braucht `--resume`) |
-| `--account NAME`, `--switch-account` | erwarteter gh-Account (Standard `Frickeldave`); Wechsel mit `gh auth switch -u` selbst ausführen |
+| `--account NAME`, `--switch-account` | erwarteter gh-Account (Standard `Frickeldave`); mit `--switch-account` führt das Script bei falschem aktivem Account selbst `gh auth switch -u NAME` aus (ohne: Rückfrage im TTY, sonst ist der Preflight rot) |
 | `--language de\|en` | Sprache von Companion und Issue-Vorlage (Standard `de`) |
 | `--reviewer-account NAME` | zweiter Account für Review und Approve (ohne: Kommentar-Review und manueller Merge-Schritt) |
 | `--admin` | Merge mit `gh pr merge --admin` |
@@ -56,11 +56,11 @@ Preflight (`--preflight-only`): Node ≥ 20, git, gh, Squad CLI ≥ 2.0.0, optio
 
 ## Repository und Squad
 
-Phase `repo`: privates Testrepo anlegen und klonen, Token des aktiven Accounts nach Rückfrage als Secret `HEROES_PROJECT_TOKEN` setzen, Labels `squad`, `squad:<member>`, `go:yes`, `go:no` und `go:needs-research` anlegen. Phase `squad`: `squad init`, `squad upgrade`. Erwartet: Repo existiert, Squad-Marker ≥ 2.0.0.
+Phase `repo`: privates Testrepo anlegen und klonen und die Copilot-Stubs ins Arbeitsverzeichnis legen (die Labels legt der Installer an, das Secret wird in Phase `push` gesetzt). Phase `squad`: `squad init`, `squad upgrade`. Erwartet: Repo existiert, Squad-Marker ≥ 2.0.0.
 
 ## Plugin und Companion installieren
 
-Phase `plugin`: `squad plugin validate`, `dry-run`, `install`, `enable`, `verify`. Phase `companion`: Installer vollautomatisch mit `--project-type 001`, `--board-sync --create-project`, `--conflict-policy merge --yes`; Phase `push`: prüfen, dass der Installer `package.json` mit `name` und strikter Version `X.Y.Z` angelegt hat (das Script fügt weder eine Basisdatei noch ein Lockfile hinzu, daher deckt der erste CI-Lauf auf `main` auch den Pfad `npm install` ohne Lockfile ab), committen und nach `main` pushen. Erwartet: Companion-Dateien (u. a. `heroes-go-label-sync.yml` und `scripts/sync-go-labels.mjs`) und Project existieren, Repository-Variable `HEROES_BOARD_SYNC=enabled` ist gesetzt. Labels: Der Installer legt die fehlenden Heroes-Labels selbst an (`squad`, `squad:<member>`, `go:no`, `go:needs-research`, `go:yes`, `release:yes`, `release:no`); das E2E legt **kein** Label selbst an, sondern prüft nach dem Installer (Phase `companion`) und nach dem Push (Phase `push`) per `gh label list`, dass alle existieren, und dass der Lauf von `heroes-configure.yml` auf dem Push erfolgreich war (fehlt ein Label oder schlägt der Lauf fehl, bricht die Phase mit der Liste der fehlenden Labels ab).
+Phase `plugin`: `squad plugin validate`, `dry-run`, `install`, `enable`, `verify`. Phase `companion`: Installer vollautomatisch mit `--project-type 001`, `--board-sync --create-project`, `--conflict-policy merge --yes`; Phase `push`: prüfen, dass der Installer `package.json` mit `name` und strikter Version `X.Y.Z` angelegt hat (das Script fügt weder eine Basisdatei noch ein Lockfile hinzu, daher deckt der erste CI-Lauf auf `main` auch den Pfad `npm install` ohne Lockfile ab), committen und nach `main` pushen, danach (nach Rückfrage) das Token des aktiven Accounts als Repository-Secret `HEROES_PROJECT_TOKEN` setzen. Erwartet: Companion-Dateien (u. a. `heroes-go-label-sync.yml` und `scripts/sync-go-labels.mjs`) und Project existieren, Repository-Variable `HEROES_BOARD_SYNC=enabled` ist gesetzt. Labels: Der Installer legt die fehlenden Heroes-Labels selbst an (`squad`, `squad:<member>`, `go:no`, `go:needs-research`, `go:yes`, `release:yes`, `release:no`); das E2E legt **kein** Label selbst an, sondern prüft nach dem Installer (Phase `companion`) und nach dem Push (Phase `push`) per `gh label list`, dass alle existieren, und dass der Lauf von `heroes-configure.yml` auf dem Push erfolgreich war (fehlt ein Label oder schlägt der Lauf fehl, bricht die Phase mit der Liste der fehlenden Labels ab).
 
 ## Project und Board-Sync
 
@@ -190,7 +190,7 @@ Der Account braucht die Scopes `repo`, `project` und `delete_repo`; fehlen sie, 
 | Schritt | manuell | automatisiert (`npm run e2e`) |
 | --- | --- | --- |
 | Voraussetzungen | `gh auth status`, `squad --version`, `npm run check` | Preflight (`--preflight-only`) |
-| Repository, Secret, Labels | `gh repo create`, `gh secret set` | Phase `repo` |
+| Repository, Secret, Labels | `gh repo create`, `gh secret set` | Phasen `repo`, `push` (Secret); Labels: Installer |
 | Squad | `squad init`, `squad upgrade` | Phase `squad` |
 | Plugin | `squad plugin validate` … `verify` | Phase `plugin` |
 | Companion | `install --…` | Phasen `companion`, `push` |
