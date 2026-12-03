@@ -126,12 +126,16 @@ test('start-reqeng is verified by status, worktree and a changed issue', async (
   const api = fakeApi(state);
   const step = buildStep('run-reqeng', view(), api);
   await step.prepare();
-  assert.match(await step.check(), /nicht genau das go-Label go:needs-research/u);
+  assert.match(await step.check(), /nicht genau eines der go-Labels go:needs-research/u);
+  state.labels = ['squad', 'go:needs-research', 'go:yes'];
+  assert.match(await step.check(), /nicht genau eines der go-Labels/u);
   state.labels = ['squad', 'go:needs-research'];
   assert.match(await step.check(), /Worktree \/w\/demo\/demo_IS_7 fehlt/u);
   state.exists = ['/w/demo/demo_IS_7'];
   assert.match(await step.check(), /Weder Issue-Text noch Kommentare/u);
   state.issue = { body: 'a', comments: 1 };
+  assert.equal(await step.check(), null);
+  state.labels = ['squad', 'go:yes'];
   assert.equal(await step.check(), null);
 });
 
@@ -176,10 +180,10 @@ test('the pr phase makes the human set exactly one release label before Ready fo
 
 test('the approve pause is only the human half of the dual approval: go:yes is Tony\'s and set by the script', () => {
   const de = renderStep('de', buildStep('approve', view(), fakeApi()));
-  assert.match(de, /Rolle von Tony \(Lead\) gesetzt – automatisiert, KEIN Mensch-Schritt/u);
+  assert.match(de, /hat Tony es schon am Ende der reqeng-Sitzung vergeben[\s\S]*Rolle von Tony \(Lead\) gesetzt – automatisiert, KEIN Mensch-Schritt[\s\S]*steht es schon, ändert das Script nichts/u);
   assert.match(de, /„Ready to Implement“/u);
   assert.doesNotMatch(de, /gh issue edit .*go:yes/u);
-  assert.match(renderStep('en', buildStep('approve', view({ lang: 'en' }), fakeApi())), /role of Tony \(the Lead\)[\s\S]*NOT a human step/u);
+  assert.match(renderStep('en', buildStep('approve', view({ lang: 'en' }), fakeApi())), /Tony already set it[\s\S]*role of Tony \(the Lead\)[\s\S]*NOT a human step[\s\S]*changes nothing/u);
 });
 
 test('Ready for review needs a non-draft PR and an issue still In Progress; start-review leaves the status alone', async () => {

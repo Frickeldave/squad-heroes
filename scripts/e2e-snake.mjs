@@ -9,7 +9,7 @@ import { heroesLabels, rosterSlugs } from '../.squad/heroes/companion/scripts/he
 import {
   BUILTIN_WORKFLOWS, E2E_RELEASE_LABEL, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, PROJECT_SETTINGS_QUERY, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
   parseArgs, preflightPassed, projectSettingsProblems, redact, removeLock, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
-  configureRunProblem, missingLabels, packageProblem, teamMemberSlug, timestampName, updateMainCheckout, waitForFreshReleaseRun, verifyGoLabelAfterMove, writeLock,
+  configureRunProblem, missingLabels, packageProblem, teamMemberSlug, timestampName, updateMainCheckout, waitForFreshReleaseRun, verifyGoLabelAfterMove, reqengGoLabelProblem, writeLock,
 } from './e2e-helpers.mjs';
 import { playHint, verifyDevServer } from './e2e-devcheck.mjs';
 import { PauseAborted, buildStep, humanPause, interactiveProblem, introLines, keepOffer } from './e2e-interactive.mjs';
@@ -451,10 +451,13 @@ const phases = {
       await runFlow(ctx, 'reqeng', `IS${ctx.state.issue}`);
     }
     await assertStatus(ctx, 'Needs Research');
-    // ReqEng takes over the go family: go:no (new ticket) becomes go:needs-research.
+    // ReqEng owns the go family: go:needs-research while clarifying; go:yes if Tony already cleared the requirements in the session (prompt step 5).
     const goLabels = interactiveApi(ctx).labels().filter((name) => name.startsWith('go:'));
-    if (goLabels.join() !== 'go:needs-research') throw new PhaseError(`Nach ReqEng muss das Ticket genau go:needs-research tragen, gefunden: ${goLabels.join(', ') || 'keins'}.`);
-    say('  ✔ go:no → go:needs-research (ReqEng klärt die Anforderungen).');
+    const goProblem = reqengGoLabelProblem(goLabels);
+    if (goProblem) throw new PhaseError(`Nach ReqEng: ${goProblem}`);
+    say(goLabels[0] === 'go:yes'
+      ? '  ✔ go:yes steht bereits (Tony hat die Anforderungen in der Sitzung freigegeben); die Phase approve setzt dann nur noch „Ready to Implement“.'
+      : '  ✔ go:no → go:needs-research (ReqEng klärt die Anforderungen).');
     if (ctx.stage === 'stubs' && !ctx.options.interactive) {
       // The stub stands in for Pepper: it must have refined the rough ticket (acceptance criteria and open questions as a comment).
       const comments = ghJson(ctx, ['issue', 'view', String(ctx.state.issue), '--repo', slug(ctx), '--json', 'comments']).comments ?? [];
@@ -465,9 +468,13 @@ const phases = {
   // Dual approval: go:yes comes from Tony (the Lead, once the requirements are clarified), "Ready to Implement" from the human.
   // The script plays Tony for the label; the human part is the board move (interactive) or its API stand-in.
   async approve(ctx) {
-    say('  (Rolle Tony/Lead, automatisiert – kein Mensch-Schritt) Anforderungen geklärt → Label go:yes setzen.');
-    // One edit: with separate calls the cosmetic go-label sync could put go:needs-research back between removal and go:yes.
-    must(ctx, 'gh', ['issue', 'edit', String(ctx.state.issue), '--repo', slug(ctx), '--add-label', 'go:yes', '--remove-label', 'go:no', '--remove-label', 'go:needs-research']);
+    const present = interactiveApi(ctx).labels().filter((name) => name.startsWith('go:'));
+    if (present.join() === 'go:yes') say('  go:yes steht bereits (Tony hat es in der reqeng-Sitzung gesetzt) – nur „Ready to Implement“ fehlt noch.');
+    else {
+      say('  (Rolle Tony/Lead, automatisiert – kein Mensch-Schritt) Anforderungen geklärt → Label go:yes setzen.');
+      // One edit: with separate calls the cosmetic go-label sync could put go:needs-research back between removal and go:yes.
+      must(ctx, 'gh', ['issue', 'edit', String(ctx.state.issue), '--repo', slug(ctx), '--add-label', 'go:yes', '--remove-label', 'go:no', '--remove-label', 'go:needs-research']);
+    }
     if (ctx.options.interactive) await human(ctx, 'approve');
     else {
       say('  (Mensch-Schritt per API) Karte auf „Ready to Implement“ setzen.');

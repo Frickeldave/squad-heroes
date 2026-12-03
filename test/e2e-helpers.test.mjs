@@ -4,7 +4,7 @@ import {
   UsageError, addIssueToProject, parseArgs, parseScopes, preflightPassed, redact, refreshCommand, renderPreflight, renderResults,
   runPreflight, semverAtLeast, statusFromIssueQuery, teamMemberSlug, timestampName, guardCleanupTarget,
   latestReleaseLabelTime, packageProblem, projectSettingsProblems, waitForFreshReleaseRun,
-  configureRunProblem, missingLabels, updateMainCheckout, waitForGoLabel, goLabelProblem, GO_LABEL_WORKFLOW, GO_LABEL_TOUCH_COMMENT, GO_LABEL_BOARD_STATUS, verifyGoLabelAfterMove,
+  configureRunProblem, missingLabels, updateMainCheckout, waitForGoLabel, goLabelProblem, reqengGoLabelProblem, GO_LABEL_WORKFLOW, GO_LABEL_TOUCH_COMMENT, GO_LABEL_BOARD_STATUS, verifyGoLabelAfterMove,
 } from '../scripts/e2e-helpers.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -408,6 +408,14 @@ function fakeGoSync({ labels = ['go:no'], effect = 'go:needs-research', touchOk 
   return { run, state };
 }
 const clockOf = () => { let clock = 0; return { now: () => clock, sleep: async () => { clock += 5000; } }; };
+
+test('reqengGoLabelProblem accepts exactly go:needs-research or exactly go:yes after a reqeng session', () => {
+  assert.equal(reqengGoLabelProblem(['squad', 'go:needs-research']), null);
+  assert.equal(reqengGoLabelProblem(['squad', 'go:yes']), null);
+  for (const labels of [['go:no'], ['go:needs-research', 'go:yes'], ['squad'], [], undefined]) {
+    assert.match(reqengGoLabelProblem(labels), /genau go:needs-research .* oder genau go:yes/u, JSON.stringify(labels));
+  }
+});
 
 test('goLabelProblem demands exactly the expected go label', () => {
   assert.equal(goLabelProblem(['bug', 'go:needs-research'], 'go:needs-research'), null);

@@ -354,6 +354,17 @@ export function goLabelProblem(labelNames, expected) {
   return found.join() === expected ? null : `Das Issue trägt die go-Labels [${found.join(', ') || 'keins'}], erwartet genau ${expected}.`;
 }
 
+// After a real reqeng session two end states are legitimate: go:needs-research (session not finished, or the stub) or go:yes (Tony cleared the
+// requirements, as the start-reqeng prompt says). go:yes is untouched by the sync and the script. Anything else is a failure.
+export const REQENG_GO_LABELS = Object.freeze(['go:needs-research', 'go:yes']);
+
+export function reqengGoLabelProblem(labelNames) {
+  const found = (labelNames ?? []).filter((name) => name.startsWith('go:'));
+  return found.length === 1 && REQENG_GO_LABELS.includes(found[0])
+    ? null
+    : `Das Issue trägt die go-Labels [${found.join(', ') || 'keins'}], nach start-reqeng erwartet genau go:needs-research (Sitzung nicht abgeschlossen) oder genau go:yes (Tony hat die Anforderungen freigegeben).`;
+}
+
 export const GO_LABEL_TOUCH_COMMENT = 'Heroes E2E: Board-Status geändert; dieser Kommentar fasst das Issue an und löst den kosmetischen Label-Sync aus (kein Inhalt).';
 
 // The board status each cosmetic label mirrors. A label check only says something while the card actually stands on that status

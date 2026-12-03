@@ -4,6 +4,7 @@
 // explanation block and verifies the outcome afterwards. Pure functions: all I/O goes through the injected `io`
 // (say, ask) and `api` (gh and file lookups), so the pauses can be tested without GitHub.
 import path from 'node:path';
+import { reqengGoLabelProblem } from './e2e-helpers.mjs';
 
 export class PauseAborted extends Error {}
 
@@ -105,11 +106,11 @@ const TEXT = {
         'Das Ticket ist absichtlich grob (Ziel, Rahmen); Akzeptanzkriterien und offene Fragen fehlen. Pepper fragt sie ab – beantworte die Fragen der Sitzung (Pepper gibt zu jeder Frage eine Empfehlung); die Spezifikation wird ins Issue geschrieben.',
         'Beende die Sitzung (/exit oder Strg+C), dann hier Enter drücken.',
       ],
-      expected: (v) => `Worktree ${v.worktree}; Issue #${v.issue} enthält Fragenblock bzw. Spezifikation; Status „Needs Research“, Label go:needs-research (hat der Label-Sync schon gesetzt; start-reqeng bestätigt es idempotent und ersetzt sonst go:no).`,
-      why: 'start-reqeng prüft die Gates, richtet den Worktree ein und startet die Anforderungsarbeit. Das Starten des Flows ist ein Mensch-Schritt.',
-      verifies: 'Board-Status „Needs Research“, Label go:needs-research, Worktree vorhanden, Issue-Text oder Kommentare gegenüber vorher geändert.',
+      expected: (v) => `Worktree ${v.worktree}; Issue #${v.issue} enthält Fragenblock bzw. Spezifikation; Status „Needs Research“; Label go:needs-research (hat der Label-Sync schon gesetzt; start-reqeng bestätigt es idempotent und ersetzt sonst go:no). Hat Tony die Anforderungen in der Sitzung abgeschlossen, steht dort stattdessen go:yes (erste Freigabe) – auch das ist richtig.`,
+      why: 'start-reqeng prüft die Gates, richtet den Worktree ein und startet die Anforderungsarbeit. Das Starten des Flows ist ein Mensch-Schritt. Laut Prompt setzt Tony go:yes, sobald die Anforderungen geklärt sind; Sync und Script fassen go:yes nie an.',
+      verifies: 'Board-Status „Needs Research“, genau ein go-Label: go:needs-research oder go:yes (alles andere ist ein Fehler), Worktree vorhanden, Issue-Text oder Kommentare gegenüber vorher geändert.',
       problems: {
-        label: 'Das Issue trägt nicht genau das go-Label go:needs-research – start-reqeng ersetzt go:no dadurch.',
+        label: 'Das Issue trägt nicht genau eines der go-Labels go:needs-research (Sitzung nicht abgeschlossen) oder go:yes (Tony hat freigegeben) – start-reqeng ersetzt go:no dadurch.',
         worktree: (v) => `Worktree ${v.worktree} fehlt – wurde start-reqeng wirklich gestartet (siehe Fehlermeldung des Befehls)?`,
         unchanged: 'Weder Issue-Text noch Kommentare haben sich geändert – hat die Sitzung Fragen oder Spezifikation ins Issue geschrieben?',
       },
@@ -118,7 +119,7 @@ const TEXT = {
       title: 'Karte auf „Ready to Implement“ setzen (zweite Freigabe)',
       steps: (v) => [
         `Lies die Spezifikation im Issue: ${v.issueUrl}`,
-        'Das Label go:yes (erste Freigabe, ersetzt go:needs-research) wurde soeben vom Script in der Rolle von Tony (Lead) gesetzt – automatisiert, KEIN Mensch-Schritt. Tony setzt es im echten Ablauf, sobald die Anforderungen geklärt sind.',
+        'Das Label go:yes (erste Freigabe, ersetzt go:needs-research) ist gesetzt: entweder hat Tony es schon am Ende der reqeng-Sitzung vergeben, oder das Script hat es soeben in der Rolle von Tony (Lead) gesetzt – automatisiert, KEIN Mensch-Schritt. Tony setzt es im echten Ablauf, sobald die Anforderungen geklärt sind; steht es schon, ändert das Script nichts.',
         `Setze Issue #${v.issue} im Board von „Needs Research“ auf „Ready to Implement“: ${v.projectUrl ?? '(Project des Testrepos)'}`,
       ],
       expected: 'Label go:yes (von Tony) gesetzt und Board-Status „Ready to Implement“ (von dir).',
@@ -302,11 +303,11 @@ const TEXT = {
         'The ticket is deliberately rough (goal, frame); acceptance criteria and open questions are missing. Pepper asks for them – answer the questions of the session (Pepper gives a recommendation for every question); the specification is written into the issue.',
         'End the session (/exit or Ctrl+C), then press Enter here.',
       ],
-      expected: (v) => `Worktree ${v.worktree}; issue #${v.issue} contains the question block or specification; status "Needs Research", label go:needs-research (the label sync already set it; start-reqeng confirms it idempotently and otherwise replaces go:no).`,
-      why: 'start-reqeng checks the gates, sets up the worktree, and starts the requirements work. Starting the flow is a human step.',
-      verifies: 'Board status "Needs Research", label go:needs-research, worktree present, issue text or comments changed compared with before.',
+      expected: (v) => `Worktree ${v.worktree}; issue #${v.issue} contains the question block or specification; status "Needs Research"; label go:needs-research (the label sync already set it; start-reqeng confirms it idempotently and otherwise replaces go:no). If Tony finished the requirements in the session, go:yes (first approval) stands there instead – that is correct too.`,
+      why: 'start-reqeng checks the gates, sets up the worktree, and starts the requirements work. Starting the flow is a human step. According to the prompt Tony sets go:yes once the requirements are clarified; neither the sync nor the script ever touches go:yes.',
+      verifies: 'Board status "Needs Research", exactly one go label: go:needs-research or go:yes (anything else is a failure), worktree present, issue text or comments changed compared with before.',
       problems: {
-        label: 'The issue does not carry exactly the go label go:needs-research – start-reqeng replaces go:no with it.',
+        label: 'The issue does not carry exactly one of the go labels go:needs-research (session not finished) or go:yes (Tony approved) – start-reqeng replaces go:no with it.',
         worktree: (v) => `Worktree ${v.worktree} is missing – was start-reqeng really started (see the command's error message)?`,
         unchanged: 'Neither the issue text nor the comments changed – did the session write questions or the specification into the issue?',
       },
@@ -315,7 +316,7 @@ const TEXT = {
       title: 'Move the card to "Ready to Implement" (second approval)',
       steps: (v) => [
         `Read the specification in the issue: ${v.issueUrl}`,
-        'The label go:yes (first approval, replaces go:needs-research) was just set by the script in the role of Tony (the Lead) – automated, NOT a human step. In the real flow Tony sets it once the requirements are clarified.',
+        'The label go:yes (first approval, replaces go:needs-research) is set: either Tony already set it at the end of the reqeng session, or the script just set it in the role of Tony (the Lead) – automated, NOT a human step. In the real flow Tony sets it once the requirements are clarified; if it is already there, the script changes nothing.',
         `Move issue #${v.issue} in the board from "Needs Research" to "Ready to Implement": ${v.projectUrl ?? '(project of the test repo)'}`,
       ],
       expected: 'Label go:yes set (by Tony) and board status "Ready to Implement" (by you).',
@@ -519,7 +520,7 @@ export function buildStep(id, v, api) {
         prepare: async () => { baseline = await api.issue(); },
         check: () => first(
           () => statusProblem('Needs Research'),
-          async () => ((await api.labels()).filter((name) => name.startsWith('go:')).join() === 'go:needs-research' ? null : p(id, 'label')),
+          async () => (reqengGoLabelProblem(await api.labels()) ? p(id, 'label') : null),
           () => (api.exists(view.worktree) ? null : p(id, 'worktree')),
           async () => {
             const now = await api.issue();
