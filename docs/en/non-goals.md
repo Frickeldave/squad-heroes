@@ -18,6 +18,10 @@
   Node.js/npm. Native Windows (without WSL) is supported for the start flows,
   which always run in the foreground there (`--notmux`, no tmux); the
   installer and the workflow scripts on Windows are best effort.
+- Prompts beyond the Windows command-line limits: about 32,000 characters for
+  npm shims started directly through Node, 8,191 characters (line breaks
+  flattened to spaces) for other `.cmd`/`.bat` wrappers that need `cmd.exe`;
+  the flow stops with an error instead of truncating.
 - Automatically setting `Done`, `Blocked`, or `Cancelled`; labels as a status source.
 - Status sync for fork PRs, cross-repo issues, or merges outside the integration branch.
 - Push, merge, or approval by the installer and flows (`start-review` writes nothing).

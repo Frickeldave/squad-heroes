@@ -3,6 +3,7 @@
 ## Prerequisites
 
 - Node.js 20+, npm, and `git` on Linux or macOS. Native Windows (without WSL) is supported for the start flows; they run in the foreground there (`--notmux`). The installer on Windows is best effort.
+  - Windows limits for the start flows: an npm-installed `copilot.cmd`/`squad.cmd` is started as `node <entry point>` without `cmd.exe`, so the prompt keeps its line breaks and may be up to about 32,000 characters (Windows process limit). A `.cmd`/`.bat` wrapper without a recognizable Node entry point has to run through `cmd.exe`: line breaks in arguments become spaces, and if the command line would exceed 8,191 characters the flow stops before the start with a clear error. Remedy: install the CLI with npm or as a native `.exe`, use WSL, or shorten the prompt (for example the issue body).
 - Stable Squad 2.0.0 or later.
 - Authenticated `gh` with repository read/push permission. On GitHub Enterprise log in for that host, see [GitHub host](#github-host-github-enterprise).
 - Writable `project` scope, including for a full dry-run. `read:project` only supports isolated reads.

@@ -358,7 +358,7 @@
       "source": ".squad/heroes/companion/scripts/flow-shared.mjs",
       "target": ".squad/heroes/companion/scripts/flow-shared.mjs",
       "owner": "companion",
-      "sha256": "c5ea1f656f061b5106abaca3a1edd572bf79f9d850e0da3087fc68d073969c2d"
+      "sha256": "a534b31c12b8e3cd4e6c307091389e4795820651dbaf0d0a4f456d326e4a0403"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-workspace.mjs",
@@ -414,7 +414,7 @@
       "source": ".squad/heroes/companion/scripts/heroes-spawn.mjs",
       "target": ".squad/heroes/companion/scripts/heroes-spawn.mjs",
       "owner": "companion",
-      "sha256": "3fa430c2cb12299e056c0cb7ab54a542b68653a912be8cdfb44e52208127de5b"
+      "sha256": "cbadd252d1fef4dd1d78a3a3338bc3c4238243662273383a3630e5d214b0ec97"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-workspaces.mjs",

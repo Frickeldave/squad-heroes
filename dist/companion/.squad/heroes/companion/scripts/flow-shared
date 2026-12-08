@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { isWindows, spawnCommandSync } from './heroes-spawn.mjs';
+import { cmdLineTooLongMessage, isWindows, spawnCommandSync } from './heroes-spawn.mjs';
 import { currentGhHost, ghOptions, ghRepo } from './heroes-gh-host.mjs';
 import {
   MODEL_CACHE_FILE, isExplicitModelId, isValidModelSpec, parseModelCatalog, resolveModelSpec,
@@ -312,7 +312,14 @@ export function trustFolderNotice(path, language = 'en') {
 export function launchFlow({ model, prompt, options, session, path, workspace, spawn, language, log = console.error, platform = process.platform }) {
   if (!options.plan) for (const line of trustFolderNotice(path, language)) log(line);
   const useTmux = !options.notmux && !isWindows(platform) && workspace.tmuxAvailable() && !process.env.TMUX;
-  if (!useTmux) return launchCopilot(model, prompt, options, { cwd: path, spawn }).code;
+  if (!useTmux) {
+    try {
+      return launchCopilot(model, prompt, options, { cwd: path, spawn }).code;
+    } catch (error) {
+      if (error?.code === 'HEROES_CMDLINE_TOO_LONG') throw new FlowError(cmdLineTooLongMessage(error, language), 1);
+      throw error;
+    }
+  }
   const assignments = Object.entries(COPILOT_ENV).map(([key, value]) => `${key}=${value}`);
   const command = ['env', ...assignments, 'copilot', ...buildCopilotArgs(model, prompt)].map(workspace.shellQuote).join(' ');
   return workspace.launchInTmux(session, path, command);
