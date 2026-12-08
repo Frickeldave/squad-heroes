@@ -24,6 +24,17 @@ That restores only `.squad/templates/squad-heroes/companion/`. It does not repai
 
 Conflicts in profile sources under `.squad/001/` use the same Companion recovery rules. Re-materialize restored agents and skills from those sources.
 
+## Companion not activated
+
+Symptom: after `squad plugin install`, `.squad/agents/<name>/customizing.md`, `.squad/heroes.json`, and `.squad/001/` are missing; `git status` shows changes only under `.squad/plugins/` and `.squad/templates/squad-heroes/companion/`. Cause: the plugin lifecycle only copies the distribution; the Companion was not run. This is not an installer bug.
+
+```bash
+node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" --dry-run
+node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD"
+```
+
+On first activation the wizard asks for profile, repository, branches, and models; without a TTY pass the flags listed in [Installation](installation.md#fully-automatic-runs-ci-no-tty). Existing charters without Heroes markers show up as a conflict; `Merge` only adds the Heroes block and keeps the project content. The customizing layers are created in the same run.
+
 ## Companion conflicts
 
 Unresolved conflicts stop before writes. The normal TTY view lists the affected files with the kind of conflict and explains the options in plain language; one single decision (Merge, Use Heroes version, Keep my version, Cancel) applies to all of them. Merge is preselected. `Show details / diff` is optional and bounded. The UI never requires users to interpret `owner`, `actionDetails`, escaped file bodies, or raw plan JSON.

@@ -81,7 +81,7 @@ squad plugin install /pfad/zum/neueren/squad-heroes
 squad plugin verify
 ```
 
-Aktive Companion-Ziele ändern sich dabei nicht. Prüfe und aktiviere sie anschließend mit dem neu installierten lokalen Installer. `squad plugin uninstall squad-heroes` entfernt nur die Plugin-Distribution, nicht aktive Companion-Dateien oder `.squad/heroes.json`.
+Aktive Companion-Ziele ändern sich dabei nicht. Prüfe und aktiviere sie anschließend mit dem neu installierten lokalen Installer (`node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" --dry-run`, danach ohne `--dry-run`); erst dieser Lauf legt auch neue Seed-Dateien wie `.squad/agents/<name>/customizing.md` an. `squad plugin uninstall squad-heroes` entfernt nur die Plugin-Distribution, nicht aktive Companion-Dateien oder `.squad/heroes.json`.
 
 Bei einer nachweislich veralteten Consumer-Kopie:
 

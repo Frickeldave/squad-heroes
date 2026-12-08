@@ -52,6 +52,8 @@ squad plugin verify
 
 This **plugin distribution plan** targets only `templates/squad-heroes/companion/`. It contains the installer, runtime, scripts, workflows, Humanizer files, and resources, but does not change active root scripts or `.github/` files.
 
+**Required next step:** `squad plugin install` does not run the Companion, not even on an update. Until the Companion is activated (next section), there is no `.squad/heroes.json` and no `.squad/001/`, and nothing under `.squad/agents/` or `.github/` changes. The charters in `.squad/templates/squad-heroes/companion/` already reference `.squad/agents/<name>/customizing.md`, but that file is only created by the Companion apply (see [Recovery](recovery.md#companion-not-activated)).
+
 ## Activate the Companion
 
 ```bash
@@ -194,7 +196,7 @@ squad plugin install /path/to/newer/squad-heroes
 squad plugin verify
 ```
 
-That replaces only the plugin distribution under `.squad/templates/squad-heroes/companion/`; it never writes `addon.config.json`, the layers, or any other active target. Active Companion targets change only after a separate dry-run and apply of the newly installed Companion. `squad plugin uninstall squad-heroes` leaves active targets and `.squad/heroes.json`.
+That replaces only the plugin distribution under `.squad/templates/squad-heroes/companion/`; it never writes `addon.config.json`, the layers, or any other active target. Active Companion targets change only after a separate dry-run and apply of the newly installed Companion ([Activate the Companion](#activate-the-companion)); without that step, new seed files such as `.squad/agents/<name>/customizing.md` are not created either. `squad plugin uninstall squad-heroes` leaves active targets and `.squad/heroes.json`.
 
 ## Repair the Squad launcher
 

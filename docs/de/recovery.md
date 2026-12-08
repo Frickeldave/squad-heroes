@@ -24,6 +24,17 @@ Das stellt nur `.squad/templates/squad-heroes/companion/` wieder her. Root-`scri
 
 Konflikte in Profilquellen `.squad/001/` werden wie aktive Companion-Ziele behandelt. Wiederhergestellte Agenten und Skills müssen aus diesen Quellen erneut materialisiert werden.
 
+## Companion nicht aktiviert
+
+Symptom: Nach `squad plugin install` fehlen `.squad/agents/<name>/customizing.md`, `.squad/heroes.json` und `.squad/001/`; `git status` zeigt nur Änderungen unter `.squad/plugins/` und `.squad/templates/squad-heroes/companion/`. Ursache: Der Plugin-Lifecycle kopiert nur die Distribution, der Companion wurde nicht ausgeführt. Kein Fehler im Installer.
+
+```bash
+node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" --dry-run
+node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD"
+```
+
+Bei der Erstaktivierung fragt der Wizard Profil, Repository, Branches und Modelle ab; ohne TTY die Schalter aus [Installation](installation.md#vollautomatische-läufe-ci-ohne-tty) übergeben. Vorhandene Charters ohne Heroes-Marker erscheinen als Konflikt; `Zusammenführen` ergänzt nur den Heroes-Block, der Projektinhalt bleibt. Die Customizing-Layer werden dabei neu angelegt.
+
 ## Companion-Konflikte
 
 Ungeklärte Konflikte stoppen vor Writes. Die normale TTY-Ansicht listet die betroffenen Dateien mit Art des Konflikts und erklärt die Optionen in einfacher Sprache; eine einzige Entscheidung (Zusammenführen, Heroes-Fassung verwenden, Meine Fassung behalten, Abbrechen) gilt für alle. Zusammenführen ist vorausgewählt. `Details / Diff anzeigen` ist optional und begrenzt. Nutzer müssen weder `owner`, `actionDetails`, maskierte Dateiinhalte noch rohes Plan-JSON interpretieren.
