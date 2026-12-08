@@ -25,6 +25,7 @@ import {
   detectBoardProjects,
   inspectBoardProjectSchema,
   schemaNeedsAdapt,
+  pinGithubHost,
   preflightGithubAccess,
   resolveBoardProject,
 } from '../src/preflight.mjs';
@@ -625,6 +626,7 @@ export async function main() {
       process.stdout.write(`${translate(language, 'help_text').text}\n`);
       return;
     }
+    pinGithubHost(resolve(options.target ?? process.cwd()));
     if (supportsArrowKeyPicker()) {
       const existing = existingOptions(options.target);
       const language = resolveLanguage(options.language, existing?.language, process.env).language;

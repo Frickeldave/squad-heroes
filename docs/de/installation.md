@@ -4,7 +4,7 @@
 
 - Node.js 20+, npm, Linux und `git`.
 - Squad 2.0.0 oder höher, stabil.
-- Authentifiziertes `gh` mit Repository-Lese-/Push-Recht.
+- Authentifiziertes `gh` mit Repository-Lese-/Push-Recht. Bei GitHub Enterprise für diesen Host anmelden, siehe [GitHub-Host](#github-host-github-enterprise).
 - Schreibfähiger Scope `project`, auch für den vollständigen Dry-run. `read:project` genügt nur für isolierte Leseabfragen.
 - Genau ein stabiler `<!-- version: X.Y.Z -->`-Marker in `.github/agents/squad.agent.md`.
 
@@ -13,6 +13,24 @@ Der Companion prüft diese Gates vor Menüs und Writes. Er fragt niemals Token a
 Vor der ersten Frage (auch ohne TTY und mit `--dry-run`) läuft ein Start-Preflight: Node.js-Version, Zielverzeichnis, `gh` installiert und angemeldet, Squad-CLI und Repo-Marker. Alle Fehler werden gemeinsam angezeigt, es wird nichts geändert. Prüfungen, die Eingaben brauchen (z. B. Zugriff auf `--repository`), folgen, sobald der Wert bekannt ist.
 
 Danach beginnt die TTY-Installation mit dem Pfeiltastenmenü „Projekttyp“. Derzeit ist genau `001 Typescript developer project` auswählbar. Non-TTY benötigt ausdrücklich `--project-type 001`; es gibt keinen impliziten Standard.
+
+## GitHub-Host (GitHub Enterprise)
+
+Heroes übergibt den GitHub-Host jedem `gh`-Aufruf explizit (Installer, Flows, Release-Gate und Workflow-Skripte), damit ein Token für einen Enterprise-Host nie an github.com geht. Der Host wird in dieser Reihenfolge ermittelt:
+
+1. `GITHUB_SERVER_URL` (z. B. `https://acme.ghe.com`; GitHub Actions setzt sie),
+2. `GH_HOST` (nur Hostname, z. B. `ghes.example.com`),
+3. Host des `origin`-Remotes des Repositorys (https, `git@host:owner/repo` oder `ssh://`),
+4. sonst `github.com`.
+
+Ein gesetztes, aber ungültiges `GITHUB_SERVER_URL` oder `GH_HOST` stoppt den Lauf vor jedem `gh`-Aufruf. Ein SSH-Host-Alias aus `~/.ssh/config` (Remote-Host ohne Punkt, etwa `git@github-work:owner/repo`) ist kein Host und wird ignoriert; dann `GH_HOST` setzen. Einmal je Host anmelden:
+
+```bash
+gh auth login --hostname acme.ghe.com --web
+gh auth status --hostname acme.ghe.com
+```
+
+Ohne diese Quellen und mit github.com-Remote ändert sich nichts. Auf Enterprise-Hosts übergeben die Skripte `--repo host/owner/repo` und spiegeln ein Actions-`GH_TOKEN` für den `gh`-Kindprozess nach `GH_ENTERPRISE_TOKEN`.
 
 ## Installationssprache
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { readWorkspacePackages } from './heroes-workspaces.mjs';
+import { ghOptions, ghRepo, resolveGhHost } from './heroes-gh-host.mjs';
 
 function semver(value) {
   return /^\d+\.\d+\.\d+$/u.test(value);
@@ -15,12 +16,13 @@ function compare(left, right) {
 }
 
 function main() {
+  const { host } = resolveGhHost();
   let labels = String(process.env.PR_LABELS ?? '').split(',').filter(Boolean);
   if (labels.length === 0 && process.env.PR_NUMBER) {
     const details = spawnSync('gh', [
-      'pr', 'view', process.env.PR_NUMBER, '--repo', process.env.GITHUB_REPOSITORY,
+      'pr', 'view', process.env.PR_NUMBER, '--repo', ghRepo(host, process.env.GITHUB_REPOSITORY),
       '--json', 'labels', '--jq', '(.labels // []) | map(.name) | join(\",\")',
-    ], { encoding: 'utf8' });
+    ], ghOptions(host, { encoding: 'utf8' }));
     if (details.status !== 0) throw new Error('pull request labels are unavailable');
     labels = details.stdout.trim().split(',').filter(Boolean);
   }
@@ -45,9 +47,9 @@ function main() {
     }
     const prefix = process.env.RELEASE_TAG_PREFIX;
     const result = spawnSync('gh', [
-      'api', `repos/${process.env.GITHUB_REPOSITORY}/releases?per_page=100`,
+      'api', '--hostname', host, `repos/${process.env.GITHUB_REPOSITORY}/releases?per_page=100`,
       '--paginate', '--slurp',
-    ], { encoding: 'utf8' });
+    ], ghOptions(host, { encoding: 'utf8' }));
     if (result.status !== 0) throw new Error(`cannot read releases: ${result.stderr.trim()}`);
     const latest = JSON.parse(result.stdout).flat()
       .map(({ tag_name }) => tag_name?.startsWith(prefix) ? tag_name.slice(prefix.length) : null)
@@ -60,9 +62,9 @@ function main() {
     let baseSha = process.env.GITHUB_BASE_SHA;
     if (!baseSha && process.env.PR_NUMBER) {
       const base = spawnSync('gh', [
-        'pr', 'view', process.env.PR_NUMBER, '--repo', process.env.GITHUB_REPOSITORY,
+        'pr', 'view', process.env.PR_NUMBER, '--repo', ghRepo(host, process.env.GITHUB_REPOSITORY),
         '--json', 'baseRefOid', '--jq', '.baseRefOid',
-      ], { encoding: 'utf8' });
+      ], ghOptions(host, { encoding: 'utf8' }));
       if (base.status === 0) baseSha = base.stdout.trim();
     }
     if (!baseSha) throw new Error('negative release gate requires the verified PR base SHA');

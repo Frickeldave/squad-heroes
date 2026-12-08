@@ -30,6 +30,8 @@ Tokens and PATs are not requested or accepted as arguments, stdin, fixtures, fil
 
 Project workflows require the fixed `secrets.HEROES_PROJECT_TOKEN` expression because `github.token` cannot receive GitHub Projects v2 owner access. The PAT needs only `project` or fine-grained Projects read/write; it does not need `repo`. Repository issue/PR access stays on `${{ github.token }}`. No token value is read, stored in `.squad/heroes.json`, or logged.
 
+Every `gh` call receives the resolved GitHub host explicitly (`GH_HOST`, `--hostname`, `--repo host/owner/repo`; order `GITHUB_SERVER_URL` → `GH_HOST` → `origin` remote → `github.com`, see [Installation](installation.md#github-host-github-enterprise)). An invalid `GITHUB_SERVER_URL` or `GH_HOST` stops before any call instead of falling back to github.com. On Enterprise hosts an existing `GH_TOKEN` of the workflow is copied to `GH_ENTERPRISE_TOKEN` only in the environment of the `gh` child process, for the same host; it is never printed or stored.
+
 ## Project creation
 
 Apply creates a Project only after local conflict checks. It resolves the real number, checks `viewerCanUpdate`, configures schema/link, and stores the number. Partial failure may leave external state; no global rollback is claimed. Recovery inspects visible Project state rather than blindly retrying.

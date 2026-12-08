@@ -1122,3 +1122,63 @@ test('installer reports configured model families without writing the cache', as
     cleanup(root);
   }
 });
+
+test('gh host resolution: GITHUB_SERVER_URL, then GH_HOST, then the origin remote, else github.com; invalid values fail', async () => {
+  const { ghEnv, ghRepo, parseRemoteUrl, resolveGhHost } = await import(path.resolve(product, '.squad/heroes/companion/scripts/heroes-gh-host.mjs'));
+  const remoteUrl = 'git@ghes.example.com:team/app.git';
+  const resolve = (env, url = remoteUrl) => resolveGhHost({ env, remoteUrl: url });
+  assert.deepEqual(resolve({ GITHUB_SERVER_URL: 'https://Acme.GHE.com/', GH_HOST: 'other.example.com' }), { host: 'acme.ghe.com', source: 'GITHUB_SERVER_URL' });
+  assert.deepEqual(resolve({ GH_HOST: 'other.example.com' }), { host: 'other.example.com', source: 'GH_HOST' });
+  assert.deepEqual(resolve({}), { host: 'ghes.example.com', source: 'remote' });
+  assert.deepEqual(resolve({}, 'https://ghes.example.com:8443/team/app.git'), { host: 'ghes.example.com:8443', source: 'remote' });
+  assert.deepEqual(resolve({}, 'ssh://git@ghes.example.com:2222/team/app.git'), { host: 'ghes.example.com', source: 'remote' });
+  assert.deepEqual(resolve({}, 'https://github.com/team/app'), { host: 'github.com', source: 'remote' });
+  // No remote, an unparsable remote or an SSH alias (no dot) keep github.com.
+  for (const url of ['', '/srv/git/app.git', 'git@github-work:team/app.git']) {
+    assert.deepEqual(resolve({}, url), { host: 'github.com', source: 'default' }, url);
+  }
+  for (const value of ['not a url', 'ftp://acme.ghe.com', 'https://user:pw@acme.ghe.com', 'https://acme.ghe.com/api/v3', 'https://bad_host']) {
+    assert.throws(() => resolve({ GITHUB_SERVER_URL: value }), /GITHUB_SERVER_URL is not a valid https server URL/u, value);
+  }
+  assert.throws(() => resolve({ GH_HOST: 'https://acme.ghe.com' }), /GH_HOST is not a valid host name/u);
+  assert.equal(parseRemoteUrl('https://github.com/team'), null);
+  assert.equal(ghRepo('github.com', 'team/app'), 'team/app');
+  assert.equal(ghRepo('acme.ghe.com', 'team/app'), 'acme.ghe.com/team/app');
+  assert.deepEqual(ghEnv('github.com', { GH_TOKEN: 't' }), { GH_TOKEN: 't', GH_HOST: 'github.com' });
+  assert.deepEqual(ghEnv('acme.ghe.com', { GH_TOKEN: 't' }), { GH_TOKEN: 't', GH_HOST: 'acme.ghe.com', GH_ENTERPRISE_TOKEN: 't' });
+  assert.equal(ghEnv('acme.ghe.com', { GH_TOKEN: 't', GH_ENTERPRISE_TOKEN: 'e' }).GH_ENTERPRISE_TOKEN, 'e');
+});
+
+test('installed scripts pass the resolved host to every gh call (fake gh)', () => {
+  const root = installed();
+  try {
+    const log = path.join(root, 'gh.log');
+    write(root, 'bin/gh', `#!/bin/sh\nexec "${process.execPath}" "${path.join(product, 'test/fake-gh.mjs')}" "$@"\n`);
+    chmodSync(path.join(root, 'bin/gh'), 0o755);
+    const run = (script, env) => {
+      write(root, 'gh.log', '');
+      const base = { ...process.env, PATH: `${path.join(root, 'bin')}:${process.env.PATH}`, FAKE_GH_LOG: log, FAKE_GH_STATE: path.join(root, 'gh-state.json') };
+      delete base.GITHUB_SERVER_URL;
+      delete base.GH_HOST;
+      const result = spawnSync(process.execPath, [script], { cwd: root, env: { ...base, ...env }, encoding: 'utf8' });
+      return { result, calls: readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)) };
+    };
+    const issue = { ISSUE_NUMBER: '7', ISSUE_LABELS: '[]', GH_TOKEN: 'token' };
+    const release = { PR_NUMBER: '5', PR_LABELS: '', GITHUB_REPOSITORY: 'team/app' };
+
+    const enterprise = run('scripts/heroes-issue-defaults.mjs', { ...issue, GITHUB_SERVER_URL: 'https://acme.ghe.com' });
+    assert.equal(enterprise.result.status, 0, enterprise.result.stderr);
+    assert.deepEqual(enterprise.calls.map(({ host }) => host), ['acme.ghe.com']);
+    const gate = run('scripts/check-release-label.mjs', { ...release, GITHUB_SERVER_URL: 'https://acme.ghe.com' });
+    assert.deepEqual(gate.calls.map(({ args, host }) => [args.slice(0, 5), host]),
+      [[['pr', 'view', '5', '--repo', 'acme.ghe.com/team/app'], 'acme.ghe.com']]);
+
+    const plain = run('scripts/check-release-label.mjs', release);
+    assert.deepEqual(plain.calls.map(({ args, host }) => [args.slice(0, 5), host]),
+      [[['pr', 'view', '5', '--repo', 'team/app'], 'github.com']]);
+    const viaGhHost = run('scripts/heroes-issue-defaults.mjs', { ...issue, GH_HOST: 'ghes.example.com' });
+    assert.deepEqual(viaGhHost.calls.map(({ host }) => host), ['ghes.example.com']);
+  } finally {
+    cleanup(root);
+  }
+});

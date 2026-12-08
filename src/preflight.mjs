@@ -8,12 +8,31 @@ import { heroesLabels, rosterSlugs } from '../.squad/heroes/companion/scripts/he
 import {
   isFamilySpec, parseModelCatalog, resolveModelSpec,
 } from '../.squad/heroes/companion/scripts/heroes-models.mjs';
+import { DEFAULT_GH_HOST, currentGhHost, ghEnv, resolveGhHost } from '../.squad/heroes/companion/scripts/heroes-gh-host.mjs';
 import { resolveLanguage, translate } from './messages.mjs';
 import { InterruptedError, assertNotInterrupted, activeTerminalSession } from './terminal.mjs';
 
 export const SQUAD_MIN_VERSION = '2.0.0';
 export const SQUAD_AGENT_PATH = '.github/agents/squad.agent.md';
-export const GITHUB_HOST = 'github.com';
+export const GITHUB_HOST = DEFAULT_GH_HOST;
+
+/** GitHub host for the gh preflight: options.githubHost, else GITHUB_SERVER_URL -> GH_HOST -> origin remote -> github.com. */
+export function githubHost(options = {}) {
+  if (options.githubHost) return options.githubHost;
+  try {
+    return currentGhHost({ env: options.env ?? process.env, cwd: options.cwd ?? process.cwd() });
+  } catch (error) {
+    return fail('gh_host', diagnostic(options, 'gh_host_invalid', { reason: error.message }), { category: 'host', localized: true });
+  }
+}
+
+/** Pins GH_HOST to the host of the target repository's origin remote, so every later gh call of this run uses it. */
+export function pinGithubHost(repoRoot, env = process.env) {
+  if (env.GITHUB_SERVER_URL || env.GH_HOST) return githubHost({ env, cwd: repoRoot });
+  const { host, source } = resolveGhHost({ env, cwd: repoRoot });
+  if (source === 'remote') env.GH_HOST = host;
+  return host;
+}
 export const VERIFIED_MODEL_FALLBACK = Object.freeze([
   'mai-code-2',
   'claude-sonnet-5.5',
@@ -150,10 +169,11 @@ function run(command, args, options = {}) {
   const terminal = options.terminalSession ?? activeTerminalSession();
   assertNotInterrupted(terminal);
   const runner = options.spawn ?? spawnSync;
+  const env = options.env ?? process.env;
   const result = runner(command, args, {
     cwd: options.cwd,
     encoding: 'utf8',
-    env: options.env ?? process.env,
+    env: command === 'gh' ? ghEnv(githubHost(options), env) : env,
     ...(options.input !== undefined ? { input: options.input } : {}),
   });
   if (result?.signal === 'SIGINT' && terminal && !terminal.interrupted) terminal.interrupt();
@@ -223,7 +243,7 @@ function safeStatusSummary(result) {
 function stop(category, options, id, values, details = {}) {
   fail(`gh_${category}`, diagnostic(options, id, values), {
     category,
-    host: GITHUB_HOST,
+    host: githubHost(options),
     localized: true,
     ...details,
   });
@@ -231,16 +251,16 @@ function stop(category, options, id, values, details = {}) {
 
 function assertGhInstalled(result, options) {
   if (result?.error?.code === 'ENOENT') {
-    stop('cli_missing', options, 'gh_cli_missing', { host: GITHUB_HOST });
+    stop('cli_missing', options, 'gh_cli_missing', { host: githubHost(options) });
   }
 }
 
 export function assertGithubAuthentication(options = {}) {
-  const auth = run('gh', ['auth', 'status', '--hostname', GITHUB_HOST], options);
+  const auth = run('gh', ['auth', 'status', '--hostname', githubHost(options)], options);
   assertGhInstalled(auth, options);
   if (auth.status !== 0) {
     stop('auth_failed', options, 'gh_auth_failed', {
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary: safeStatusSummary(auth),
       repository: options.repository ?? 'not selected yet',
     }, { summary: safeStatusSummary(auth), repository: options.repository });
@@ -250,7 +270,7 @@ export function assertGithubAuthentication(options = {}) {
   const login = safeGhAccount(account.stdout);
   if (account.status !== 0 || !login) {
     stop('auth_failed', options, 'gh_auth_failed', {
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary: safeStatusSummary(account),
       repository: options.repository ?? 'not selected yet',
     }, { summary: safeStatusSummary(account), repository: options.repository });
@@ -260,7 +280,7 @@ export function assertGithubAuthentication(options = {}) {
     fail(
       'gh_account_mismatch',
       diagnostic(options, 'gh_account_invalid', { active: login }),
-      { category: 'account_mismatch', host: GITHUB_HOST, activeAccount: login, localized: true }
+      { category: 'account_mismatch', host: githubHost(options), activeAccount: login, localized: true }
     );
   }
   if (expectedAccount && expectedAccount.toLowerCase() !== login.toLowerCase()) {
@@ -268,13 +288,13 @@ export function assertGithubAuthentication(options = {}) {
       active: login,
       expected: expectedAccount,
       repository: options.repository ?? 'not selected yet',
-      host: GITHUB_HOST,
-    }), { category: 'account_mismatch', host: GITHUB_HOST, activeAccount: login, expectedAccount, localized: true });
+      host: githubHost(options),
+    }), { category: 'account_mismatch', host: githubHost(options), activeAccount: login, expectedAccount, localized: true });
   }
   const scopes = parseAuthScopes(`${auth.stdout ?? ''}\n${auth.stderr ?? ''}`, login);
   return {
     account: login,
-    host: GITHUB_HOST,
+    host: githubHost(options),
     projectScope: scopes.includes('project'),
     scopes,
     scopeStatus: scopeStatus(scopes, options),
@@ -290,7 +310,7 @@ export function assertGithubProjectScope(authentication, options = {}) {
   stop('project_scope', options, 'gh_project_scope', {
     active,
     owner: options.owner ?? repositoryOwner(options.repository),
-    host: GITHUB_HOST,
+    host: githubHost(options),
     summary: status,
     scopeStatus: status,
     project: options.projectNumber ? ` #${options.projectNumber}` : '',
@@ -319,13 +339,13 @@ export function assertGithubRepositoryAccess(repository, options = {}) {
       stop('repository_not_found', options, 'gh_repository_not_found', {
         active: login,
         repository: slug,
-        host: GITHUB_HOST,
+        host: githubHost(options),
         summary,
       }, { summary, repository: slug, activeAccount: login });
     }
     if (summary === 'HTTP 401') {
       stop('auth_failed', options, 'gh_auth_failed', {
-        host: GITHUB_HOST,
+        host: githubHost(options),
         summary,
         repository: slug,
       }, { summary, repository: slug, activeAccount: login });
@@ -333,7 +353,7 @@ export function assertGithubRepositoryAccess(repository, options = {}) {
     stop('api_error', options, 'gh_api_error', {
       active: login,
       repository: slug,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary,
     }, { summary, repository: slug, activeAccount: login });
   }
@@ -348,7 +368,7 @@ export function assertGithubRepositoryAccess(repository, options = {}) {
     stop('api_error', options, 'gh_api_error', {
       active: login,
       repository: slug,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary: 'invalid permissions response',
     }, { summary: 'invalid permissions response', repository: slug, activeAccount: login });
   }
@@ -363,7 +383,7 @@ export function assertGithubRepositoryAccess(repository, options = {}) {
     stop('repository_read_denied', options, 'gh_repository_read_denied', {
       active: login,
       repository: slug,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       permissions: renderedPermissions,
     }, { repository: slug, activeAccount: login, permissions: safePermissions });
   }
@@ -371,7 +391,7 @@ export function assertGithubRepositoryAccess(repository, options = {}) {
     stop('repository_push_denied', options, 'gh_repository_push_denied', {
       active: login,
       repository: slug,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       permissions: renderedPermissions,
     }, { repository: slug, activeAccount: login, permissions: safePermissions });
   }
@@ -379,7 +399,7 @@ export function assertGithubRepositoryAccess(repository, options = {}) {
     repository: slug,
     owner: repositoryOwner(slug),
     account: login,
-    host: GITHUB_HOST,
+    host: githubHost(options),
     ...safePermissions,
   };
 }
@@ -552,7 +572,7 @@ function projectScopeFailure(owner, repository, options, result, number) {
     stop('project_scope', options, 'gh_project_scope', {
       active,
       owner,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary,
       scopeStatus: 'API reported missing or inadequate Project scope',
       project: number ? ` #${number}` : '',
@@ -561,7 +581,7 @@ function projectScopeFailure(owner, repository, options, result, number) {
   stop('project_access', options, 'gh_project_access', {
     active,
     owner,
-    host: GITHUB_HOST,
+    host: githubHost(options),
     summary,
     project: number ? ` #${number}` : '',
   }, { summary, repository, activeAccount: active, owner, projectNumber: number });
@@ -691,7 +711,7 @@ export function resolveProjectOwnerForCreate(repository, title, options = {}) {
     stop('project_create_denied', options, 'gh_project_create_access', {
       active: authentication.account,
       owner,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       kind: ownerType,
       summary: 'owner update capability is false (403)',
       manual,
@@ -1270,7 +1290,7 @@ export function assertProjectWriteAccess(repository, board, options = {}) {
     stop('project_access', options, 'gh_project_write_access', {
       active: authentication.account,
       owner: resolved.owner,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary,
       project: ` #${resolved.number}`,
       number: resolved.number,
@@ -1297,7 +1317,7 @@ export function assertProjectWriteAccess(repository, board, options = {}) {
     stop('project_write_denied', options, 'gh_project_write_access', {
       active: authentication.account,
       owner: resolved.owner,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary: project ? 'write access is false' : 'Project not found or not visible (404)',
       project: ` #${resolved.number}`,
       number: resolved.number,

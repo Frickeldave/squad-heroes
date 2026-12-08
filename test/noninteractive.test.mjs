@@ -10,7 +10,7 @@ import { resolveConflictDecisions } from '../scripts/install.mjs';
 const productRoot = path.resolve(import.meta.dirname, '..');
 const LOCAL_START_WORK = '// local edit\n';
 
-function workspace() {
+function workspace({ env = {} } = {}) {
   const root = fixture();
   mkdirSync(path.join(root, 'bin'), { recursive: true });
   const gh = path.join(root, 'bin/gh');
@@ -29,7 +29,7 @@ function workspace() {
     ...flags,
   ], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${path.join(root, 'bin')}:${process.env.PATH}`, FAKE_GH_STATE: state, FAKE_GH_LOG: log, NO_COLOR: '1' },
+    env: { ...process.env, PATH: `${path.join(root, 'bin')}:${process.env.PATH}`, FAKE_GH_STATE: state, FAKE_GH_LOG: log, NO_COLOR: '1', ...env },
   });
   const statusWrites = () => readFileSync(log, 'utf8').split('\n').filter((line) => line.includes('updateProjectV2Field')).length;
   return { root, run, state, statusWrites };
@@ -190,4 +190,44 @@ test('without board sync no repository variable is touched', () => {
     assert.equal(result.status, 0, result.stderr);
     assert.doesNotMatch(readFileSync(path.join(root, 'gh.log'), 'utf8'), /"variable"/u);
   } finally { cleanup(root); }
+});
+
+test('every gh call of the installer uses the resolved host: GITHUB_SERVER_URL, the target remote, else github.com', () => {
+  const calls = (root) => readFileSync(path.join(root, 'gh.log'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  const authHost = (entries) => entries.find(({ args }) => args[0] === 'auth' && args[1] === 'status').args;
+  const enterprise = workspace({ env: { GITHUB_SERVER_URL: 'https://acme.ghe.com', GH_HOST: '' } });
+  try {
+    const result = enterprise.run('--no-board-sync', '--conflict-policy', 'merge', '--yes');
+    assert.equal(result.status, 0, result.stderr);
+    const entries = calls(enterprise.root);
+    assert.ok(entries.length > 3);
+    assert.deepEqual([...new Set(entries.map(({ host }) => host))], ['acme.ghe.com']);
+    assert.deepEqual(authHost(entries).slice(2), ['--hostname', 'acme.ghe.com']);
+  } finally { cleanup(enterprise.root); }
+
+  const remote = workspace({ env: { GITHUB_SERVER_URL: '', GH_HOST: '' } });
+  try {
+    spawnSync('git', ['init', '-q'], { cwd: remote.root });
+    spawnSync('git', ['remote', 'add', 'origin', 'git@ghes.example.com:frickeldave-test/snake.git'], { cwd: remote.root });
+    const result = remote.run('--no-board-sync', '--conflict-policy', 'merge', '--yes');
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual([...new Set(calls(remote.root).map(({ host }) => host))], ['ghes.example.com']);
+  } finally { cleanup(remote.root); }
+
+  const plain = workspace({ env: { GITHUB_SERVER_URL: '', GH_HOST: '' } });
+  try {
+    const result = plain.run('--no-board-sync', '--conflict-policy', 'merge', '--yes');
+    assert.equal(result.status, 0, result.stderr);
+    const entries = calls(plain.root);
+    assert.deepEqual([...new Set(entries.map(({ host }) => host))], ['github.com']);
+    assert.deepEqual(authHost(entries).slice(2), ['--hostname', 'github.com']);
+  } finally { cleanup(plain.root); }
+
+  const invalid = workspace({ env: { GITHUB_SERVER_URL: 'not a url', GH_HOST: '' } });
+  try {
+    const result = invalid.run('--no-board-sync', '--conflict-policy', 'merge', '--yes');
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /GITHUB_SERVER_URL is not a valid https server URL/u);
+    assert.equal(readFileSync(path.join(invalid.root, 'gh.log'), 'utf8'), '');
+  } finally { cleanup(invalid.root); }
 });

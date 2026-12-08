@@ -134,7 +134,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "2628331b2d32ba7c30cfb3e733cc63e1347e020e1f3711cdd1b2061ca9f8a910"
+      "sha256": "88b639534cbe1f64eabbcf9645d72324f2e25b4355d4baa9af584b52567e77d5"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.md",
@@ -246,42 +246,49 @@
       "source": ".squad/heroes/companion/scripts/check-release-label",
       "target": ".squad/heroes/companion/scripts/check-release-label",
       "owner": "companion",
-      "sha256": "ade16aa50b00cece78e988dd61a9c3556df733e044aa4086942622dadac6613a"
+      "sha256": "9d5b6021decd279ca1e433360f1addebc8a21e827c92d0d243f455e2c284c358"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-gates",
       "source": ".squad/heroes/companion/scripts/flow-gates",
       "target": ".squad/heroes/companion/scripts/flow-gates",
       "owner": "companion",
-      "sha256": "e18a6003ef9b11be516e274beebe2734a5b6a81b3e22be84eeeec5797f965e48"
+      "sha256": "6e73120eb1530135ad0d9a1842fc228b38a8b424f101f7d534fc4f02f01440fa"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-shared",
       "source": ".squad/heroes/companion/scripts/flow-shared",
       "target": ".squad/heroes/companion/scripts/flow-shared",
       "owner": "companion",
-      "sha256": "9378368137bad50a0b4f6114c36c97ac44f10e2824ce0ead3e9c381af3139b99"
+      "sha256": "0208d598b73c125b6f011e88f4880599b82db134731fbfce1af75c863bc5799f"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-workspace",
       "source": ".squad/heroes/companion/scripts/flow-workspace",
       "target": ".squad/heroes/companion/scripts/flow-workspace",
       "owner": "companion",
-      "sha256": "ee398bced53f8e42910da97e60db46e36156c46ad5094edb4f06aef06203574a"
+      "sha256": "8202fffa6cab66899918b9cef1f1c776768308a4d58ef63cb4a030d567c4f788"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-configure",
       "source": ".squad/heroes/companion/scripts/heroes-configure",
       "target": ".squad/heroes/companion/scripts/heroes-configure",
       "owner": "companion",
-      "sha256": "1981c9a166b3533a0cab47be08940f565bdc62bbebd71679e1cb56505933e27e"
+      "sha256": "0435d6df77f7c5dfa78f214effdbab39a8f7b08ac904d1cd6e9b719919e8e8bc"
+    },
+    {
+      "id": ".squad:heroes:companion:scripts:heroes-gh-host",
+      "source": ".squad/heroes/companion/scripts/heroes-gh-host",
+      "target": ".squad/heroes/companion/scripts/heroes-gh-host",
+      "owner": "companion",
+      "sha256": "6bc3097b22777128bc6719dc2c9fe778d95ce0492b146caea2efa3687486a999"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-issue-defaults",
       "source": ".squad/heroes/companion/scripts/heroes-issue-defaults",
       "target": ".squad/heroes/companion/scripts/heroes-issue-defaults",
       "owner": "companion",
-      "sha256": "39fff971c9bb9e90c338df9cba0df16c0dd00e513813627023221c89003fffca"
+      "sha256": "400693ccf35ff7b51a40a4d066aefc45cf070a8dd4d57b99d090e0cce3f3b79d"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-labels",
@@ -344,14 +351,14 @@
       "source": ".squad/heroes/companion/scripts/sync-go-labels",
       "target": ".squad/heroes/companion/scripts/sync-go-labels",
       "owner": "companion",
-      "sha256": "0a50535ae5f601d6085566724541c46decf906f306ff4f6c363038a34aec0062"
+      "sha256": "59b06eca05000c06da25dbb8d8fae727ee38930b99a62cb491cfb90eb7ce81f1"
     },
     {
       "id": ".squad:heroes:companion:scripts:sync-project-board",
       "source": ".squad/heroes/companion/scripts/sync-project-board",
       "target": ".squad/heroes/companion/scripts/sync-project-board",
       "owner": "companion",
-      "sha256": "a4c1ef4f68363be6980b35cb39a8aa7d54c269d38fb2a6d294c26b69bf056e2c"
+      "sha256": "7066c435f345d8481adf32818184efe6b0c500ee4b70ea68a995c9740d16c0dd"
     },
     {
       "id": ".squad:heroes:companion:scripts:update-badges",

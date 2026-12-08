@@ -30,6 +30,8 @@ Tokens und PATs werden weder erfragt noch als Argument, stdin, Fixture, Datei od
 
 Project-Workflows benötigen den festen Secret-Ausdruck `secrets.HEROES_PROJECT_TOKEN`, weil `github.token` keine GitHub-Projects-v2-Owner-Rechte erhält. Der PAT braucht nur `project` beziehungsweise fein abgestuftes Projects-Lese-/Schreibrecht; `repo` ist nicht nötig. Repository-Issue-/PR-Zugriffe bleiben bei `${{ github.token }}`. Kein Tokenwert wird gelesen, in `.squad/heroes.json` gespeichert oder protokolliert.
 
+Jeder `gh`-Aufruf erhält den ermittelten GitHub-Host explizit (`GH_HOST`, `--hostname`, `--repo host/owner/repo`; Reihenfolge `GITHUB_SERVER_URL` → `GH_HOST` → `origin`-Remote → `github.com`, siehe [Installation](installation.md#github-host-github-enterprise)). Ein ungültiges `GITHUB_SERVER_URL` oder `GH_HOST` stoppt vor jedem Aufruf, statt auf github.com zurückzufallen. Auf Enterprise-Hosts wird ein vorhandenes `GH_TOKEN` des Workflows nur in der Umgebung des `gh`-Kindprozesses nach `GH_ENTERPRISE_TOKEN` kopiert, für denselben Host; es wird nie ausgegeben oder gespeichert.
+
 ## Project-Anlage
 
 Apply erstellt das Project erst nach lokalen Konfliktprüfungen. Es löst die echte Nummer auf, prüft `viewerCanUpdate`, konfiguriert Schema/Link und speichert die Nummer. Teilfehler können externen Zustand hinterlassen; es gibt kein globales Rollback. Recovery nutzt sichtbare Project-Listen statt blinder Wiederholung.

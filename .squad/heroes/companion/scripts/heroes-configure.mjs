@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { heroesLabels, rosterSlugs } from './heroes-labels.mjs';
+import { currentGhHost, ghOptions } from './heroes-gh-host.mjs';
 
 function projectCommand(args) {
   return args[0] === 'project' ||
@@ -14,10 +15,10 @@ function gh(args) {
     ? process.env.GH_PROJECT_TOKEN
     : (process.env.GH_REPOSITORY_TOKEN ?? process.env.GH_TOKEN);
   if (!token) throw new Error(`Missing ${isProject ? 'Project' : 'repository'} Actions token`);
-  const result = spawnSync('gh', args, {
+  const result = spawnSync('gh', args, ghOptions(currentGhHost(), {
     encoding: 'utf8',
     env: { ...process.env, GH_TOKEN: token },
-  });
+  }));
   if (result.status !== 0) {
     const reason = String(result.stderr ?? '').trim().split(/\r?\n/u)[0];
     throw new Error(`gh ${args[0]} failed (exit status ${result.status})${reason ? `: ${reason}` : ''}`);
@@ -53,10 +54,10 @@ function validPartialGraphql(result, payload, matchingBranch) {
 function graphql(args) {
   const token = process.env.GH_PROJECT_TOKEN;
   if (!token) throw new Error('Missing Project Actions token');
-  const result = spawnSync('gh', args, {
+  const result = spawnSync('gh', args, ghOptions(currentGhHost(), {
     encoding: 'utf8',
     env: { ...process.env, GH_TOKEN: token },
-  });
+  }));
   let payload;
   try {
     payload = JSON.parse(String(result.stdout));
@@ -68,19 +69,20 @@ function graphql(args) {
 
 function requireProjectScope() {
   if (!process.env.GH_PROJECT_TOKEN) throw new Error('Missing Project Actions token');
-  const result = spawnSync('gh', ['auth', 'status', '--hostname', 'github.com'], {
+  const host = currentGhHost();
+  const result = spawnSync('gh', ['auth', 'status', '--hostname', host], ghOptions(host, {
     encoding: 'utf8',
     env: { ...process.env, GH_TOKEN: process.env.GH_PROJECT_TOKEN },
-  });
-  if (result.status !== 0) throw new Error('GitHub authentication is unavailable. Run `gh auth status --hostname github.com`.');
+  }));
+  if (result.status !== 0) throw new Error(`GitHub authentication is unavailable. Run \`gh auth status --hostname ${host}\`.`);
   const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.replace(/\x1B\[[0-?]*[ -/]*[@-~]/gu, '');
   const scopeLine = output.match(/Token scopes:\s*([^\r\n]+)/iu)?.[1] ?? '';
   const scopes = [...scopeLine.matchAll(/['"]([A-Za-z0-9:_-]+)['"]/gu)].map((match) => match[1]);
   if (!scopes.includes('project')) {
     throw new Error(
       'GitHub Board setup requires the write-capable `project` scope. Run:\n' +
-      '`gh auth refresh -h github.com -s project`\nthen\n' +
-      '`gh auth status --hostname github.com`\nNo token is requested. No mutation started.'
+      `\`gh auth refresh -h ${host} -s project\`\nthen\n` +
+      `\`gh auth status --hostname ${host}\`\nNo token is requested. No mutation started.`
     );
   }
 }

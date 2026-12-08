@@ -188,6 +188,12 @@
       "mode": "whole-file"
     },
     {
+      "id": "gh-host",
+      "source": ".squad/heroes/companion/scripts/heroes-gh-host",
+      "target": "scripts/heroes-gh-host.mjs",
+      "mode": "whole-file"
+    },
+    {
       "id": "flow-gates",
       "source": ".squad/heroes/companion/scripts/flow-gates",
       "target": "scripts/heroes-flow-gates.mjs",

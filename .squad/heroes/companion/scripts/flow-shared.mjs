@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { currentGhHost, ghOptions, ghRepo } from './heroes-gh-host.mjs';
 import {
   MODEL_CACHE_FILE, isExplicitModelId, isValidModelSpec, parseModelCatalog, resolveModelSpec,
 } from './heroes-models.mjs';
@@ -204,18 +205,20 @@ export async function runFlow(main) {
 }
 
 export function fetchIssueForPrompt(config, number) {
+  const host = currentGhHost();
   const result = spawnSync('gh', [
-    'issue', 'view', String(number), '--repo', config.repository, '--json', 'number,title,body,labels,state',
-  ], { encoding: 'utf8' });
+    'issue', 'view', String(number), '--repo', ghRepo(host, config.repository), '--json', 'number,title,body,labels,state',
+  ], ghOptions(host, { encoding: 'utf8' }));
   if (result.status !== 0) throw new Error('issue context could not be resolved');
   return JSON.parse(result.stdout);
 }
 
 export function pullRequestOfIssue(config, issue) {
+  const host = currentGhHost();
   const listed = spawnSync('gh', [
-    'pr', 'list', '--repo', config.repository, '--state', 'open', '--limit', '100',
+    'pr', 'list', '--repo', ghRepo(host, config.repository), '--state', 'open', '--limit', '100',
     '--json', 'number,closingIssuesReferences',
-  ], { encoding: 'utf8' });
+  ], ghOptions(host, { encoding: 'utf8' }));
   let linked = [];
   try {
     linked = JSON.parse(listed.stdout).filter((pr) =>
@@ -262,9 +265,10 @@ export function launchCopilot(model, prompt, options, { cwd, spawn = spawnSync }
 }
 
 export function verifyAuth(repository) {
-  const auth = spawnSync('gh', ['auth', 'status'], { stdio: 'ignore' });
-  if (auth.status !== 0) throw new Error('run `gh auth login` in the host environment');
-  const access = spawnSync('gh', ['api', `repos/${repository}`, '--jq', '.permissions.push'], { encoding: 'utf8' });
+  const host = currentGhHost();
+  const auth = spawnSync('gh', ['auth', 'status', '--hostname', host], ghOptions(host, { stdio: 'ignore' }));
+  if (auth.status !== 0) throw new Error(`run \`gh auth login --hostname ${host}\` in the host environment`);
+  const access = spawnSync('gh', ['api', '--hostname', host, `repos/${repository}`, '--jq', '.permissions.push'], ghOptions(host, { encoding: 'utf8' }));
   if (access.status !== 0 || access.stdout.trim() !== 'true') throw new Error('push access could not be proven');
 }
 

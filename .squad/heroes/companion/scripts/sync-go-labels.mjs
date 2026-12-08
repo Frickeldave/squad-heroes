@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { heroesLabels } from './heroes-labels.mjs';
+import { currentGhHost, ghOptions } from './heroes-gh-host.mjs';
 
 export const STATUS_LABELS = Object.freeze({ Backlog: 'go:no', 'Needs Research': 'go:needs-research' });
 export const COSMETIC_LABELS = Object.freeze(Object.values(STATUS_LABELS));
@@ -120,7 +121,7 @@ function realGh(args) {
   if (!token) throw new Error(`Missing ${isProject ? 'Project' : 'repository'} Actions token`);
   let result;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    result = spawnSync('gh', args, { encoding: 'utf8', env: { ...process.env, GH_TOKEN: token } });
+    result = spawnSync('gh', args, ghOptions(currentGhHost(), { encoding: 'utf8', env: { ...process.env, GH_TOKEN: token } }));
     if (result.status === 0 || !/temporary conflict|try again|50\d|rate limit/iu.test(String(result.stderr))) break;
     if (attempt < 3) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt * 500);
   }

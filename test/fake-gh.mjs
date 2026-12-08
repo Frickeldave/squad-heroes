@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Minimal gh stand-in for end-to-end installer tests. State lives in the
-// JSON file named by FAKE_GH_STATE; every call is appended to FAKE_GH_LOG.
+// JSON file named by FAKE_GH_STATE; every call (args, stdin, GH_HOST) is appended to FAKE_GH_LOG.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const statePath = process.env.FAKE_GH_STATE;
 const stdin = args.includes('--input') ? readFileSync(0, 'utf8') : '';
-appendFileSync(process.env.FAKE_GH_LOG, `${JSON.stringify({ args, stdin })}\n`);
+appendFileSync(process.env.FAKE_GH_LOG, `${JSON.stringify({ args, stdin, host: process.env.GH_HOST ?? null })}\n`);
 const state = existsSync(statePath)
   ? JSON.parse(readFileSync(statePath, 'utf8'))
   : { options: ['Backlog', 'Ready', 'In progress', 'Done'] };

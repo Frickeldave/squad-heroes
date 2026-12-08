@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { currentGhHost, ghOptions } from './heroes-gh-host.mjs';
 
 // Branch, worktree, tmux and draft-PR handling shared by the Heroes flows. Everything that touches
 // git or gh goes through an injectable `run(command, args, { cwd })` so it can be tested without a repository.
@@ -11,7 +12,10 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const GENERIC_SLUGS = new Set(['fix', 'feature', 'update', 'issue', 'work', 'task', 'bug', 'change']);
 
 export function defaultRun(command, args, options = {}) {
-  const result = spawnSync(command, args, { encoding: 'utf8', cwd: options.cwd });
+  const spawnOptions = { encoding: 'utf8', cwd: options.cwd };
+  const result = spawnSync(command, args, command === 'gh'
+    ? ghOptions(currentGhHost({ cwd: options.cwd ?? process.cwd() }), spawnOptions)
+    : spawnOptions);
   return { status: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '', error: result.error };
 }
 
