@@ -134,7 +134,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "0389efe0dd9b025120e99dae108a86e27cc4b65cdf00cf4a1fc70e74e93bbb55"
+      "sha256": "25059c7b2f49aa6ea6fa325a6d98b383b78a6a4e37f3497e9a4d00e9610e3753"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.md",
@@ -260,7 +260,7 @@
       "source": ".squad/heroes/companion/scripts/flow-shared.mjs",
       "target": ".squad/heroes/companion/scripts/flow-shared.mjs",
       "owner": "companion",
-      "sha256": "edefff7c26694e69a404f2898cac749cac8553e2d2e0d6967e2d2d18664d6773"
+      "sha256": "c5ea1f656f061b5106abaca3a1edd572bf79f9d850e0da3087fc68d073969c2d"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-workspace.mjs",
@@ -275,6 +275,13 @@
       "target": ".squad/heroes/companion/scripts/heroes-configure.mjs",
       "owner": "companion",
       "sha256": "e25813a7b5ec8bf33aaab460a339bf8b86d99063f29ca9d943ff008912cbe759"
+    },
+    {
+      "id": ".squad:heroes:companion:scripts:heroes-flow-preflight.mjs",
+      "source": ".squad/heroes/companion/scripts/heroes-flow-preflight.mjs",
+      "target": ".squad/heroes/companion/scripts/heroes-flow-preflight.mjs",
+      "owner": "companion",
+      "sha256": "a38549e345effe6b59e744d230a64b2d2ebabe5392a117d81a09c9df3a8f5887"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-gh-host.mjs",
@@ -337,21 +344,21 @@
       "source": ".squad/heroes/companion/scripts/start-reqeng.mjs",
       "target": ".squad/heroes/companion/scripts/start-reqeng.mjs",
       "owner": "companion",
-      "sha256": "a121876260604ba8cb599dc43cbafbae2dd4e4f841e31bc0a3a32bb0d78b5a12"
+      "sha256": "531203e0b2f0363f47b89f079a92e3298acf8adf8bff7a8bfa96342d977d8087"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-review.mjs",
       "source": ".squad/heroes/companion/scripts/start-review.mjs",
       "target": ".squad/heroes/companion/scripts/start-review.mjs",
       "owner": "companion",
-      "sha256": "43fb02e3bec5e01258933869a0465c87b2709b76f7bee8ea547b556724ccfb9f"
+      "sha256": "9a351fa89943b707148faa1ab3d2cb4b7a9bc12a5e9a3ee8e39e21af8b16b28f"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-work.mjs",
       "source": ".squad/heroes/companion/scripts/start-work.mjs",
       "target": ".squad/heroes/companion/scripts/start-work.mjs",
       "owner": "companion",
-      "sha256": "7e3ff9394923911be22986ba72c08fdd67d03e609532dd266a44bf324798b8c5"
+      "sha256": "cf73754e8f454a21316122a7ed5393b417421a982168fc3f1e4b1b0f2bf166ca"
     },
     {
       "id": ".squad:heroes:companion:scripts:sync-go-labels.mjs",

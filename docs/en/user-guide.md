@@ -74,11 +74,31 @@ npm run start-review -- --baseline <sha> IS42
 | `--prompt TEXT` | appends text to the flow prompt |
 | `--model ID` | model for this run: explicit ID or `family:<prefix>` (newest version of the family, see [Configuration](configuration.md#model-families)); `auto` is rejected; default: `modelDefaults` in `.squad/heroes.json` |
 | `--notmux` | no tmux, launch in the foreground (always on Windows) |
+| `--preflight` | show the preflight report for this run (default: `flowPreflight.enabled`) |
+| `--nopreflight` | skip the preflight report and the terminal setup for this run (not with `--preflight`) |
 | `--slug SLUG` | branch slug for a new issue branch |
 | `--baseline SHA` | review only: explicit starting point |
 | `--help`, `-h` | help |
 
 Exit codes: `0` ok, `1` gate or runtime failure, `2` Squad version problem, `64` usage error (unknown flag, blank value, conflicting references).
+
+## Preflight and terminal setup
+
+Optionally every flow shows a preflight report before the gates (`flowPreflight.enabled` in `.squad/heroes.json` or `--preflight`, see [Configuration](configuration.md#flow-preflight)). The report changes nothing and asks nothing, so it never blocks unattended runs with `--noprompt`. Each prerequisite shows `yes`, `no` or `error`:
+
+- Copilot CLI installed (`copilot --version`) and signed in. Sign-in is checked offline: a set `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` variable (only the name is shown) or the active account in `$COPILOT_HOME/config.json`. Token validity and subscription are not checked.
+- `gh` signed in for the resolved GitHub host (`gh auth token --hostname <host>`, offline; the output is discarded).
+- `tmux` installed (always `no` on Windows; the flows run in the foreground there).
+- One line per entry of `siblingRepositories` and `expectedFiles`. With empty lists no such lines appear.
+
+A `no` does not stop the flow; the gates afterwards decide. The report ends with a hint on copying from tmux and VS Code.
+
+When `vscodeMultiline` or `copilotMouse` is set, the preflight then sets up the terminal (never with `--plan`, which shows `planned`):
+
+- **Shift+Enter in VS Code:** adds `{"key":"shift+enter","command":"workbench.action.terminal.sendSequence","args":{"text":"\u001b\r"},"when":"terminalFocus"}` at the start of the user `keybindings.json` (like Copilot's `/terminal-setup`). If the binding is already there, nothing is written. If another terminal binding already uses Shift+Enter, the preflight reports `conflict` and leaves the file unchanged. Comments and existing entries are kept. If the VS Code user directory is missing, nothing is created (`skipped`). In a Remote-SSH session the binding belongs in the local VS Code client.
+- **Copilot TUI mouse:** only when `copilot help config` lists the `mouse` setting, the preflight runs `copilot config mouse false` (nothing happens if it is already `false`). Otherwise nothing changes. The flows turn off the tmux mouse for their session anyway.
+
+The exact file paths per platform are listed in [Security](security.md#writes-outside-the-repository).
 
 ## Gates and typical errors
 

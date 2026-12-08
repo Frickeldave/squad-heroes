@@ -116,6 +116,10 @@ Copilot would ask `Do you trust the files in this folder?` on every start in the
 - The flows start interactively (`-i`), never with `-p`; `--trust-folder` (prompt mode only) and `--add-dir` are not involved.
 - One-time terminal dialogs of Copilot (e.g. "Set up terminal for multi-line input" in a fresh `COPILOT_HOME`) are independent of folder trust and belong to the user's own configuration.
 
+## Flow preflight and terminal setup (optional)
+
+The installer does not set up a preflight. To see a report on Copilot CLI, `gh`, `tmux` and expected sibling repositories or files before every flow start, set `flowPreflight` in `.squad/heroes.json` (see [Configuration](configuration.md#flow-preflight)); a later installer run keeps the value. The terminal setup (Shift+Enter in VS Code, Copilot TUI mouse) is a separate opt-in and writes only to the user files listed in [Security](security.md#writes-outside-the-repository). Alternatively, `/terminal-setup` in Copilot sets up the Shift+Enter binding itself.
+
 ## Fully automatic runs (CI, no TTY)
 
 Every wizard question has a switch. In the wizard a switch skips its question; without a TTY a required switch that is missing stops the run with an error naming it, before anything is written.

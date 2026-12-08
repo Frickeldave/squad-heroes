@@ -116,6 +116,10 @@ Copilot würde im Worktree-Ordner `<repo>_IS_<n>` bzw. `<repo>_PR_<n>` (Geschwis
 - Die Flows starten interaktiv (`-i`), nie mit `-p`; `--trust-folder` (nur Prompt-Modus) und `--add-dir` sind nicht beteiligt.
 - Einmalige Terminal-Dialoge von Copilot (z. B. „Set up terminal for multi-line input“ in einem frischen `COPILOT_HOME`) sind unabhängig vom Ordnervertrauen und gehören zur Nutzer-Konfiguration.
 
+## Flow-Preflight und Terminal-Einrichtung (optional)
+
+Der Installer richtet keinen Preflight ein. Wer vor jedem Flow-Start einen Bericht über Copilot CLI, `gh`, `tmux` und erwartete Geschwister-Repositories oder Dateien sehen will, setzt `flowPreflight` in `.squad/heroes.json` (siehe [Konfiguration](konfiguration.md#flow-preflight)); ein Folgelauf des Installers behält den Wert. Die Terminal-Einrichtung (Umschalt+Enter in VS Code, Maus der Copilot-TUI) ist eigenes Opt-in und schreibt nur in die in [Sicherheit](sicherheit.md#schreibzugriffe-außerhalb-des-repositorys) genannten Nutzerdateien. Alternativ richtet `/terminal-setup` in Copilot die Umschalt+Enter-Belegung selbst ein.
+
 ## Vollautomatische Läufe (CI, ohne TTY)
 
 Jede Wizard-Frage hat einen Schalter. Im Wizard überspringt ein Schalter seine Frage; ohne TTY stoppt ein fehlender Pflichtschalter den Lauf mit einer Fehlermeldung, die ihn nennt, bevor etwas geschrieben wird.

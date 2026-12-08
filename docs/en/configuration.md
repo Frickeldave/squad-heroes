@@ -2,7 +2,7 @@
 
 ## State
 
-`.squad/heroes.json` is the sole Companion metadata file. Schema v1 contains the immutable profile value `001`, repository, branches, language, flow models, optional runners, ownership, extensions, and recovery data. Unknown keys, values, or types fail closed.
+`.squad/heroes.json` is the sole Companion metadata file. Schema v1 contains the immutable profile value `001`, repository, branches, language, flow models, optional runners, optional flow preflight, ownership, extensions, and recovery data. Unknown keys, values, or types fail closed.
 
 `reviewBaseline` is optional and never prompted: new installations have none, a stored value is preserved on updates, and the hidden `--review-baseline SHA` option sets it (a full local commit ID that replaces the starting point of reviews). Without it, a review covers only what the pull request changes compared to its target branch. `start-review --baseline SHA` overrides it for a single run.
 
@@ -67,6 +67,28 @@ Deployment branches are the branches that finished work is merged into (for exam
 On the first run the wizard asks once for the labels of all workflows (default `ubuntu-latest`) and optionally for different labels per workflow; the answer is stored in `.squad/heroes.json`. Later runs do not ask again; an existing installation without `runners` is asked once on the next wizard run (the default `ubuntu-latest` changes no workflow). Non-interactively, `--runner LABEL[,LABEL...]` (`default`) and the repeatable `--runner-workflow WORKFLOW=LABEL[,LABEL...]` set the mapping; a later run with switches replaces `default` and adds or replaces the named workflows, other stored overrides stay. To change it, edit `.squad/heroes.json` or run the installer again with these switches. See [Workflows](workflows.md#runners).
 
 `badges` (optional) configures the README badges: workflow status badges, issues, pull requests, release and custom badges. See [Workflows](workflows.md#readme-badges).
+
+## Flow preflight
+
+`flowPreflight` (optional) controls the preflight report and the terminal setup of the start flows. Without the key no preflight runs and there are no project-specific assumptions.
+
+```json
+"flowPreflight": {
+  "enabled": true,
+  "siblingRepositories": ["shared-data"],
+  "expectedFiles": [".env.local"],
+  "vscodeMultiline": false,
+  "copilotMouse": false
+}
+```
+
+- `enabled` (`true`/`false`, default `false`): report before every flow start. `--preflight` shows it for one run even without `enabled`; `--nopreflight` suppresses report and terminal setup for one run.
+- `siblingRepositories` (default empty): directory names next to the main checkout (no `/`, not `.` or `..`) that should be cloned Git repositories.
+- `expectedFiles` (default empty): paths relative to the main checkout (no `..`, not absolute). Only the existence of the file is checked; it is never read.
+- `vscodeMultiline` (default `false`): adds the Shift+Enter binding for multi-line input to the VS Code `keybindings.json`.
+- `copilotMouse` (default `false`): turns off the mouse capture of the Copilot TUI (`copilot config mouse false`), only when `copilot help config` lists the `mouse` setting.
+
+Each list allows at most 50 unique entries. Invalid values stop the installer and the state check. The terminal setup only runs together with the preflight and never with `--plan`. Flow and output are described in the [User guide](user-guide.md#preflight-and-terminal-setup), the written files in [Security](security.md#writes-outside-the-repository).
 
 ## Prompt layers
 

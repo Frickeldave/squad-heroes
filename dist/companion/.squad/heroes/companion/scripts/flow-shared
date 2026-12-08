@@ -5,6 +5,7 @@ import { currentGhHost, ghOptions, ghRepo } from './heroes-gh-host.mjs';
 import {
   MODEL_CACHE_FILE, isExplicitModelId, isValidModelSpec, parseModelCatalog, resolveModelSpec,
 } from './heroes-models.mjs';
+import { runFlowPreflight } from './heroes-flow-preflight.mjs';
 
 const FLOWS = new Set(['reqeng', 'work', 'review']);
 
@@ -98,6 +99,11 @@ export async function resolveModel(flow, options = {}) {
   return model;
 }
 
+// Optional, non-interactive preflight before the gates (never asks, so unattended --noprompt runs are not blocked).
+export function flowPreflight(config, options, deps) {
+  return runFlowPreflight(config, options, deps);
+}
+
 export function additionalPrompt(options, base) {
   if (!options.prompt) return base;
   return `${base}\n\n---\n\n${options.prompt}`;
@@ -117,6 +123,8 @@ export const FLOW_OPTIONS_HELP = `Options (before or after the reference):
   --noprompt        Run without an additional prompt (cannot be combined with --prompt)
   --plan            Dry run: read-only gates and the plan; no status, branch, worktree, PR or launch
   --notmux          Do not use tmux; launch in the foreground (always on Windows)
+  --preflight       Show the read-only preflight report for this run (default: flowPreflight.enabled of .squad/heroes.json)
+  --nopreflight     Skip the preflight report and the terminal setup for this run
   --slug <slug>     Branch slug for a new issue branch (default: "Branch-Slug (EN)" of the issue, else the title)
   --baseline <sha>  Review only: explicit baseline commit (default: merge base of PR base and head)
   --help, -h        Show this help
@@ -124,7 +132,7 @@ Exit codes: 0 ok, 1 gate or runtime failure, 2 Squad version problem, 64 usage e
 Flags need "--" when started through npm: npm run start-work -- --model <id> IS<n>`;
 
 const VALUE_FLAGS = new Set(['--model', '--prompt', '--issue', '--pr', '--baseline', '--slug']);
-const BOOLEAN_FLAGS = new Set(['--plan', '--noprompt', '--notmux', '--help', '-h']);
+const BOOLEAN_FLAGS = new Set(['--plan', '--noprompt', '--notmux', '--preflight', '--nopreflight', '--help', '-h']);
 
 // Accepts the work reference as positional argument: IS329, IS_329, PR329, PR_329 or a bare number (issue).
 // `--issue N` / `--pr N` stay as alternatives; conflicting or malformed references are rejected.
@@ -169,7 +177,7 @@ export function composeFlowPrompt(flow, base, options, config, extras = {}) {
 // Strict flag parser shared by the three flows; unknown flags and blank values are usage errors (exit 64).
 // On native Windows --notmux is implied: there is no tmux, the flow runs in the foreground.
 export function parseFlowOptions(argv, { platform = process.platform } = {}) {
-  const options = { plan: false, noprompt: false, notmux: isWindows(platform), prompt: undefined, model: undefined, baseline: undefined, slug: undefined, help: false };
+  const options = { plan: false, noprompt: false, notmux: isWindows(platform), preflight: false, nopreflight: false, prompt: undefined, model: undefined, baseline: undefined, slug: undefined, help: false };
   try {
     for (let index = 0; index < argv.length; index += 1) {
       const arg = argv[index];
@@ -188,6 +196,7 @@ export function parseFlowOptions(argv, { platform = process.platform } = {}) {
       } else if (arg.startsWith('-')) throw new Error(`unknown option ${arg}`);
     }
     if (options.prompt !== undefined && options.noprompt) throw new Error('--prompt and --noprompt are mutually exclusive');
+    if (options.preflight && options.nopreflight) throw new Error('--preflight and --nopreflight are mutually exclusive');
     return { ...options, refs: parseWorkRef(argv) };
   } catch (error) {
     throw new FlowError(`${error.message}. See --help.`, 64);

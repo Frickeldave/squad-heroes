@@ -74,11 +74,31 @@ npm run start-review -- --baseline <sha> IS42
 | `--prompt TEXT` | hängt Text an den Flow-Prompt an |
 | `--model ID` | Modell für diesen Lauf: explizite ID oder `family:<prefix>` (neueste Version der Familie, siehe [Konfiguration](konfiguration.md#modellfamilien)); `auto` ist nicht erlaubt; Vorgabe: `modelDefaults` aus `.squad/heroes.json` |
 | `--notmux` | kein tmux, Start im Vordergrund (unter Windows immer) |
+| `--preflight` | Preflight-Bericht für diesen Lauf zeigen (Vorgabe: `flowPreflight.enabled`) |
+| `--nopreflight` | Preflight-Bericht und Terminal-Einrichtung für diesen Lauf überspringen (nicht mit `--preflight`) |
 | `--slug SLUG` | Branch-Slug für einen neuen Issue-Branch |
 | `--baseline SHA` | nur Review: expliziter Startpunkt |
 | `--help`, `-h` | Hilfe |
 
 Exit-Codes: `0` ok, `1` Gate- oder Laufzeitfehler, `2` Squad-Versionsproblem, `64` Aufruffehler (unbekanntes Flag, leerer Wert, widersprüchliche Referenzen).
+
+## Preflight und Terminal-Einrichtung
+
+Optional zeigt jeder Flow vor den Gates einen Preflight-Bericht (`flowPreflight.enabled` in `.squad/heroes.json` oder `--preflight`, siehe [Konfiguration](konfiguration.md#flow-preflight)). Der Bericht ändert nichts und fragt nichts, deshalb blockiert er auch unbeaufsichtigte Läufe mit `--noprompt` nicht. Je Voraussetzung steht `yes`, `no` oder `error`:
+
+- Copilot CLI installiert (`copilot --version`) und angemeldet. Die Anmeldung wird offline geprüft: eine gesetzte Variable `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` oder `GITHUB_TOKEN` (nur der Name wird angezeigt) oder das aktive Konto in `$COPILOT_HOME/config.json`. Gültigkeit des Tokens und Abonnement werden nicht geprüft.
+- `gh` angemeldet für den ermittelten GitHub-Host (`gh auth token --hostname <host>`, offline; die Ausgabe wird verworfen).
+- `tmux` installiert (unter Windows immer `no`, die Flows laufen dort im Vordergrund).
+- Je Eintrag aus `siblingRepositories` und `expectedFiles` eine Zeile. Mit leeren Listen erscheinen keine solchen Zeilen.
+
+Ein `no` stoppt den Flow nicht; die Gates danach entscheiden. Am Ende steht ein Hinweis zum Kopieren aus tmux und VS Code.
+
+Ist `vscodeMultiline` oder `copilotMouse` gesetzt, richtet der Preflight danach das Terminal ein (nie mit `--plan`, dort steht `planned`):
+
+- **Umschalt+Enter in VS Code:** trägt `{"key":"shift+enter","command":"workbench.action.terminal.sendSequence","args":{"text":"\u001b\r"},"when":"terminalFocus"}` am Anfang der Benutzer-`keybindings.json` ein (wie `/terminal-setup` von Copilot). Ist die Belegung schon da, wird nichts geschrieben. Belegt eine andere Terminal-Belegung bereits Umschalt+Enter, meldet der Preflight `conflict` und lässt die Datei unverändert. Kommentare und bestehende Einträge bleiben erhalten. Fehlt das VS-Code-Benutzerverzeichnis, wird nichts angelegt (`skipped`). In einer Remote-SSH-Sitzung gehört die Belegung in den lokalen VS-Code-Client.
+- **Maus der Copilot-TUI:** nur wenn `copilot help config` die Einstellung `mouse` ausweist, setzt der Preflight `copilot config mouse false` (ist sie schon `false`, passiert nichts). Sonst bleibt alles unverändert. Die tmux-Maus schalten die Flows ohnehin für ihre Sitzung ab.
+
+Die genauen Dateipfade je Plattform stehen in [Sicherheit](sicherheit.md#schreibzugriffe-außerhalb-des-repositorys).
 
 ## Gates und typische Fehler
 

@@ -200,6 +200,12 @@
       "mode": "whole-file"
     },
     {
+      "id": "flow-preflight",
+      "source": ".squad/heroes/companion/scripts/heroes-flow-preflight",
+      "target": "scripts/heroes-flow-preflight.mjs",
+      "mode": "whole-file"
+    },
+    {
       "id": "flow-gates",
       "source": ".squad/heroes/companion/scripts/flow-gates",
       "target": "scripts/heroes-flow-gates.mjs",

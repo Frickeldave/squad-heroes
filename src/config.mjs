@@ -44,8 +44,11 @@ const RUNNER_LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/u;
 const MAX_RUNNER_LABELS = 10;
 const ALLOWED_TOP_LEVEL = new Set([
   'schemaVersion', 'product', 'profile', 'deploymentBranches', 'language', 'modelDefaults',
-  'repository', 'managed', 'recovery', 'extensions', 'reviewBaseline', 'runners', 'badges',
+  'repository', 'managed', 'recovery', 'extensions', 'reviewBaseline', 'runners', 'badges', 'flowPreflight',
 ]);
+const FLOW_PREFLIGHT_KEYS = Object.freeze(['enabled', 'siblingRepositories', 'expectedFiles', 'vscodeMultiline', 'copilotMouse']);
+const SIBLING_REPOSITORY = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/u;
+const MAX_PREFLIGHT_ENTRIES = 50;
 
 export function validateHeroesConfig(config, { allowProjectPlaceholder = false } = {}) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) fail('config_type', 'heroes.json must be an object');
@@ -77,6 +80,7 @@ export function validateHeroesConfig(config, { allowProjectPlaceholder = false }
     fail('review_baseline', 'reviewBaseline must be an immutable commit ID');
   }
   if (config.runners !== undefined) validateRunners(config.runners);
+  if (config.flowPreflight !== undefined) validateFlowPreflight(config.flowPreflight);
   if (config.badges !== undefined) {
     try {
       validateBadges(config.badges);
@@ -153,6 +157,34 @@ export function validateRunners(runners) {
     }
   }
   return runners;
+}
+
+/** Optional flow preflight; absent or empty lists mean no project-specific expectations. */
+export function validateFlowPreflight(settings) {
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+    fail('flow_preflight', 'flowPreflight must be an object');
+  }
+  for (const key of Object.keys(settings)) {
+    if (!FLOW_PREFLIGHT_KEYS.includes(key)) fail('flow_preflight', `Unknown flowPreflight key: ${key}`);
+  }
+  for (const key of ['enabled', 'vscodeMultiline', 'copilotMouse']) {
+    if (settings[key] !== undefined && typeof settings[key] !== 'boolean') fail('flow_preflight', `flowPreflight.${key} must be true or false`);
+  }
+  const list = (key, valid, hint) => {
+    const values = settings[key];
+    if (values === undefined) return;
+    if (!Array.isArray(values) || values.length > MAX_PREFLIGHT_ENTRIES) {
+      fail('flow_preflight', `flowPreflight.${key} must be an array of at most ${MAX_PREFLIGHT_ENTRIES} entries`);
+    }
+    for (const value of values) {
+      if (!valid(value)) fail('flow_preflight', `flowPreflight.${key} contains an invalid entry: ${JSON.stringify(value)} (${hint})`);
+    }
+    if (new Set(values).size !== values.length) fail('flow_preflight', `flowPreflight.${key} contains duplicates`);
+  };
+  list('siblingRepositories', (value) => typeof value === 'string' && SIBLING_REPOSITORY.test(value),
+    'directory name next to the main checkout, without slashes');
+  list('expectedFiles', (value) => safeRelativePath(value), 'path relative to the main checkout, without ".."');
+  return settings;
 }
 
 /** Labels for one workflow: per-workflow override, then default, then GitHub-hosted. */

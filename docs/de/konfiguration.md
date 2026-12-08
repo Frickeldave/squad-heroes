@@ -2,7 +2,7 @@
 
 ## State
 
-`.squad/heroes.json` ist die einzige Companion-Metadaten-Datei. Schema v1 enthält den unveränderlichen Profilwert `001`, Repository, Branches, Sprache, Flow-Modelle, optionale Runner, Ownership, Extensions und Recovery. Unbekannte Schlüssel, Werte oder Typfehler stoppen fail-closed.
+`.squad/heroes.json` ist die einzige Companion-Metadaten-Datei. Schema v1 enthält den unveränderlichen Profilwert `001`, Repository, Branches, Sprache, Flow-Modelle, optionale Runner, optionalen Flow-Preflight, Ownership, Extensions und Recovery. Unbekannte Schlüssel, Werte oder Typfehler stoppen fail-closed.
 
 `reviewBaseline` ist optional und wird nie abgefragt: Neuinstallationen haben keinen Wert, ein gespeicherter Wert bleibt bei Updates erhalten, und die versteckte Option `--review-baseline SHA` setzt ihn (vollständige lokale Commit-ID, ersetzt den Startpunkt von Reviews). Ohne ihn umfasst ein Review nur, was der Pull Request gegenüber seinem Ziel-Branch ändert. `start-review --baseline SHA` überschreibt ihn für einen einzelnen Lauf.
 
@@ -67,6 +67,28 @@ Deployment-Branches sind die Branches, in die fertige Arbeit gemergt wird (z. B.
 Der Wizard fragt beim ersten Lauf einmal nach den Labels für alle Workflows (Vorgabe `ubuntu-latest`) und optional nach abweichenden Labels je Workflow; die Antwort landet in `.squad/heroes.json`. Folgeläufe fragen nicht erneut; eine bestehende Installation ohne `runners` wird beim nächsten Wizard-Lauf einmal gefragt (die Vorgabe `ubuntu-latest` ändert keinen Workflow). Nicht-interaktiv setzen `--runner LABEL[,LABEL...]` (`default`) und wiederholbar `--runner-workflow WORKFLOW=LABEL[,LABEL...]` die Zuordnung; ein Folgelauf mit Schaltern ersetzt `default` und ergänzt bzw. ersetzt die genannten Workflows, andere gespeicherte Overrides bleiben. Zum Ändern `.squad/heroes.json` bearbeiten oder den Installer mit diesen Schaltern erneut ausführen. Siehe [Workflows](workflows.md#runner).
 
 `badges` (optional) steuert die README-Badges: Workflow-Status, Issues, Pull Requests, Release und eigene Badges. Siehe [Workflows](workflows.md#readme-badges).
+
+## Flow-Preflight
+
+`flowPreflight` (optional) steuert den Preflight-Bericht und die Terminal-Einrichtung der Start-Flows. Ohne den Schlüssel läuft kein Preflight, und es gibt keine projektbezogenen Annahmen.
+
+```json
+"flowPreflight": {
+  "enabled": true,
+  "siblingRepositories": ["shared-data"],
+  "expectedFiles": [".env.local"],
+  "vscodeMultiline": false,
+  "copilotMouse": false
+}
+```
+
+- `enabled` (`true`/`false`, Vorgabe `false`): Bericht vor jedem Flow-Start. `--preflight` zeigt ihn für einen Lauf auch ohne `enabled`, `--nopreflight` unterdrückt Bericht und Terminal-Einrichtung für einen Lauf.
+- `siblingRepositories` (Vorgabe leer): Verzeichnisnamen neben dem Haupt-Checkout (ohne `/`, nicht `.` oder `..`), die geklonte Git-Repositories sein sollen.
+- `expectedFiles` (Vorgabe leer): Pfade relativ zum Haupt-Checkout (ohne `..`, nicht absolut). Geprüft wird nur, ob die Datei existiert; sie wird nie gelesen.
+- `vscodeMultiline` (Vorgabe `false`): trägt die Umschalt+Enter-Belegung für mehrzeilige Eingaben in die VS-Code-`keybindings.json` ein.
+- `copilotMouse` (Vorgabe `false`): schaltet die Maus-Erfassung der Copilot-TUI ab (`copilot config mouse false`), nur wenn `copilot help config` die Einstellung `mouse` ausweist.
+
+Je Liste sind höchstens 50 eindeutige Einträge erlaubt. Ungültige Werte stoppen Installer und State-Prüfung. Die Terminal-Einrichtung läuft nur zusammen mit dem Preflight und nie mit `--plan`. Ablauf und Ausgabe stehen im [Benutzerhandbuch](benutzerhandbuch.md#preflight-und-terminal-einrichtung), die geschriebenen Dateien in [Sicherheit](sicherheit.md#schreibzugriffe-außerhalb-des-repositorys).
 
 ## Prompt-Layer
 

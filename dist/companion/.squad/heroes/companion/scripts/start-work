@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {
-  baseBranchOf, composeFlowPrompt, fetchIssueForPrompt, launchFlow, loadConfig, parseFlowOptions, printHelp,
+  baseBranchOf, composeFlowPrompt, fetchIssueForPrompt, flowPreflight, launchFlow, loadConfig, parseFlowOptions, printHelp,
   requireSquad2, resolveModel, runFlow, verifyAuth,
 } from './heroes-flow-shared.mjs';
 import { currentLogin, defaultGh, ensureProjectWriteAccess, validateWorkStartGate, writeIssueStatus } from './heroes-flow-gates.mjs';
@@ -12,6 +12,7 @@ await runFlow(async () => {
   if (options.help) return printHelp('Usage: npm run start-work IS<n> | PR<n>   (flags need "--": npm run start-work -- --model ID IS<n>)');
   requireSquad2();
   const config = loadConfig();
+  flowPreflight(config, options);
   verifyAuth(config.repository);
   const base = baseBranchOf(config);
   const model = await resolveModel('work', options);

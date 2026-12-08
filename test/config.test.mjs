@@ -77,6 +77,26 @@ test('badges config is optional, closed and validated', () => {
   }
 });
 
+test('flowPreflight is optional, closed and validated', () => {
+  assert.equal(valid().flowPreflight, undefined);
+  const flowPreflight = { enabled: true, siblingRepositories: ['shared-data'], expectedFiles: ['.env.local', 'config/app.json'], vscodeMultiline: true, copilotMouse: false };
+  assert.deepEqual(validateHeroesConfig({ ...valid(), flowPreflight }).flowPreflight, flowPreflight);
+  assert.deepEqual(validateHeroesConfig({ ...valid(), flowPreflight: { siblingRepositories: [], expectedFiles: [] } }).flowPreflight.siblingRepositories, []);
+  for (const [bad, message] of [
+    [[], /flowPreflight must be an object/u],
+    [{ repos: [] }, /Unknown flowPreflight key: repos/u],
+    [{ enabled: 'yes' }, /flowPreflight\.enabled must be true or false/u],
+    [{ siblingRepositories: ['../escape'] }, /siblingRepositories contains an invalid entry/u],
+    [{ siblingRepositories: ['..'] }, /siblingRepositories contains an invalid entry/u],
+    [{ siblingRepositories: ['a', 'a'] }, /duplicates/u],
+    [{ expectedFiles: ['/etc/passwd'] }, /expectedFiles contains an invalid entry/u],
+    [{ expectedFiles: ['../secret'] }, /expectedFiles contains an invalid entry/u],
+    [{ expectedFiles: '.env' }, /must be an array/u],
+  ]) {
+    assert.throws(() => validateHeroesConfig({ ...valid(), flowPreflight: bad }), message, JSON.stringify(bad));
+  }
+});
+
 test('accepts exactly one to three distinct branch refs without normalization', () => {
   assert.deepEqual(validateDeploymentBranches(['dev']), ['dev']);
   assert.deepEqual(validateDeploymentBranches(['dev', 'int', 'prd']), ['dev', 'int', 'prd']);

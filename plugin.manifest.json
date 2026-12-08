@@ -209,6 +209,11 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/scripts/heroes-flow-preflight",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-flow-preflight",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/scripts/heroes-gh-host",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-gh-host",
       "type": "template"
