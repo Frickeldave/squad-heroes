@@ -21,6 +21,7 @@ import {
   ensureRepositoryLabels,
   assertReviewBaseline,
   discoverModels,
+  resolveModelFamilies,
   detectBoardProjects,
   inspectBoardProjectSchema,
   schemaNeedsAdapt,
@@ -58,6 +59,14 @@ function readRoster(repoRoot) {
 
 function wizardText(language, id) {
   return translate(language, id).text;
+}
+
+// Informational only: flows resolve family:<prefix> again at every start.
+export function printModelFamilies(config, repoRoot, { output = process.stdout, ...injected } = {}) {
+  for (const entry of resolveModelFamilies(config.modelDefaults, { ...injected, cwd: repoRoot, language: config.language })) {
+    const id = entry.error ? 'model_family_unresolved' : 'model_family_resolved';
+    output.write(`${translate(config.language, id, { ...entry, source: entry.source ?? '' }).text}\n`);
+  }
 }
 
 function localizedFailure(message) {
@@ -677,6 +686,7 @@ export async function main() {
       process.stdout.write(`${JSON.stringify(machinePlan(plan), null, 2)}\n`);
     } else {
       printPlan(plan, plan.config.language, { dryRun: options.dryRun });
+      printModelFamilies(plan.config, repoRoot);
     }
     if (options.planJsonPath) {
       assertNotInterrupted(terminal);

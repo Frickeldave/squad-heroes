@@ -66,7 +66,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
 - TTY selection uses arrows or `j`/`k`, Enter, Escape, and `q`; numeric input is not a selection method.
 - Plans are concise: additions, merges, Project actions, no-ops, and totals. Raw JSON is opt-in through `--plan-json` or `--json-plan`.
 - Local conflicts stop before writes. The TTY lists the affected files, explains the options simply, and asks one question for all of them (merge preselected). Details are optional and bounded; CI supplies internal decisions with `--decisions`.
-- `--model ID` overrides one flow model for the current launcher invocation only.
+- `--model ID` overrides one flow model for the current launcher invocation only. Instead of an ID, `family:<prefix>` (for example `family:claude-opus`) selects the newest version of a model family at every start, both in `--model` and in `modelDefaults`.
 - Tokens are never requested, stored, or emitted in logs.
 
 Board sync derives the Project owner from `owner/repository`. It looks for a single-select `Status` field (fixed name) with the Heroes status options, offers an exact match for use, offers other Projects for modification (adding the field and/or missing options), and otherwise offers Companion creation, manual creation, or cancellation. Every external write needs explicit confirmation, happens only in apply, and never in `--dry-run`. The board status is leading; labels never drive it. The installer also prints how to disable the built-in Project workflows manually, as a separated TODO checklist after "Installation complete" (including the Project number and link); the plan only says that manual steps follow. See [Configuration](docs/en/configuration.md) and [Recovery](docs/en/recovery.md).

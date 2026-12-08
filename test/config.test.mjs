@@ -43,6 +43,20 @@ test('rejects profile changes and auto model fallback', () => {
   }), /explicit model/);
 });
 
+test('modelDefaults accept family:<prefix> next to explicit IDs and still reject auto', () => {
+  const config = validateHeroesConfig({
+    ...valid(),
+    modelDefaults: { reqeng: 'family:claude-opus', work: 'family:gpt-5', review: 'claude-opus-5.5' },
+  });
+  assert.equal(config.modelDefaults.reqeng, 'family:claude-opus');
+  for (const spec of ['family:', 'family:gpt-', 'family:-gpt', 'family:auto x', 'auto', 'family:gpt 5']) {
+    assert.throws(() => validateHeroesConfig({
+      ...valid(),
+      modelDefaults: { ...valid().modelDefaults, work: spec },
+    }), /explicit model ID or family:<prefix>/u, spec);
+  }
+});
+
 test('accepts exactly one to three distinct branch refs without normalization', () => {
   assert.deepEqual(validateDeploymentBranches(['dev']), ['dev']);
   assert.deepEqual(validateDeploymentBranches(['dev', 'int', 'prd']), ['dev', 'int', 'prd']);

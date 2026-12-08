@@ -30,6 +30,7 @@
     { "id": "layer-work", "source": ".squad/heroes/companion/addon-layers/startwork.md", "target": ".github/prompts/addon-layers/startwork.md", "mode": "seed-once" },
     { "id": "layer-review", "source": ".squad/heroes/companion/addon-layers/startreview.md", "target": ".github/prompts/addon-layers/startreview.md", "mode": "seed-once" },
     { "id": "flow-shared", "source": ".squad/heroes/companion/scripts/flow-shared.mjs", "target": "scripts/heroes-flow-shared.mjs", "mode": "whole-file" },
+    { "id": "models", "source": ".squad/heroes/companion/scripts/heroes-models.mjs", "target": "scripts/heroes-models.mjs", "mode": "whole-file" },
     { "id": "flow-gates", "source": ".squad/heroes/companion/scripts/flow-gates.mjs", "target": "scripts/heroes-flow-gates.mjs", "mode": "whole-file" },
     { "id": "flow-workspace", "source": ".squad/heroes/companion/scripts/flow-workspace.mjs", "target": "scripts/heroes-flow-workspace.mjs", "mode": "whole-file" },
     { "id": "start-reqeng", "source": ".squad/heroes/companion/scripts/start-reqeng.mjs", "target": "scripts/start-reqeng.mjs", "mode": "whole-file" },

@@ -134,7 +134,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "6ce4fcd44850c966000e3e310f2ae8413ebd64ca77859d283fb02046b51930b3"
+      "sha256": "2628331b2d32ba7c30cfb3e733cc63e1347e020e1f3711cdd1b2061ca9f8a910"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.md",
@@ -260,7 +260,7 @@
       "source": ".squad/heroes/companion/scripts/flow-shared",
       "target": ".squad/heroes/companion/scripts/flow-shared",
       "owner": "companion",
-      "sha256": "c4d0e3731665b47e9bc28b212fd56c9bc33622520fe7f6e0032f15fa78838c0f"
+      "sha256": "9378368137bad50a0b4f6114c36c97ac44f10e2824ce0ead3e9c381af3139b99"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-workspace",
@@ -289,6 +289,13 @@
       "target": ".squad/heroes/companion/scripts/heroes-labels",
       "owner": "companion",
       "sha256": "871a52aa6bfdfbe515aa5a0e34d2960d5c326fbcd3a6726dd3163566fcd2b271"
+    },
+    {
+      "id": ".squad:heroes:companion:scripts:heroes-models",
+      "source": ".squad/heroes/companion/scripts/heroes-models",
+      "target": ".squad/heroes/companion/scripts/heroes-models",
+      "owner": "companion",
+      "sha256": "c39c6ebdabe718910d5804b8627505b3988819551cbbcec99150f64123455994"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-workspaces",

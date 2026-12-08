@@ -71,7 +71,7 @@ npm run start-review -- --baseline <sha> IS42
 | `--plan` | Trockenlauf: nur lesende Gates und Plan; kein Status, Branch, Worktree, PR oder Start |
 | `--noprompt` | ohne zusätzlichen Prompt (nicht mit `--prompt`) |
 | `--prompt TEXT` | hängt Text an den Flow-Prompt an |
-| `--model ID` | Modell für diesen Lauf (`auto` ist nicht erlaubt; Vorgabe: `modelDefaults` aus `.squad/heroes.json`) |
+| `--model ID` | Modell für diesen Lauf: explizite ID oder `family:<prefix>` (neueste Version der Familie, siehe [Konfiguration](konfiguration.md#modellfamilien)); `auto` ist nicht erlaubt; Vorgabe: `modelDefaults` aus `.squad/heroes.json` |
 | `--notmux` | kein tmux, Start im Vordergrund |
 | `--slug SLUG` | Branch-Slug für einen neuen Issue-Branch |
 | `--baseline SHA` | nur Review: expliziter Startpunkt |
@@ -99,7 +99,8 @@ Exit-Codes: `0` ok, `1` Gate- oder Laufzeitfehler, `2` Squad-Versionsproblem, `6
 | `the executor … is the PR author` / `neither a requested reviewer` | Review startet nur, wer nicht Autor ist und angefragt ist oder schon reviewt hat. |
 | `must be "In Progress" for a review` | Das verknüpfte Issue steht nicht auf `In Progress`. |
 | `issue n must have exactly one open PR that closes it` | `PR<n>` verwenden. |
-| `no explicit valid model` / `model is not available` | Gültige Modell-ID mit `--model` angeben; `copilot config model ID` muss funktionieren. |
+| `no explicit valid model` / `model is not available` | Gültige Modell-ID oder `family:<prefix>` mit `--model` angeben; `copilot config model ID` muss funktionieren. |
+| `no available model matches family:…` / `family:… cannot be resolved` | Der Präfix trifft keine versionierte Modell-ID, oder die Modellliste ist offline und kein Cache vorhanden: Präfix prüfen, online wiederholen oder explizite ID angeben. |
 | `squad-heroes needs Squad 2.0.0 or newer` (Exit 2) | Siehe Troubleshooting. |
 
 ## Namenskonventionen

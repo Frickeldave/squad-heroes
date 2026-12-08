@@ -219,6 +219,11 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/scripts/heroes-models",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-models",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/scripts/heroes-workspaces",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-workspaces",
       "type": "template"

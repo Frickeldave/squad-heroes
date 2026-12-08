@@ -28,7 +28,22 @@ Agents, skills, and type-specific overrides come from 001. The three flows remai
 
 Installation and defaults use `--model-reqeng`, `--model-work`, and `--model-review`. Interactive selection accepts arrows or `j`/`k`; Enter confirms and Escape/`q` cancels. Numbers do not select.
 
-The Companion resolves each model against the authorized catalog and passes the ID unchanged. There is no cache, family, team, prompt, or cross-flow fallback. `--model ID` overrides only the current launcher run. Discovery uses `copilot help config`; if it fails, the installer shows a labeled, verified fallback list.
+Each value in `modelDefaults` (and `--model`) is either an explicit model ID or a family `family:<prefix>`. `auto` is always rejected. An explicit ID is passed unchanged; the flow checks with `copilot config model ID` that the account can use it. `--model` overrides only the current launcher run. Discovery uses `copilot help config`; if it fails, the installer shows a labeled, verified fallback list.
+
+### Model families
+
+`family:<prefix>` resolves at every flow start to the highest numeric version of the prefix in the live model list of `copilot help config`, so new model versions need no change in `.squad/heroes.json`:
+
+```json
+"modelDefaults": { "reqeng": "family:claude-opus", "work": "family:gpt-5", "review": "claude-sonnet-5.5" }
+```
+
+- The prefix must end at a `-` boundary that is directly followed by a numeric version: `family:claude-opus` matches `claude-opus-5.5` and `claude-opus-6`. A prefix may contain the start of the version: `family:gpt-5` matches `gpt-5` and `gpt-5.4`, but never `gpt-55`.
+- IDs with a suffix after the version (`-mini`, `-codex`, `-fast`, …) do not belong to the family; `family:gpt` does not match `gpt-5-mini` or `gpt-5.3-codex`.
+- Versions compare numerically per component (`4.10` is newer than `4.9`).
+- Order: live model list → cache `.squad/.heroes-cache/models.json` → the explicit model from `modelDefaults` (only when `--model family:…` overrides it) → clear error. There is no silent `auto` and the verified installer fallback list never resolves a family.
+- The flow writes the cache after every successful read of the model list. The directory contains its own `.gitignore` (`*`), so the cache is never committed.
+- The flow prints the result to stderr, for example `Model for work: family:claude-opus -> claude-opus-6 (Copilot model list)`, and checks the resolved ID like an explicit one. The installer also reports the current resolution of configured families.
 
 ## Deployment branches
 

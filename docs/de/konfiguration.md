@@ -28,7 +28,22 @@ Agenten, Skills und typabhängige Overrides kommen aus 001. Die drei Flows bleib
 
 Installation und Defaults nutzen `--model-reqeng`, `--model-work` und `--model-review`. Interaktive Auswahl akzeptiert Pfeile oder `j`/`k`; Enter bestätigt, Escape/`q` bricht ab. Ziffern wählen nicht.
 
-Der Companion löst jedes Modell gegen den autorisierten Katalog auf und übergibt die ID unverändert. Es gibt keinen Cache-, Family-, Team-, Prompt- oder Cross-Flow-Fallback. `--model ID` überschreibt nur den aktuellen Launcher-Lauf. Discovery nutzt `copilot help config`; bei Fehler wird eine gekennzeichnete, verifizierte Ersatzliste angezeigt.
+Jeder Wert in `modelDefaults` (und `--model`) ist entweder eine explizite Modell-ID oder eine Familie `family:<prefix>`. `auto` wird immer abgelehnt. Eine explizite ID wird unverändert übergeben; der Flow prüft mit `copilot config model ID`, dass das Konto sie nutzen darf. `--model` überschreibt nur den aktuellen Launcher-Lauf. Discovery nutzt `copilot help config`; bei Fehler zeigt der Installer eine gekennzeichnete, verifizierte Ersatzliste an.
+
+### Modellfamilien
+
+`family:<prefix>` wird bei jedem Flow-Start auf die höchste numerische Version des Präfixes in der Live-Modellliste von `copilot help config` aufgelöst. Neue Modellversionen erfordern so keine Änderung an `.squad/heroes.json`:
+
+```json
+"modelDefaults": { "reqeng": "family:claude-opus", "work": "family:gpt-5", "review": "claude-sonnet-5.5" }
+```
+
+- Der Präfix muss an einer `-`-Grenze enden, auf die direkt eine numerische Version folgt: `family:claude-opus` trifft `claude-opus-5.5` und `claude-opus-6`. Ein Präfix darf den Anfang der Version enthalten: `family:gpt-5` trifft `gpt-5` und `gpt-5.4`, aber nie `gpt-55`.
+- IDs mit Suffix nach der Version (`-mini`, `-codex`, `-fast`, …) gehören nicht zur Familie; `family:gpt` trifft weder `gpt-5-mini` noch `gpt-5.3-codex`.
+- Versionen werden je Komponente numerisch verglichen (`4.10` ist neuer als `4.9`).
+- Reihenfolge: Live-Modellliste → Cache `.squad/.heroes-cache/models.json` → explizites Modell aus `modelDefaults` (nur wenn `--model family:…` es überschreibt) → klarer Fehler. Es gibt kein stilles `auto`, und die verifizierte Ersatzliste des Installers löst nie eine Familie auf.
+- Der Flow schreibt den Cache nach jedem erfolgreichen Lesen der Modellliste. Das Verzeichnis enthält eine eigene `.gitignore` (`*`); der Cache wird daher nie committet.
+- Der Flow nennt das Ergebnis auf stderr, z. B. `Model for work: family:claude-opus -> claude-opus-6 (Copilot model list)`, und prüft die aufgelöste ID wie eine explizite. Auch der Installer meldet die aktuelle Auflösung konfigurierter Familien.
 
 ## Deployment-Branches
 

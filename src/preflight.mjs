@@ -5,6 +5,9 @@ import { HeroesError, INCOMPATIBLE_SQUAD_EXIT, fail } from './errors.mjs';
 import { STATUS_FIELD_NAME, STATUS_OPTION_NAMES } from './config.mjs';
 import { readUtf8 } from './io.mjs';
 import { heroesLabels, rosterSlugs } from '../.squad/heroes/companion/scripts/heroes-labels.mjs';
+import {
+  isFamilySpec, parseModelCatalog, resolveModelSpec,
+} from '../.squad/heroes/companion/scripts/heroes-models.mjs';
 import { resolveLanguage, translate } from './messages.mjs';
 import { InterruptedError, assertNotInterrupted, activeTerminalSession } from './terminal.mjs';
 
@@ -387,15 +390,34 @@ export function assertGithubWriteAccess(repository, options = {}) {
 
 export function discoverModels(options = {}) {
   const result = run('copilot', ['help', 'config'], options);
-  let models = [];
-  if (result?.status === 0) {
-    const section = String(result.stdout).match(/^\s*`model`:[\s\S]*?(?=^\s*`[A-Za-z])/mu)?.[0] ?? '';
-    models = [...section.matchAll(/^\s*-\s+"([^"]+)"\s*$/gmu)]
-      .map((match) => match[1])
-      .filter((model) => model && model !== 'auto');
-  }
+  const models = result?.status === 0 ? parseModelCatalog(result.stdout) : [];
   if (!models.length) return { models: [...VERIFIED_MODEL_FALLBACK], fallback: true };
-  return { models: [...new Set(models)], fallback: false };
+  return { models, fallback: false };
+}
+
+/**
+ * Resolves family:<prefix> model defaults against the live model list (cache under .squad/ as fallback).
+ * Returns one entry per family spec: { flow, spec, model, source } or { flow, spec, error }.
+ * The static fallback list is never used to resolve a family.
+ */
+export function resolveModelFamilies(modelDefaults, options = {}) {
+  const specs = Object.entries(modelDefaults ?? {}).filter(([, spec]) => isFamilySpec(spec));
+  if (!specs.length) return [];
+  let live;
+  const listModels = () => {
+    if (live === undefined) {
+      const discovery = discoverModels(options);
+      live = discovery.fallback ? null : discovery.models;
+    }
+    return live;
+  };
+  return specs.map(([flow, spec]) => {
+    try {
+      return { flow, spec, ...resolveModelSpec(spec, { listModels, root: options.cwd ?? '.', writeCache: false }) };
+    } catch (error) {
+      return { flow, spec, error: error.message };
+    }
+  });
 }
 
 function parseProjects(result) {

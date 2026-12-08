@@ -204,5 +204,7 @@
   "affirmative_default_token": "j",
   "labels_ready": "Labels in {repository}: {created} angelegt, {existing} waren schon vorhanden.",
   "labels_partial": "Labels in {repository}: {created} angelegt, {existing} vorhanden; nicht anlegbar: {failed}. Workflow starten: gh workflow run heroes-configure.yml --repo {repository} (oder manuell anlegen).",
-  "labels_unreadable": "Labels in {repository} konnten nicht geprüft werden ({reason}). Workflow einmal starten: gh workflow run heroes-configure.yml --repo {repository} (setzt den Push auf main voraus) oder diesen Schritt mit --no-labels überspringen."
+  "labels_unreadable": "Labels in {repository} konnten nicht geprüft werden ({reason}). Workflow einmal starten: gh workflow run heroes-configure.yml --repo {repository} (setzt den Push auf main voraus) oder diesen Schritt mit --no-labels überspringen.",
+  "model_family_resolved": "Modell für {flow}: {spec} -> {model} (Quelle: {source}).",
+  "model_family_unresolved": "Warnung: {spec} für {flow} ist derzeit nicht auflösbar ({error}). Die Flows lösen es bei jedem Start neu auf."
 }

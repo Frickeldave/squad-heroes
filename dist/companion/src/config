@@ -1,5 +1,6 @@
 import { fail } from './errors';
 import { safeRelativePath } from './io';
+import { isValidModelSpec } from '../.squad/heroes/companion/scripts/heroes-models';
 
 export const PROFILE_ID = '001';
 export const PROFILE_NAME = '001 Typescript developer project';
@@ -60,8 +61,8 @@ export function validateHeroesConfig(config, { allowProjectPlaceholder = false }
     fail('model_defaults', 'modelDefaults must contain exactly reqeng, work and review');
   }
   for (const flow of FLOWS) {
-    if (typeof models[flow] !== 'string' || !models[flow].trim() || models[flow] === 'auto') {
-      fail('model_default', `modelDefaults.${flow} must be a non-empty explicit model ID`);
+    if (!isValidModelSpec(models[flow])) {
+      fail('model_default', `modelDefaults.${flow} must be an explicit model ID or family:<prefix> ("auto" is not accepted)`);
     }
   }
   const branches = config.deploymentBranches;

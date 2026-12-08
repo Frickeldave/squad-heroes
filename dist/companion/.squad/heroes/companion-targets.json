@@ -182,6 +182,12 @@
       "mode": "whole-file"
     },
     {
+      "id": "models",
+      "source": ".squad/heroes/companion/scripts/heroes-models",
+      "target": "scripts/heroes-models.mjs",
+      "mode": "whole-file"
+    },
+    {
       "id": "flow-gates",
       "source": ".squad/heroes/companion/scripts/flow-gates",
       "target": "scripts/heroes-flow-gates.mjs",

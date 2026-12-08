@@ -1,6 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import {
+  MODEL_CACHE_FILE, isExplicitModelId, isValidModelSpec, parseModelCatalog, resolveModelSpec,
+} from './heroes-models.mjs';
 
 const FLOWS = new Set(['reqeng', 'work', 'review']);
 
@@ -51,13 +54,31 @@ export function loadConfig() {
   return state;
 }
 
+// Live model list of the Copilot CLI, or null when it cannot be read (offline, CLI missing, unknown format).
+export function listCopilotModels({ spawn = spawnSync } = {}) {
+  const result = spawn('copilot', ['help', 'config'], { encoding: 'utf8' });
+  if (result?.status !== 0) return null;
+  const models = parseModelCatalog(result.stdout);
+  return models.length ? models : null;
+}
+
+// Explicit IDs pass through; family:<prefix> resolves via model list -> cache -> configured explicit model.
+export function resolveModelChoice(flow, options = {}, { config = loadConfig(), listModels = listCopilotModels, root = '.', log = console.error } = {}) {
+  const configured = config.modelDefaults?.[flow];
+  const spec = options.model ?? configured;
+  if (!isValidModelSpec(spec)) throw new Error(`no explicit valid model or family:<prefix> for ${flow}`);
+  const fallback = spec !== configured && isExplicitModelId(configured) ? configured : undefined;
+  const resolved = resolveModelSpec(spec, { listModels, root, fallback });
+  if (resolved.source !== 'explicit') {
+    const origin = { catalog: 'Copilot model list', cache: `cache ${MODEL_CACHE_FILE}`, configured: `configured model, ${spec} not resolvable` }[resolved.source];
+    log(`Model for ${flow}: ${spec} -> ${resolved.model} (${origin})`);
+  }
+  return resolved.model;
+}
+
 export async function resolveModel(flow, options = {}) {
   if (!FLOWS.has(flow)) throw new Error(`unknown flow: ${flow}`);
-  const model = options.model ?? loadConfig().modelDefaults?.[flow];
-  if (typeof model !== 'string' || !model.trim() || model === 'auto' ||
-      !/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(model)) {
-    throw new Error(`no explicit valid model for ${flow}`);
-  }
+  const model = resolveModelChoice(flow, options);
   verifyAuth(loadConfig().repository);
   const probeHome = path.resolve(`.squad/.model-check-${process.pid}-${flow}`);
   mkdirSync(probeHome, { recursive: true });
@@ -89,7 +110,8 @@ export class FlowError extends Error {
 }
 
 export const FLOW_OPTIONS_HELP = `Options (before or after the reference):
-  --model <id>      Copilot model (default: modelDefaults of .squad/heroes.json; "auto" is not accepted)
+  --model <id>      Copilot model ID or family:<prefix> (newest version of the family; default: modelDefaults
+                    of .squad/heroes.json; "auto" is not accepted)
   --prompt <text>   Additional prompt text appended to the flow prompt
   --noprompt        Run without an additional prompt (cannot be combined with --prompt)
   --plan            Dry run: read-only gates and the plan; no status, branch, worktree, PR or launch

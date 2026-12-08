@@ -71,7 +71,7 @@ npm run start-review -- --baseline <sha> IS42
 | `--plan` | dry run: read-only gates and the plan; no status, branch, worktree, PR, or launch |
 | `--noprompt` | no additional prompt (not with `--prompt`) |
 | `--prompt TEXT` | appends text to the flow prompt |
-| `--model ID` | model for this run (`auto` is rejected; default: `modelDefaults` in `.squad/heroes.json`) |
+| `--model ID` | model for this run: explicit ID or `family:<prefix>` (newest version of the family, see [Configuration](configuration.md#model-families)); `auto` is rejected; default: `modelDefaults` in `.squad/heroes.json` |
 | `--notmux` | no tmux, launch in the foreground |
 | `--slug SLUG` | branch slug for a new issue branch |
 | `--baseline SHA` | review only: explicit starting point |
@@ -99,7 +99,8 @@ Exit codes: `0` ok, `1` gate or runtime failure, `2` Squad version problem, `64`
 | `the executor … is the PR author` / `neither a requested reviewer` | Only a non-author who is requested or already reviewed can start the review. |
 | `must be "In Progress" for a review` | The linked issue is not `In Progress`. |
 | `issue n must have exactly one open PR that closes it` | Use `PR<n>`. |
-| `no explicit valid model` / `model is not available` | Pass a valid model ID with `--model`; `copilot config model ID` must work. |
+| `no explicit valid model` / `model is not available` | Pass a valid model ID or `family:<prefix>` with `--model`; `copilot config model ID` must work. |
+| `no available model matches family:…` / `family:… cannot be resolved` | The prefix matches no versioned model ID, or the model list is offline without a cache: check the prefix, retry online, or pass an explicit ID. |
 | `squad-heroes needs Squad 2.0.0 or newer` (exit 2) | See Troubleshooting. |
 
 ## Naming conventions

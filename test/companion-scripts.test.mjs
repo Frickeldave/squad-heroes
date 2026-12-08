@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, chmodSync, readFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { applyPlan, buildInstallPlan } from '../src/installer.mjs';
@@ -930,4 +930,106 @@ test('heroes-issue-defaults adds go:no only to an issue without any go:* label',
   assert.equal(missingGoLabel([]), true);
   assert.equal(missingGoLabel(['squad', 'bug']), true);
   for (const label of ['go:no', 'go:needs-research', 'go:yes']) assert.equal(missingGoLabel(['squad', label]), false);
+});
+
+const modelsModule = () => import(path.resolve(product, '.squad/heroes/companion/scripts/heroes-models.mjs'));
+const MODEL_LIST = [
+  'claude-opus-5.5', 'claude-opus-6', 'claude-opus-4.10', 'claude-opus-6-fast', 'claude-sonnet-5.5',
+  'gpt-5', 'gpt-5.4', 'gpt-55', 'gpt-5-mini', 'gpt-5.3-codex', 'gpt-6.1-terra', 'mai-code-2',
+];
+
+test('family:<prefix> matches only at a "-" boundary directly followed by a numeric version', async () => {
+  const { familyMembers, resolveFamily } = await modelsModule();
+  assert.equal(resolveFamily('claude-opus', MODEL_LIST), 'claude-opus-6');
+  assert.deepEqual(familyMembers('claude-opus', MODEL_LIST), ['claude-opus-5.5', 'claude-opus-6', 'claude-opus-4.10']);
+  // Suffix variants after the version are not part of the family.
+  assert.deepEqual(familyMembers('gpt', MODEL_LIST), ['gpt-5', 'gpt-5.4', 'gpt-55']);
+  assert.equal(resolveFamily('gpt', MODEL_LIST), 'gpt-55');
+  // Segment boundary: family:gpt-5 never matches gpt-55.
+  assert.deepEqual(familyMembers('gpt-5', MODEL_LIST), ['gpt-5', 'gpt-5.4']);
+  assert.equal(resolveFamily('gpt-5', MODEL_LIST), 'gpt-5.4');
+  // Numeric, not lexical comparison: 4.10 > 4.9.
+  assert.equal(resolveFamily('claude-opus', ['claude-opus-4.9', 'claude-opus-4.10']), 'claude-opus-4.10');
+  assert.equal(resolveFamily('claude', MODEL_LIST), null);
+  assert.equal(resolveFamily('gpt-6.1', MODEL_LIST), null);
+});
+
+test('family resolution falls back from the model list to the cache, then the configured model, else fails', async () => {
+  const { MODEL_CACHE_FILE, resolveModelSpec } = await modelsModule();
+  const root = fixture();
+  try {
+    assert.deepEqual(resolveModelSpec('gpt-6.1-terra', { listModels: () => { throw new Error('must not be called'); } }),
+      { model: 'gpt-6.1-terra', source: 'explicit' });
+    assert.throws(() => resolveModelSpec('auto', { root }), /auto/u);
+    assert.throws(() => resolveModelSpec('family:claude-opus', { root, listModels: () => null }), /cannot be resolved/u);
+    assert.deepEqual(resolveModelSpec('family:claude-opus', { root, listModels: () => null, fallback: 'mai-code-2' }),
+      { model: 'mai-code-2', source: 'configured' });
+    assert.deepEqual(resolveModelSpec('family:claude-opus', { root, listModels: () => MODEL_LIST }),
+      { model: 'claude-opus-6', source: 'catalog' });
+    assert.deepEqual(JSON.parse(readFileSync(path.join(root, MODEL_CACHE_FILE), 'utf8')).models, MODEL_LIST);
+    assert.equal(readFileSync(path.join(root, '.squad/.heroes-cache/.gitignore'), 'utf8'), '*\n');
+    spawnSync('git', ['init', '-q'], { cwd: root });
+    const ignored = spawnSync('git', ['check-ignore', '-q', MODEL_CACHE_FILE], { cwd: root });
+    assert.equal(ignored.status, 0, 'the model cache must be gitignored');
+    // Offline: the cache wins over the configured explicit model.
+    assert.deepEqual(resolveModelSpec('family:claude-opus', { root, listModels: () => { throw new Error('offline'); }, fallback: 'mai-code-2' }),
+      { model: 'claude-opus-6', source: 'cache' });
+    assert.throws(() => resolveModelSpec('family:o9', { root, listModels: () => MODEL_LIST }), /no available model matches family:o9/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('materialized flow resolves --model family:<prefix>, names the result and uses the cache offline', () => {
+  const root = installed();
+  try {
+    const bin = path.join(root, 'bin');
+    write(root, 'bin/gh', '#!/bin/sh\nif [ "$1" = "api" ]; then printf "true\\n"; fi\nexit 0\n');
+    write(root, 'bin/copilot', `#!/bin/sh
+if [ "$1" = "help" ] && [ "$2" = "config" ]; then
+  [ -n "$OFFLINE" ] && exit 1
+  printf '%s\\n' '  \`model\`: model to use' '    - "auto"' '    - "claude-opus-5.5"' '    - "claude-opus-6"' '    - "claude-opus-6-fast"' '  \`theme\`: x'
+  exit 0
+fi
+if [ "$1" = "config" ] && [ "$2" = "model" ] && [ "$3" = "claude-opus-6" ]; then exit 0; fi
+exit 11
+`);
+    chmodSync(path.join(bin, 'gh'), 0o755);
+    chmodSync(path.join(bin, 'copilot'), 0o755);
+    const run = (env = {}) => spawnSync(process.execPath, [
+      '--input-type=module',
+      '--eval',
+      "import { resolveModel } from './scripts/heroes-flow-shared.mjs'; console.log(await resolveModel('work', { model: 'family:claude-opus' }));",
+    ], { cwd: root, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...env }, encoding: 'utf8' });
+    const online = run();
+    assert.equal(online.status, 0, online.stderr);
+    assert.equal(online.stdout.trim(), 'claude-opus-6');
+    assert.match(online.stderr, /Model for work: family:claude-opus -> claude-opus-6 \(Copilot model list\)/u);
+    const offline = run({ OFFLINE: '1' });
+    assert.equal(offline.status, 0, offline.stderr);
+    assert.equal(offline.stdout.trim(), 'claude-opus-6');
+    assert.match(offline.stderr, /-> claude-opus-6 \(cache \.squad\/\.heroes-cache\/models\.json\)/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('installer reports configured model families without writing the cache', async () => {
+  const { resolveModelFamilies } = await import('../src/preflight.mjs');
+  const root = fixture();
+  try {
+    const spawn = (command, args) => (command === 'copilot' && args.join(' ') === 'help config'
+      ? commandResult('  `model`: m\n    - "claude-opus-5.5"\n    - "claude-opus-6"\n  `theme`: x\n')
+      : commandResult());
+    const result = resolveModelFamilies({ reqeng: 'mai-code-2', work: 'family:claude-opus', review: 'family:o9' }, { spawn, cwd: root });
+    assert.deepEqual(result[0], { flow: 'work', spec: 'family:claude-opus', model: 'claude-opus-6', source: 'catalog' });
+    assert.equal(result[1].flow, 'review');
+    assert.match(result[1].error, /no available model matches family:o9/u);
+    assert.equal(existsSync(path.join(root, '.squad/.heroes-cache')), false);
+    // The static fallback menu never resolves a family.
+    const offline = resolveModelFamilies({ work: 'family:claude-sonnet' }, { spawn: () => ({ status: 1, stdout: '' }), cwd: root });
+    assert.match(offline[0].error, /cannot be resolved/u);
+  } finally {
+    cleanup(root);
+  }
 });
