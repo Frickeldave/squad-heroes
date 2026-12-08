@@ -1,5 +1,5 @@
 <!-- squad-heroes:routing:begin schema=1 -->
-## Squad Heroes Routing
+## Squad Heroes routing
 
 | Domain | Agent |
 | --- | --- |

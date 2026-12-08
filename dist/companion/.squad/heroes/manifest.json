@@ -372,14 +372,14 @@
       "source": ".squad/heroes/companion/routing.de.md",
       "target": ".squad/heroes/companion/routing.de.md",
       "owner": "companion",
-      "sha256": "ebac47f8c4a72cc4e17725c2c53c4b7c300e3f7bc3bd19062f85e7b27520e276"
+      "sha256": "bf9fb08a3825bde533a261967b78101b5926dadf6559058d0c64021fc812fc72"
     },
     {
       "id": ".squad:heroes:companion:routing.en.md",
       "source": ".squad/heroes/companion/routing.en.md",
       "target": ".squad/heroes/companion/routing.en.md",
       "owner": "companion",
-      "sha256": "c9f8a32d9eee2ce51caa7fdb8b04197cdc82e8cd7dce4ba150b6b7b7f9067bb0"
+      "sha256": "6ce88a601b1438683522400418cfd72a0348521e8d82f202ad7d678c5de980e6"
     },
     {
       "id": ".squad:heroes:companion:scripts:check-release-label",
