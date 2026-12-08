@@ -134,7 +134,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "4dd29f750c0cb9469f6ac0dbcc61303092b035b3bc9af2d0e17e3e6720891d6a"
+      "sha256": "c8eef113834a9883b98ad5b3b0b1dd51eab039493e6b3d9564e0e7d82adc214e"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.md",
@@ -274,14 +274,14 @@
       "source": ".squad/heroes/companion/copilot-instructions.de.md",
       "target": ".squad/heroes/companion/copilot-instructions.de.md",
       "owner": "companion",
-      "sha256": "8000e77369632fe0230ca2f57efa7d943171229aa7f4c1343b265276935e96d8"
+      "sha256": "f3f9bac9f6ed788cc8fbd7995d3b002444c89c0b51a5c73778aee63010f0689e"
     },
     {
       "id": ".squad:heroes:companion:copilot-instructions.en.md",
       "source": ".squad/heroes/companion/copilot-instructions.en.md",
       "target": ".squad/heroes/companion/copilot-instructions.en.md",
       "owner": "companion",
-      "sha256": "ff85c183ff1fd52ecfac6f170211254538d0d11b33edcad4cd4b9596a3614277"
+      "sha256": "a8acf764eaf41eeae9ccdefff2d42639041ad7b62fe3513b62362435031c4019"
     },
     {
       "id": ".squad:heroes:companion:husky-pre-push",
@@ -289,6 +289,20 @@
       "target": ".squad/heroes/companion/husky-pre-push",
       "owner": "companion",
       "sha256": "3126ce02fc0328676ab1fb93b1d087989fec6174319b77898aa3197b91549c2c"
+    },
+    {
+      "id": ".squad:heroes:companion:instruction-layers:customizing.de.md",
+      "source": ".squad/heroes/companion/instruction-layers/customizing.de.md",
+      "target": ".squad/heroes/companion/instruction-layers/customizing.de.md",
+      "owner": "companion",
+      "sha256": "a83d05766ff1cd714cde8ea26810c9fc34fe6223e7367b31c7d7a38468efadd2"
+    },
+    {
+      "id": ".squad:heroes:companion:instruction-layers:customizing.en.md",
+      "source": ".squad/heroes/companion/instruction-layers/customizing.en.md",
+      "target": ".squad/heroes/companion/instruction-layers/customizing.en.md",
+      "owner": "companion",
+      "sha256": "e32282fc99ff1aa707e9f53e98a8115fbe56ebd1c367007e88572c7ddb88f2bc"
     },
     {
       "id": ".squad:heroes:companion:issue-template-standard.yaml",

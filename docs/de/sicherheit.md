@@ -18,7 +18,7 @@ Dry-run und Erstaktivierung schreiben kein Project. Board-Mutation erfordert Opt
 
 ## Konflikte
 
-Aktive Konflikte zeigen Basis, lokalen Stand, eingehende Fassung und Ergebnis. Interaktiv gilt eine einzige Entscheidung für alle Konfliktdateien; bei `merge` werden Heroes-eigene Ganzdateien (kein Merge möglich) durch die Heroes-Fassung ersetzt; Seed-Dateien (`addon.config.json`, `addon-layers/*`, `.squad/agents/<name>/customizing.md`) sind nie Teil eines Konflikts und werden nie überschrieben. Erlaubt sind nur `use`, `keep`, `merge` und `abort`. Merge wird erneut validiert; `history.md` bleibt append-only. Ungeklärte Konflikte stoppen vor Writes.
+Aktive Konflikte zeigen Basis, lokalen Stand, eingehende Fassung und Ergebnis. Interaktiv gilt eine einzige Entscheidung für alle Konfliktdateien; bei `merge` werden Heroes-eigene Ganzdateien (kein Merge möglich) durch die Heroes-Fassung ersetzt; Seed-Dateien (`addon.config.json`, `addon-layers/*`, `.squad/agents/<name>/customizing.md`, `.github/instructions/customizing.instructions.md`) sind nie Teil eines Konflikts und werden nie überschrieben. Erlaubt sind nur `use`, `keep`, `merge` und `abort`. Merge wird erneut validiert; `history.md` bleibt append-only. Ungeklärte Konflikte stoppen vor Writes.
 
 ## Flows und Governance
 

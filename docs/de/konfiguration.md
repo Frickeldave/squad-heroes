@@ -98,9 +98,11 @@ Nur Pfade aus `.github/prompts/addon.config.json` werden geladen. Ihre Reihenfol
 
 Jeder Agent hat zusätzlich einen Customizing-Layer `.squad/agents/<name>/customizing.md` mit denselben Seed-Regeln. Die Charter ist generisch und verweist darauf; projektspezifische Pfade, Werkzeuge, Zielwerte und zusätzliche Regeln stehen nur im Layer. Er ergänzt die Charter, schwächt aber nie ihre Gates.
 
+Für Copilot gibt es denselben Seed-Mechanismus: `.github/instructions/customizing.instructions.md` (Front Matter `applyTo: "**"`) gehört dem Projekt und nimmt projektspezifische Anweisungen auf (Kontext, Build/Test/Lint, Code-Konventionen, Doku-Sprache, zusätzliche Regeln). Copilot CLI und VS Code laden Dateien unter `.github/instructions/` automatisch zusätzlich zu `.github/copilot-instructions.md`; der Heroes-Abschnitt dort verweist auf den Layer. Inhalt außerhalb des Heroes-Abschnitts in `.github/copilot-instructions.md` bleibt ebenfalls erhalten, der Layer ist aber der vorgesehene Ort.
+
 | Dateien | Eigentümer | Bei Neuinstallation |
 | --- | --- | --- |
-| `addon.config.json`, `addon-layers/*`, `.squad/agents/<name>/customizing.md` | Projekt | einmal angelegt, dann beibehalten |
+| `addon.config.json`, `addon-layers/*`, `.squad/agents/<name>/customizing.md`, `.github/instructions/customizing.instructions.md` | Projekt | einmal angelegt, dann beibehalten |
 | `.squad/team.md`, `.squad/routing.md`, Agenten-Charters, `README.md`, `.github/copilot-instructions.md`, `.github/PULL_REQUEST_TEMPLATE.md`, Workflows | geteilt | nur der Heroes-Marker-Abschnitt wird verwaltet; außerhalb der Marker anpassen |
 | Prompts, Skripte, Skills, `PR_REQUIREMENTS.md`, Issue-Formular, `.husky/pre-push` | Heroes | ersetzt; nicht lokal ändern |
 

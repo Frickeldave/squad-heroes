@@ -182,6 +182,12 @@
       "mode": "seed-once"
     },
     {
+      "id": "layer-copilot-instructions",
+      "source": ".squad/heroes/companion/instruction-layers/customizing.{{language}}.md",
+      "target": ".github/instructions/customizing.instructions.md",
+      "mode": "seed-once"
+    },
+    {
       "id": "layer-agent-tony",
       "source": ".squad/heroes/companion/agent-layers/tony.{{language}}.md",
       "target": ".squad/agents/tony/customizing.md",

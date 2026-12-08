@@ -1071,7 +1071,7 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     const output = writes.join('');
     assert.match(output, /scripts\/start-work\.mjs/u);
     assert.match(output, /\.github\/workflows\/heroes-ci\.yml/u);
-    assert.match(output, /Plan: 113 add/u);
+    assert.match(output, /Plan: 114 add/u);
     assert.match(output, /Dry run: .+; no changes/u);
     assert.equal((output.match(/^  - /gmu) ?? []).length, 0);
     assert.doesNotMatch(output, /\[\s*\n\s*\{/u);
@@ -1603,6 +1603,36 @@ test('agent customizing layers are seeded once and survive charter upgrades', ()
     assert.equal(applyPlan(root, buildInstallPlan(root, options, injected), {}, injected).changed, 0);
   } finally {
     cleanup(root);
+  }
+});
+
+test('copilot instructions customizing layer is seeded once, auto-loadable and referenced by the managed section', () => {
+  const layerTarget = '.github/instructions/customizing.instructions.md';
+  for (const language of ['de', 'en']) {
+    const root = fixture();
+    const languageOptions = { ...options, language };
+    try {
+      applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected);
+      const seeded = readFileSync(path.join(root, layerTarget), 'utf8');
+      assert.match(seeded, /^---\napplyTo: "\*\*"\n---\n# /u, language);
+      const instructions = readFileSync(path.join(root, '.github/copilot-instructions.md'), 'utf8');
+      assert.ok(instructions.includes(layerTarget), language);
+
+      const localLayer = '---\napplyTo: "**"\n---\n# Project rules\nRun the project linter.\n';
+      write(root, layerTarget, localLayer);
+      for (const policy of ['heroes', 'merge']) {
+        const plan = buildInstallPlan(root, { ...languageOptions, conflictPolicy: policy }, injected);
+        assert.equal(plan.conflicts.length, 0);
+        applyPlan(root, plan, {}, injected);
+        assert.equal(readFileSync(path.join(root, layerTarget), 'utf8'), localLayer, policy);
+      }
+      rmSync(path.join(root, layerTarget));
+      applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected);
+      assert.equal(readFileSync(path.join(root, layerTarget), 'utf8'), seeded, 'deleted layer is recreated');
+      assert.equal(applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected).changed, 0);
+    } finally {
+      cleanup(root);
+    }
   }
 });
 

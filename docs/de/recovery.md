@@ -26,14 +26,14 @@ Konflikte in Profilquellen `.squad/001/` werden wie aktive Companion-Ziele behan
 
 ## Companion nicht aktiviert
 
-Symptom: Nach `squad plugin install` fehlen `.squad/agents/<name>/customizing.md`, `.squad/heroes.json` und `.squad/001/`; `git status` zeigt nur Änderungen unter `.squad/plugins/` und `.squad/templates/squad-heroes/companion/`. Ursache: Der Plugin-Lifecycle kopiert nur die Distribution, der Companion wurde nicht ausgeführt. Kein Fehler im Installer.
+Symptom: Nach `squad plugin install` fehlen `.squad/agents/<name>/customizing.md`, `.github/instructions/customizing.instructions.md`, `.squad/heroes.json` und `.squad/001/`; `git status` zeigt nur Änderungen unter `.squad/plugins/` und `.squad/templates/squad-heroes/companion/`. Ursache: Der Plugin-Lifecycle kopiert nur die Distribution, der Companion wurde nicht ausgeführt. Kein Fehler im Installer.
 
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" --dry-run
 node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD"
 ```
 
-Bei der Erstaktivierung fragt der Wizard Profil, Repository, Branches und Modelle ab; ohne TTY die Schalter aus [Installation](installation.md#vollautomatische-läufe-ci-ohne-tty) übergeben. Vorhandene Charters ohne Heroes-Marker erscheinen als Konflikt; `Zusammenführen` ergänzt nur den Heroes-Block, der Projektinhalt bleibt. Die Customizing-Layer werden dabei neu angelegt.
+Bei der Erstaktivierung fragt der Wizard Profil, Repository, Branches und Modelle ab; ohne TTY die Schalter aus [Installation](installation.md#vollautomatische-läufe-ci-ohne-tty) übergeben. Vorhandene Charters ohne Heroes-Marker erscheinen als Konflikt; `Zusammenführen` ergänzt nur den Heroes-Block, der Projektinhalt bleibt. Die Customizing-Layer (Agenten und Copilot) werden dabei neu angelegt.
 
 ## Companion-Konflikte
 

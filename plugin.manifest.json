@@ -219,6 +219,16 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/instruction-layers/customizing.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/instruction-layers/customizing.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/instruction-layers/customizing.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/instruction-layers/customizing.en.md",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/issue-template-standard.yaml",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/issue-template-standard.yaml",
       "type": "template"

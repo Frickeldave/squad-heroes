@@ -54,7 +54,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-  Profile 001 is stored under `.squad/001/` in the consumer, including its profile, agents, and Humanizer. Active agent charters are materialized from it under `.squad/agents/`; project-specific adjustments belong in the once-seeded layer `.squad/agents/<name>/customizing.md`. ReqEng, Work, and Review remain one shared flow base and are not duplicated per type.
+  Profile 001 is stored under `.squad/001/` in the consumer, including its profile, agents, and Humanizer. Active agent charters are materialized from it under `.squad/agents/`; project-specific adjustments belong in the once-seeded layer `.squad/agents/<name>/customizing.md`, project-wide Copilot instructions in `.github/instructions/customizing.instructions.md`. ReqEng, Work, and Review remain one shared flow base and are not duplicated per type.
 
 ## Behavior
 

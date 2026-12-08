@@ -47,4 +47,14 @@ for (const { id } of profile.agents) {
     if (!charter.includes(`.squad/agents/${id}/customizing.md`)) throw new Error(`charter ${id}.${language} must reference its customizing layer`);
   }
 }
+const INSTRUCTIONS_LAYER = '.github/instructions/customizing.instructions.md';
+const instructionsLayer = catalog.targets.find(({ target }) => target === INSTRUCTIONS_LAYER);
+if (instructionsLayer?.mode !== 'seed-once') throw new Error(`${INSTRUCTIONS_LAYER} needs a seed-once target`);
+const copilotInstructions = catalog.targets.find(({ id }) => id === 'copilot-instructions');
+for (const language of ['de', 'en']) {
+  const seed = readFileSync(path.join(root, instructionsLayer.source.replaceAll('{{language}}', language)), 'utf8');
+  if (!/^---\napplyTo: "\*\*"\n---\n/u.test(seed)) throw new Error(`${INSTRUCTIONS_LAYER} seed (${language}) needs applyTo "**" front matter`);
+  const managed = readFileSync(path.join(root, copilotInstructions.source.replaceAll('{{language}}', language)), 'utf8');
+  if (!managed.includes(INSTRUCTIONS_LAYER)) throw new Error(`copilot-instructions (${language}) must reference ${INSTRUCTIONS_LAYER}`);
+}
 console.log(`validated squad-heroes ${plugin.version}: ${catalog.targets.length} companion targets`);

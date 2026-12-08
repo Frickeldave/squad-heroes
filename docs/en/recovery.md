@@ -26,14 +26,14 @@ Conflicts in profile sources under `.squad/001/` use the same Companion recovery
 
 ## Companion not activated
 
-Symptom: after `squad plugin install`, `.squad/agents/<name>/customizing.md`, `.squad/heroes.json`, and `.squad/001/` are missing; `git status` shows changes only under `.squad/plugins/` and `.squad/templates/squad-heroes/companion/`. Cause: the plugin lifecycle only copies the distribution; the Companion was not run. This is not an installer bug.
+Symptom: after `squad plugin install`, `.squad/agents/<name>/customizing.md`, `.github/instructions/customizing.instructions.md`, `.squad/heroes.json`, and `.squad/001/` are missing; `git status` shows changes only under `.squad/plugins/` and `.squad/templates/squad-heroes/companion/`. Cause: the plugin lifecycle only copies the distribution; the Companion was not run. This is not an installer bug.
 
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" --dry-run
 node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD"
 ```
 
-On first activation the wizard asks for profile, repository, branches, and models; without a TTY pass the flags listed in [Installation](installation.md#fully-automatic-runs-ci-no-tty). Existing charters without Heroes markers show up as a conflict; `Merge` only adds the Heroes block and keeps the project content. The customizing layers are created in the same run.
+On first activation the wizard asks for profile, repository, branches, and models; without a TTY pass the flags listed in [Installation](installation.md#fully-automatic-runs-ci-no-tty). Existing charters without Heroes markers show up as a conflict; `Merge` only adds the Heroes block and keeps the project content. The customizing layers (agents and Copilot) are created in the same run.
 
 ## Companion conflicts
 
