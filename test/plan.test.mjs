@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
-import { classifyOperation, defaultPackageName, mergeManagedSection } from '../src/plan.mjs';
+import { classifyOperation, defaultPackageName, mergeManagedSection, recoveryBaselines, sha256 } from '../src/plan.mjs';
 import { cleanup, fixture, write } from './helpers.mjs';
 
 test('managed sections preserve bytes outside the approved marker range', () => {
@@ -177,6 +177,55 @@ test('keep leaves package.json without name and version untouched', () => {
     assert.equal(kept.action, 'noop');
     assert.equal(kept.content, local);
     assert.throws(() => classifyOperation(root, packageItem(), { 'package.json': 'abort' }), /Conflict aborted/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('seed-once targets are created once and local content survives every decision', () => {
+  const root = fixture();
+  try {
+    const seed = '# Project overlay\n';
+    const item = { id: 'layer-common', target: '.github/prompts/addon-layers/common.md', rendered: seed, mode: 'seed-once' };
+    const created = classifyOperation(root, item);
+    assert.equal(created.action, 'create');
+    assert.equal(created.content, seed);
+    assert.deepEqual(recoveryBaselines([created]), { [item.target]: sha256(seed) });
+
+    write(root, item.target, seed);
+    assert.equal(classifyOperation(root, { ...item, baselineHash: sha256(seed) }).action, 'noop');
+
+    const local = '# Project overlay\nLocal consumer rule.\n';
+    write(root, item.target, local);
+    for (const decision of [undefined, 'use', 'merge', 'keep', 'abort']) {
+      const operation = classifyOperation(root, { ...item, baselineHash: sha256(seed) }, decision ? { [item.target]: decision } : {});
+      assert.equal(operation.action, 'noop');
+      assert.equal(operation.content, local);
+      assert.equal(operation.seedUpdate, undefined);
+    }
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('seed-once reports a changed seed and migrates former whole-file baselines without overwriting', () => {
+  const root = fixture();
+  try {
+    const oldSeed = '# Project overlay v1\n';
+    const newSeed = '# Project overlay v2\n';
+    const local = '{ "schemaVersion": 1, "flows": { "work": [] } }\n';
+    const item = { id: 'prompt-config', target: '.github/prompts/addon.config.json', rendered: newSeed, mode: 'seed-once' };
+    write(root, item.target, local);
+    // A whole-file baseline is the hash of the file as written by the former install.
+    const migrated = classifyOperation(root, { ...item, baselineHash: sha256(oldSeed) }, { [item.target]: 'use' });
+    assert.equal(migrated.action, 'noop');
+    assert.equal(migrated.content, local);
+    assert.equal(migrated.seedUpdate, true);
+    assert.deepEqual(recoveryBaselines([migrated]), { [item.target]: sha256(newSeed) });
+
+    const acknowledged = classifyOperation(root, { ...item, baselineHash: sha256(newSeed) });
+    assert.equal(acknowledged.seedUpdate, undefined);
+    assert.equal(acknowledged.content, local);
   } finally {
     cleanup(root);
   }

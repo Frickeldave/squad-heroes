@@ -110,6 +110,13 @@ export function classifyOperation(repoRoot, item, decisions = {}) {
   }
   const before = readUtf8(target, { maxBytes: item.maxBytes ?? 262_144 });
   if (before === incoming) return { ...item, action: 'noop', content: before, before };
+  if (item.mode === 'seed-once') {
+    // Consumer-owned after the first write: never overwritten, independent of decisions or
+    // conflict policy. The baseline holds the last seed hash (a former whole-file baseline
+    // is the hash of the file as installed, i.e. the old seed), so a changed seed is reported.
+    const seedUpdate = item.baselineHash !== sha256(incoming);
+    return { ...item, action: 'noop', content: before, before, preserved: true, ...(seedUpdate ? { seedUpdate } : {}) };
+  }
   if (item.mode === 'append-only') {
     const entry = item.appendId ? `\n${item.appendId}\n` : incoming;
     if (before.includes(item.appendId ?? incoming)) return { ...item, action: 'noop', content: before, before };
@@ -240,11 +247,13 @@ export function summarizePlan(operations) {
     recommendation,
     recommendationReason,
     obsolete,
+    seedUpdate,
   }) => ({
     target,
     action,
     owner,
     ...(obsolete ? { obsolete } : {}),
+    ...(seedUpdate ? { seedUpdate } : {}),
     ...(externalAction ? { operation: externalAction, details: actionDetails } : {}),
     ...(options ? {
       options,
@@ -260,7 +269,9 @@ export function recoveryBaselines(operations) {
   for (const operation of operations) {
     if (operation.mode === 'external' || operation.mode === 'remove-obsolete') continue;
     if (operation.action === 'conflict' || operation.target === '.squad/heroes.json') continue;
-    if (operation.mode === 'managed-section') {
+    if (operation.mode === 'seed-once') {
+      targets[operation.target] = sha256(operation.rendered);
+    } else if (operation.mode === 'managed-section') {
       targets[operation.target] = managedSection(operation.content, operation.section)
         ? managedChecksum(operation.content, operation.section)
         : sha256(operation.content);

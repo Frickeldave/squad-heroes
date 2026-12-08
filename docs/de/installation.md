@@ -76,7 +76,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-Konflikte stoppen vor Writes. Das TTY zeigt zuerst eine kurze Erklärung und die betroffenen Dateien (Pfad und Art des Konflikts, begrenzt auf zwölf Einträge), dann genau eine Frage für alle Konfliktdateien: `Zusammenführen (empfohlen)` (vorausgewählt; nur Heroes-Abschnitte ergänzen oder aktualisieren, Dateien, die Heroes komplett gehören, etwa Prompts und Skripte, lassen sich nicht zusammenführen und werden durch die Heroes-Fassung ersetzt; lokale Änderungen daran gehen verloren, ein Backup gibt es nicht), `Heroes-Fassung verwenden` (ersetzt Heroes-Abschnitte bzw. Heroes-eigene Ganzdateien, ohne Backup), `Meine Fassung behalten` oder `Abbrechen`. `history.md` wird immer nur ergänzt. `Details / Diff anzeigen` ist optional und begrenzt. Nicht interaktiv wendet `--conflict-policy` dieselbe Wahl auf alle Konflikte an, und `--decisions` pro Ziel gilt weiter.
+Konflikte stoppen vor Writes. Das TTY zeigt zuerst eine kurze Erklärung und die betroffenen Dateien (Pfad und Art des Konflikts, begrenzt auf zwölf Einträge), dann genau eine Frage für alle Konfliktdateien: `Zusammenführen (empfohlen)` (vorausgewählt; nur Heroes-Abschnitte ergänzen oder aktualisieren, Dateien, die Heroes komplett gehören, etwa Prompts und Skripte, lassen sich nicht zusammenführen und werden durch die Heroes-Fassung ersetzt; lokale Änderungen daran gehen verloren, ein Backup gibt es nicht), `Heroes-Fassung verwenden` (ersetzt Heroes-Abschnitte bzw. Heroes-eigene Ganzdateien, ohne Backup), `Meine Fassung behalten` oder `Abbrechen`. `history.md` wird immer nur ergänzt. `Details / Diff anzeigen` ist optional und begrenzt. Nicht interaktiv wendet `--conflict-policy` dieselbe Wahl auf alle Konflikte an, und `--decisions` pro Ziel gilt weiter. `addon.config.json` und `.github/prompts/addon-layers/*` sind Seed-Dateien: nur angelegt, wenn sie fehlen, nie ein Konflikt und von keiner Wahl überschrieben (siehe [Konfiguration](konfiguration.md#prompt-layer)).
 
 CI übergibt dateiweise Entscheidungen mit `--decisions` (Werte: `use`, `keep`, `merge`, `abort`):
 
@@ -170,7 +170,7 @@ squad plugin install /pfad/zum/neueren/squad-heroes
 squad plugin verify
 ```
 
-Das ersetzt nur die Plugin-Distribution. Aktive Companion-Ziele aktualisieren sich erst durch einen getrennten Dry-run und Apply des neu installierten Companions. `squad plugin uninstall squad-heroes` lässt aktive Ziele und `.squad/heroes.json` bestehen.
+Das ersetzt nur die Plugin-Distribution unter `.squad/templates/squad-heroes/companion/`; `addon.config.json`, die Layer und andere aktive Ziele werden dabei nie geschrieben. Aktive Companion-Ziele aktualisieren sich erst durch einen getrennten Dry-run und Apply des neu installierten Companions. `squad plugin uninstall squad-heroes` lässt aktive Ziele und `.squad/heroes.json` bestehen.
 
 ## Squad-Launcher reparieren
 

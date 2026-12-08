@@ -110,6 +110,7 @@
   "conflict_decided": "Decided for all {count} conflicting files: {decision}; {effect}",
   "plan_compact": "Plan: {add} add, {merge} merge, {unchanged} unchanged, {project} Project actions, {conflicts} conflicts; Project state: {projectState}.",
   "plan_examples": "Examples: {paths}.",
+  "plan_seed_update": "Kept local consumer files; the Heroes template changed and is not applied: {paths}. Compare with .squad/templates/squad-heroes/companion/.squad/heroes/companion/ and adopt changes manually if needed.",
   "project_state_off": "off",
   "plan_dry_run_short": "Dry run: {add} add, {merge} merge, {unchanged} unchanged, {project} Project actions, {conflicts} conflicts; no changes.",
   "no_ambiguous_fallback": "The installer language could not be determined unambiguously. Pass --language de or --language en.",

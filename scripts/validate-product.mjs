@@ -15,7 +15,10 @@ if (profile.id !== PROFILE_ID || profile.agents.map(({ id }) => id).join(',') !=
   throw new Error('profile matrix is invalid');
 }
 const catalog = parseJsonFile(path.join(root, '.squad/heroes/companion-targets.json'));
+const TARGET_MODES = new Set(['whole-file', 'managed-section', 'seed-once']);
 for (const target of catalog.targets) {
+  if (!TARGET_MODES.has(target.mode)) throw new Error(`unsupported catalog mode ${target.mode} for ${target.id}`);
+  if ((target.mode === 'managed-section') !== Boolean(target.section)) throw new Error(`invalid section for ${target.id}`);
   if (!safeRelativePath(target.source) || !safeRelativePath(target.target)) throw new Error('unsafe catalog path');
   if (target.target.startsWith('.squad/heroes/') && target.owner === 'companion') throw new Error('ownership collision');
 }

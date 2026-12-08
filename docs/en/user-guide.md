@@ -141,7 +141,7 @@ For a Project newly created by Companion, the installer automatically configures
 ## Troubleshooting
 
 - **Squad version, CLI vs. repository.** The flow checks the `<!-- version: X.Y.Z -->` marker in `.github/agents/squad.agent.md`. If it is too old or missing, the CLI is probed as well and the error names both. Old CLI: `squad upgrade --self` as the normal user (never `sudo squad`). Old repository: `squad upgrade` inside the repository.
-- **Conflicts on reinstall.** The installer asks once for all conflicting files. "Merge" replaces only Heroes sections (markers) in shared files such as `.squad/team.md`, `README.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/copilot-instructions.md`, and the workflows; Heroes-owned whole files (prompts, scripts, skills, `PR_REQUIREMENTS.md`, `.github/ISSUE_TEMPLATE/standard.yaml`) are replaced by the Heroes version, with no backup. Keep your own customizations in `.github/prompts/addon-layers/`.
+- **Conflicts on reinstall.** The installer asks once for all conflicting files. "Merge" replaces only Heroes sections (markers) in shared files such as `.squad/team.md`, `README.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/copilot-instructions.md`, and the workflows; Heroes-owned whole files (prompts, scripts, skills, `PR_REQUIREMENTS.md`, `.github/ISSUE_TEMPLATE/standard.yaml`) are replaced by the Heroes version, with no backup. `addon.config.json` and `.github/prompts/addon-layers/` are never part of a conflict and are never overwritten, so keep your own customizations there (see [Configuration](configuration.md#prompt-layers)).
 - **Update/reinstall.** Run `squad plugin install` again, then rerun the installer (`--dry-run` first). Delete an old `.squad/heroes.json` from an earlier state beforehand.
 - More failure patterns: [Recovery](recovery.md).
 
@@ -152,4 +152,4 @@ For a Project newly created by Companion, the installer automatically configures
 - **Why does my review fail although the PR is ready?** Usually the reviewer request is missing, or the issue is not `In Progress`.
 - **Can I work without tmux?** Yes, with `--notmux`.
 - **What happens on a merge into a later deployment branch?** Nothing changes in the status; only merges into the integration branch trigger the sync. The "Heroes PR target guard" workflow closes PRs that do not come from the previous stage.
-- **Can I customize the prompts?** Only through `.github/prompts/addon-layers/` (listed in `addon.config.json`); base gates stay in force.
+- **Can I customize the prompts?** Only through `.github/prompts/addon-layers/` (listed in `addon.config.json`); base gates stay in force. The installer creates these files once and keeps your edits on every reinstall.

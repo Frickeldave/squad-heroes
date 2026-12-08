@@ -612,7 +612,15 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
     },
   };
   const stateOperation = planned.find((entry) => entry.target === '.squad/heroes.json');
-  if (stateOperation) stateOperation.content = `${JSON.stringify(completed, null, 2)}\n`;
+  if (stateOperation) {
+    stateOperation.content = `${JSON.stringify(completed, null, 2)}\n`;
+    // Refresh stale baselines even when no other setting changed; the plan fingerprint alone
+    // does not justify a write, so an identical rerun stays a no-op.
+    if (stateOperation.action === 'noop' &&
+        JSON.stringify(existing?.recovery?.targets ?? {}) !== JSON.stringify(completed.recovery.targets)) {
+      stateOperation.action = 'update';
+    }
+  }
   assertPlanSafe(planned);
   return {
     config: completed,
@@ -1038,6 +1046,10 @@ export function printPlan(plan, language = 'en', { dryRun = false } = {}) {
     lines.push(translate(language, 'plan_examples', {
       paths: representatives.join(', '),
     }).text);
+  }
+  const seedUpdates = plan.operations.filter(({ seedUpdate }) => seedUpdate).map(({ target }) => target);
+  if (seedUpdates.length) {
+    lines.push(translate(language, 'plan_seed_update', { paths: seedUpdates.join(', ') }).text);
   }
   lines.push(...obsoletePlanLines(plan, language, dryRun));
   if (dryRun) {

@@ -76,7 +76,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-Conflicts stop before writes. The TTY first prints a short explanation and the affected files (path and kind of conflict, limited to twelve entries), then asks exactly one question for all conflicting files: `Merge (recommended)` (preselected; only Heroes sections are added or updated, files that Heroes owns completely, such as prompts and scripts, cannot be merged and are replaced with the Heroes version; local edits to them are lost and no backup is written), `Use Heroes version` (replaces Heroes sections or Heroes-owned whole files, no backup), `Keep my version`, or `Cancel`. `history.md` is only ever appended to. `Show details / diff` is optional and bounded. Non-interactively, `--conflict-policy` applies the same choice to all conflicts, and `--decisions` per target still applies.
+Conflicts stop before writes. The TTY first prints a short explanation and the affected files (path and kind of conflict, limited to twelve entries), then asks exactly one question for all conflicting files: `Merge (recommended)` (preselected; only Heroes sections are added or updated, files that Heroes owns completely, such as prompts and scripts, cannot be merged and are replaced with the Heroes version; local edits to them are lost and no backup is written), `Use Heroes version` (replaces Heroes sections or Heroes-owned whole files, no backup), `Keep my version`, or `Cancel`. `history.md` is only ever appended to. `Show details / diff` is optional and bounded. Non-interactively, `--conflict-policy` applies the same choice to all conflicts, and `--decisions` per target still applies. `addon.config.json` and `.github/prompts/addon-layers/*` are seed files: created only when missing, never a conflict and never overwritten by any choice (see [Configuration](configuration.md#prompt-layers)).
 
 CI passes per-file decisions through `--decisions` (values: `use`, `keep`, `merge`, `abort`):
 
@@ -170,7 +170,7 @@ squad plugin install /path/to/newer/squad-heroes
 squad plugin verify
 ```
 
-That replaces only the plugin distribution. Active Companion targets change only after a separate dry-run and apply of the newly installed Companion. `squad plugin uninstall squad-heroes` leaves active targets and `.squad/heroes.json`.
+That replaces only the plugin distribution under `.squad/templates/squad-heroes/companion/`; it never writes `addon.config.json`, the layers, or any other active target. Active Companion targets change only after a separate dry-run and apply of the newly installed Companion. `squad plugin uninstall squad-heroes` leaves active targets and `.squad/heroes.json`.
 
 ## Repair the Squad launcher
 

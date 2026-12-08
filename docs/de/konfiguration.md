@@ -38,6 +38,14 @@ Deployment-Branches sind die Branches, in die fertige Arbeit gemergt wird (z. B.
 
 Nur Pfade aus `.github/prompts/addon.config.json` werden geladen. Ihre Reihenfolge und additive Kombination sind bindend; Basis-Gates dürfen nicht abgeschwächt werden. Symlinks, Traversal, Globs, ungültiges UTF-8 und Dateien über 256 KiB werden abgelehnt.
 
+`addon.config.json` und die vier Layer in `.github/prompts/addon-layers/` sind Seed-Dateien: Der Installer legt sie nur an, wenn sie fehlen, und überschreibt sie danach nie, unabhängig von `--conflict-policy` oder `--decisions`. Ein gelöschter Heroes-Layer wird neu angelegt. Ändert sich die Heroes-Vorlage einer Seed-Datei, zeigt der Plan nur einen Hinweis; mit `.squad/templates/squad-heroes/companion/.squad/heroes/companion/` vergleichen und Änderungen manuell übernehmen. Eigene zusätzliche Layer-Dateien werden nie angefasst; sie gehören in `addon.config.json`.
+
+| Dateien | Eigentümer | Bei Neuinstallation |
+| --- | --- | --- |
+| `addon.config.json`, `addon-layers/*` | Projekt | einmal angelegt, dann beibehalten |
+| `.squad/team.md`, `.squad/routing.md`, Agenten-Charters, `README.md`, `.github/copilot-instructions.md`, `.github/PULL_REQUEST_TEMPLATE.md`, Workflows | geteilt | nur der Heroes-Marker-Abschnitt wird verwaltet; außerhalb der Marker anpassen |
+| Prompts, Skripte, Skills, `PR_REQUIREMENTS.md`, Issue-Formular, `.husky/pre-push` | Heroes | ersetzt; nicht lokal ändern |
+
 ## Board-Sync
 
 Board-Sync ist Opt-in und benötigt das vollständige geschlossene Schema `extensions.board-sync` (Extension-`schemaVersion` 1): ausschließlich `owner` und `number`. Der Project-Board-Status ist führend, zusammen mit `go:yes` (von Tony, dem Lead) als doppelter Freigabe für `start-work`; Menschen verschieben Issues an den Human Gates, Labels steuern den Status nie. Alles Weitere entscheidet der Installer und fragt es nie ab: Das Single-Select-Feld heißt immer `Status` und hat die acht festen Optionen in dieser Reihenfolge: `Backlog`, `Needs Research`, `Ready to Implement`, `In Progress`, `In Review`, `Blocked`, `Done`, `Cancelled` (`Blocked`, `Done` und `Cancelled` setzen nur Menschen; eine Konstante in `src/config.mjs`, auch von Sync- und Configure-Workflow genutzt).

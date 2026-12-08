@@ -148,31 +148,31 @@
       "id": "prompt-config",
       "source": ".squad/heroes/companion/addon.config.json",
       "target": ".github/prompts/addon.config.json",
-      "mode": "whole-file"
+      "mode": "seed-once"
     },
     {
       "id": "layer-common",
       "source": ".squad/heroes/companion/addon-layers/common.md",
       "target": ".github/prompts/addon-layers/common.md",
-      "mode": "whole-file"
+      "mode": "seed-once"
     },
     {
       "id": "layer-reqeng",
       "source": ".squad/heroes/companion/addon-layers/startreqeng.md",
       "target": ".github/prompts/addon-layers/startreqeng.md",
-      "mode": "whole-file"
+      "mode": "seed-once"
     },
     {
       "id": "layer-work",
       "source": ".squad/heroes/companion/addon-layers/startwork.md",
       "target": ".github/prompts/addon-layers/startwork.md",
-      "mode": "whole-file"
+      "mode": "seed-once"
     },
     {
       "id": "layer-review",
       "source": ".squad/heroes/companion/addon-layers/startreview.md",
       "target": ".github/prompts/addon-layers/startreview.md",
-      "mode": "whole-file"
+      "mode": "seed-once"
     },
     {
       "id": "flow-shared",

@@ -110,6 +110,7 @@
   "conflict_decided": "Für alle {count} Konfliktdateien entschieden: {decision}; {effect}",
   "plan_compact": "Plan: {add} neu, {merge} zusammenführen, {unchanged} unverändert, {project} Project-Aktionen, {conflicts} Konflikte; Project-Status: {projectState}.",
   "plan_examples": "Beispiele: {paths}.",
+  "plan_seed_update": "Lokale Consumer-Dateien beibehalten; die Heroes-Vorlage hat sich geändert und wird nicht übernommen: {paths}. Bei Bedarf mit .squad/templates/squad-heroes/companion/.squad/heroes/companion/ vergleichen und Änderungen manuell übernehmen.",
   "project_state_off": "aus",
   "plan_dry_run_short": "Dry-run: {add} neu, {merge} zusammenführen, {unchanged} unverändert, {project} Project-Aktionen, {conflicts} Konflikte; keine Änderungen.",
   "no_ambiguous_fallback": "Die Installationssprache konnte nicht eindeutig bestimmt werden. --language de oder --language en angeben.",

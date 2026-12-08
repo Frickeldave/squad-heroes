@@ -38,6 +38,14 @@ Deployment branches are the branches that finished work is merged into (for exam
 
 Only paths listed in `.github/prompts/addon.config.json` load. Their order and additive combination are binding; base gates cannot be weakened. Symlinks, traversal, globs, invalid UTF-8, and files over 256 KiB are rejected.
 
+`addon.config.json` and the four layers in `.github/prompts/addon-layers/` are seed files: the installer creates them only when they are missing and never overwrites them afterwards, regardless of `--conflict-policy` or `--decisions`. A deleted Heroes layer is created again. When the Heroes template of a seed file changes, the plan only prints a notice; compare with `.squad/templates/squad-heroes/companion/.squad/heroes/companion/` and adopt changes manually. Additional layer files of your own are never touched; list them in `addon.config.json`.
+
+| Files | Owner | On reinstall |
+| --- | --- | --- |
+| `addon.config.json`, `addon-layers/*` | project | created once, then kept |
+| `.squad/team.md`, `.squad/routing.md`, agent charters, `README.md`, `.github/copilot-instructions.md`, `.github/PULL_REQUEST_TEMPLATE.md`, workflows | shared | only the Heroes marker section is managed; edit outside the markers |
+| prompts, scripts, skills, `PR_REQUIREMENTS.md`, issue form, `.husky/pre-push` | Heroes | replaced; do not edit locally |
+
 ## Board sync
 
 Board sync is opt-in and requires the complete closed `extensions.board-sync` schema (extension `schemaVersion` 1): `owner` and `number` only. The Project board status is leading, together with `go:yes` (from Tony, the Lead) as dual approval for `start-work`; humans move issues at the human gates and labels never drive status. The installer decides everything else and never asks for it: the single-select field is always named `Status` and has the eight fixed options, in this order: `Backlog`, `Needs Research`, `Ready to Implement`, `In Progress`, `In Review`, `Blocked`, `Done`, `Cancelled` (`Blocked`, `Done` and `Cancelled` are set by humans only; one constant in `src/config.mjs`, also used by the sync and configure workflows).

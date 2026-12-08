@@ -1474,3 +1474,64 @@ test('unchanged managed baselines update without conflict while local drift fail
     cleanup(root);
   }
 });
+
+test('consumer addon config and layers survive reinstall under every conflict policy', () => {
+  const root = fixture();
+  try {
+    const configTarget = '.github/prompts/addon.config.json';
+    const layerTarget = '.github/prompts/addon-layers/startwork.md';
+    const missingTarget = '.github/prompts/addon-layers/startreview.md';
+    applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+    for (const target of [configTarget, layerTarget, missingTarget]) {
+      assert.ok(existsSync(path.join(root, target)), `seed not created: ${target}`);
+    }
+    const localConfig = '{\n  "schemaVersion": 1,\n  "flows": { "work": [".github/prompts/addon-layers/startwork.md"] }\n}\n';
+    const localLayer = '# Consumer rules\nAlways run the project linter.\n';
+    write(root, configTarget, localConfig);
+    write(root, layerTarget, localLayer);
+    rmSync(path.join(root, missingTarget));
+
+    for (const policy of ['heroes', 'merge']) {
+      const decisions = { [configTarget]: 'use', [layerTarget]: policy === 'heroes' ? 'use' : 'merge' };
+      const plan = buildInstallPlan(root, { ...options, conflictPolicy: policy, decisions }, injected);
+      assert.equal(plan.conflicts.length, 0);
+      applyPlan(root, plan, {}, injected);
+      assert.equal(readFileSync(path.join(root, configTarget), 'utf8'), localConfig);
+      assert.equal(readFileSync(path.join(root, layerTarget), 'utf8'), localLayer);
+      assert.ok(existsSync(path.join(root, missingTarget)), 'missing Heroes layer is recreated');
+    }
+    assert.equal(applyPlan(root, buildInstallPlan(root, options, injected), {}, injected).changed, 0);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('a changed Heroes seed and a former whole-file baseline produce a notice, never an overwrite', () => {
+  const root = fixture();
+  try {
+    const layerTarget = '.github/prompts/addon-layers/common.md';
+    applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+    const localLayer = '# Consumer overlay\n';
+    write(root, layerTarget, localLayer);
+    const statePath = path.join(root, '.squad/heroes.json');
+    const state = JSON.parse(readFileSync(statePath, 'utf8'));
+    state.recovery.targets[layerTarget] = sha256('# Former whole-file seed\n');
+    state.recovery.decisions = { [layerTarget]: 'use' };
+    write(root, '.squad/heroes.json', `${JSON.stringify(state, null, 2)}\n`);
+
+    const plan = buildInstallPlan(root, options, injected);
+    const operation = plan.operations.find(({ target }) => target === layerTarget);
+    assert.equal(operation.action, 'noop');
+    assert.equal(operation.seedUpdate, true);
+    assert.ok(machinePlan(plan).some(({ target, seedUpdate }) => target === layerTarget && seedUpdate));
+    const printed = capture(() => printPlan(plan, 'en', { dryRun: true }));
+    assert.match(printed, new RegExp(`Kept local consumer files.*${layerTarget.replaceAll('.', '\\.')}`, 'u'));
+
+    applyPlan(root, plan, {}, injected);
+    assert.equal(readFileSync(path.join(root, layerTarget), 'utf8'), localLayer);
+    const rerun = buildInstallPlan(root, options, injected);
+    assert.equal(rerun.operations.find(({ target }) => target === layerTarget).seedUpdate, undefined);
+  } finally {
+    cleanup(root);
+  }
+});
