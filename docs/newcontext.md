@@ -12,7 +12,7 @@ Interne Übergabe, nicht in den READMEs verlinkt und nicht Teil der Paritätstes
 ## Rollen und Regeln
 
 - Der Squad-Coordinator dispatcht, er implementiert nie selbst. Nick (`squad:nick`) schreibt Code, Maria die Doku.
-- Vorrangordnung: `no_sync/supplierpulse` > `no_sync/issue-973.md` > Session-Entscheidungen.
+- Vorrangordnung: Referenzprojekt-Charter > Referenz-Issue > Session-Entscheidungen.
 - Doku beschreibt nur den aktuellen Zustand (keine Historienabschnitte); Produktdoku DE und EN synchron, Code, CLI und Commit-Messages englisch.
 
 ## Produktverhalten (Quelle: Code)

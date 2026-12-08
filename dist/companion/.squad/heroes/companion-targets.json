@@ -140,6 +140,12 @@
       "mode": "whole-file"
     },
     {
+      "id": "skill-issue-simplification",
+      "source": ".squad/heroes/skills/issue-simplification.{{language}}.md",
+      "target": ".github/skills/issue-simplification/SKILL.md",
+      "mode": "whole-file"
+    },
+    {
       "id": "skill-pr-screenshots",
       "source": ".squad/heroes/skills/pr-screenshots.{{language}}.md",
       "target": ".github/skills/pr-screenshots/SKILL.md",
@@ -173,6 +179,48 @@
       "id": "layer-review",
       "source": ".squad/heroes/companion/addon-layers/startreview.md",
       "target": ".github/prompts/addon-layers/startreview.md",
+      "mode": "seed-once"
+    },
+    {
+      "id": "layer-agent-tony",
+      "source": ".squad/heroes/companion/agent-layers/tony.{{language}}.md",
+      "target": ".squad/agents/tony/customizing.md",
+      "mode": "seed-once"
+    },
+    {
+      "id": "layer-agent-pepper",
+      "source": ".squad/heroes/companion/agent-layers/pepper.{{language}}.md",
+      "target": ".squad/agents/pepper/customizing.md",
+      "mode": "seed-once"
+    },
+    {
+      "id": "layer-agent-bruce",
+      "source": ".squad/heroes/companion/agent-layers/bruce.{{language}}.md",
+      "target": ".squad/agents/bruce/customizing.md",
+      "mode": "seed-once"
+    },
+    {
+      "id": "layer-agent-clint",
+      "source": ".squad/heroes/companion/agent-layers/clint.{{language}}.md",
+      "target": ".squad/agents/clint/customizing.md",
+      "mode": "seed-once"
+    },
+    {
+      "id": "layer-agent-maria",
+      "source": ".squad/heroes/companion/agent-layers/maria.{{language}}.md",
+      "target": ".squad/agents/maria/customizing.md",
+      "mode": "seed-once"
+    },
+    {
+      "id": "layer-agent-natasha",
+      "source": ".squad/heroes/companion/agent-layers/natasha.{{language}}.md",
+      "target": ".squad/agents/natasha/customizing.md",
+      "mode": "seed-once"
+    },
+    {
+      "id": "layer-agent-nick",
+      "source": ".squad/heroes/companion/agent-layers/nick.{{language}}.md",
+      "target": ".squad/agents/nick/customizing.md",
       "mode": "seed-once"
     },
     {

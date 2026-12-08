@@ -94,7 +94,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-Konflikte stoppen vor Writes. Das TTY zeigt zuerst eine kurze Erklärung und die betroffenen Dateien (Pfad und Art des Konflikts, begrenzt auf zwölf Einträge), dann genau eine Frage für alle Konfliktdateien: `Zusammenführen (empfohlen)` (vorausgewählt; nur Heroes-Abschnitte ergänzen oder aktualisieren, Dateien, die Heroes komplett gehören, etwa Prompts und Skripte, lassen sich nicht zusammenführen und werden durch die Heroes-Fassung ersetzt; lokale Änderungen daran gehen verloren, ein Backup gibt es nicht), `Heroes-Fassung verwenden` (ersetzt Heroes-Abschnitte bzw. Heroes-eigene Ganzdateien, ohne Backup), `Meine Fassung behalten` oder `Abbrechen`. `history.md` wird immer nur ergänzt. `Details / Diff anzeigen` ist optional und begrenzt. Nicht interaktiv wendet `--conflict-policy` dieselbe Wahl auf alle Konflikte an, und `--decisions` pro Ziel gilt weiter. `addon.config.json` und `.github/prompts/addon-layers/*` sind Seed-Dateien: nur angelegt, wenn sie fehlen, nie ein Konflikt und von keiner Wahl überschrieben (siehe [Konfiguration](konfiguration.md#prompt-layer)).
+Konflikte stoppen vor Writes. Das TTY zeigt zuerst eine kurze Erklärung und die betroffenen Dateien (Pfad und Art des Konflikts, begrenzt auf zwölf Einträge), dann genau eine Frage für alle Konfliktdateien: `Zusammenführen (empfohlen)` (vorausgewählt; nur Heroes-Abschnitte ergänzen oder aktualisieren, Dateien, die Heroes komplett gehören, etwa Prompts und Skripte, lassen sich nicht zusammenführen und werden durch die Heroes-Fassung ersetzt; lokale Änderungen daran gehen verloren, ein Backup gibt es nicht), `Heroes-Fassung verwenden` (ersetzt Heroes-Abschnitte bzw. Heroes-eigene Ganzdateien, ohne Backup), `Meine Fassung behalten` oder `Abbrechen`. `history.md` wird immer nur ergänzt. `Details / Diff anzeigen` ist optional und begrenzt. Nicht interaktiv wendet `--conflict-policy` dieselbe Wahl auf alle Konflikte an, und `--decisions` pro Ziel gilt weiter. `addon.config.json`, `.github/prompts/addon-layers/*` und `.squad/agents/<name>/customizing.md` sind Seed-Dateien: nur angelegt, wenn sie fehlen, nie ein Konflikt und von keiner Wahl überschrieben (siehe [Konfiguration](konfiguration.md#prompt-layer)).
 
 CI übergibt dateiweise Entscheidungen mit `--decisions` (Werte: `use`, `keep`, `merge`, `abort`):
 
@@ -105,7 +105,7 @@ CI übergibt dateiweise Entscheidungen mit `--decisions` (Werte: `use`, `keep`, 
 }
 ```
 
-Der Plugin-Bestand unter `.squad/heroes/001/` wird beim Aktivieren als lokale Profilquelle nach `.squad/001/` geschrieben. Agenten-Charters werden von dort nach `.squad/agents/` materialisiert; Humanizer wird unter `.github/skills/humanizer/` installiert. Gemeinsame ReqEng-/Work-/Review-Launcher, Prompts und Workflows bleiben einmalig im shared Bundle.
+Der Plugin-Bestand unter `.squad/heroes/001/` wird beim Aktivieren als lokale Profilquelle nach `.squad/001/` geschrieben. Agenten-Charters werden von dort nach `.squad/agents/` materialisiert, daneben einmalig der projekteigene Customizing-Layer `.squad/agents/<name>/customizing.md`; Humanizer wird unter `.github/skills/humanizer/` installiert. Gemeinsame ReqEng-/Work-/Review-Launcher, Prompts und Workflows bleiben einmalig im shared Bundle.
 
 ## Copilot-Ordnervertrauen (Worktrees)
 

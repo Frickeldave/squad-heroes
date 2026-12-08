@@ -94,7 +94,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-Conflicts stop before writes. The TTY first prints a short explanation and the affected files (path and kind of conflict, limited to twelve entries), then asks exactly one question for all conflicting files: `Merge (recommended)` (preselected; only Heroes sections are added or updated, files that Heroes owns completely, such as prompts and scripts, cannot be merged and are replaced with the Heroes version; local edits to them are lost and no backup is written), `Use Heroes version` (replaces Heroes sections or Heroes-owned whole files, no backup), `Keep my version`, or `Cancel`. `history.md` is only ever appended to. `Show details / diff` is optional and bounded. Non-interactively, `--conflict-policy` applies the same choice to all conflicts, and `--decisions` per target still applies. `addon.config.json` and `.github/prompts/addon-layers/*` are seed files: created only when missing, never a conflict and never overwritten by any choice (see [Configuration](configuration.md#prompt-layers)).
+Conflicts stop before writes. The TTY first prints a short explanation and the affected files (path and kind of conflict, limited to twelve entries), then asks exactly one question for all conflicting files: `Merge (recommended)` (preselected; only Heroes sections are added or updated, files that Heroes owns completely, such as prompts and scripts, cannot be merged and are replaced with the Heroes version; local edits to them are lost and no backup is written), `Use Heroes version` (replaces Heroes sections or Heroes-owned whole files, no backup), `Keep my version`, or `Cancel`. `history.md` is only ever appended to. `Show details / diff` is optional and bounded. Non-interactively, `--conflict-policy` applies the same choice to all conflicts, and `--decisions` per target still applies. `addon.config.json`, `.github/prompts/addon-layers/*`, and `.squad/agents/<name>/customizing.md` are seed files: created only when missing, never a conflict and never overwritten by any choice (see [Configuration](configuration.md#prompt-layers)).
 
 CI passes per-file decisions through `--decisions` (values: `use`, `keep`, `merge`, `abort`):
 
@@ -105,7 +105,7 @@ CI passes per-file decisions through `--decisions` (values: `use`, `keep`, `merg
 }
 ```
 
-Activation copies the bundled `.squad/heroes/001/` source into the consumer's `.squad/001/`. Agent charters are materialized from that namespace under `.squad/agents/`, and Humanizer is installed under `.github/skills/humanizer/`. Shared ReqEng, Work, and Review launchers, prompts, and workflows remain singletons in the shared bundle.
+Activation copies the bundled `.squad/heroes/001/` source into the consumer's `.squad/001/`. Agent charters are materialized from that namespace under `.squad/agents/`, next to the project-owned customizing layer `.squad/agents/<name>/customizing.md`, which is seeded once, and Humanizer is installed under `.github/skills/humanizer/`. Shared ReqEng, Work, and Review launchers, prompts, and workflows remain singletons in the shared bundle.
 
 ## Copilot folder trust (worktrees)
 

@@ -18,7 +18,7 @@ Dry-run and initial activation do not write a Project. Board mutation requires o
 
 ## Conflicts
 
-Active conflicts show base, local, incoming, and result. Interactively, one single decision applies to all conflicting files; under `merge`, Heroes-owned whole files (no merge possible) are replaced with the Heroes version; seed files (`addon.config.json`, `addon-layers/*`) are never part of a conflict and never overwritten. Only `use`, `keep`, `merge`, and `abort` are valid. Merge is revalidated; `history.md` remains append-only. Unresolved conflicts stop before writes.
+Active conflicts show base, local, incoming, and result. Interactively, one single decision applies to all conflicting files; under `merge`, Heroes-owned whole files (no merge possible) are replaced with the Heroes version; seed files (`addon.config.json`, `addon-layers/*`, `.squad/agents/<name>/customizing.md`) are never part of a conflict and never overwritten. Only `use`, `keep`, `merge`, and `abort` are valid. Merge is revalidated; `history.md` remains append-only. Unresolved conflicts stop before writes.
 
 ## Flows and governance
 

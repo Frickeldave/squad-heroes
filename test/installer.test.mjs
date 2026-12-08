@@ -1056,7 +1056,7 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     const output = writes.join('');
     assert.match(output, /scripts\/start-work\.mjs/u);
     assert.match(output, /\.github\/workflows\/heroes-ci\.yml/u);
-    assert.match(output, /Plan: 105 add/u);
+    assert.match(output, /Plan: 113 add/u);
     assert.match(output, /Dry run: .+; no changes/u);
     assert.equal((output.match(/^  - /gmu) ?? []).length, 0);
     assert.doesNotMatch(output, /\[\s*\n\s*\{/u);
@@ -1557,6 +1557,33 @@ test('consumer addon config and layers survive reinstall under every conflict po
       assert.equal(readFileSync(path.join(root, configTarget), 'utf8'), localConfig);
       assert.equal(readFileSync(path.join(root, layerTarget), 'utf8'), localLayer);
       assert.ok(existsSync(path.join(root, missingTarget)), 'missing Heroes layer is recreated');
+    }
+    assert.equal(applyPlan(root, buildInstallPlan(root, options, injected), {}, injected).changed, 0);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('agent customizing layers are seeded once and survive charter upgrades', () => {
+  const root = fixture();
+  try {
+    const agents = ['tony', 'pepper', 'bruce', 'clint', 'maria', 'natasha', 'nick'];
+    applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+    for (const agent of agents) {
+      const layer = readFileSync(path.join(root, `.squad/agents/${agent}/customizing.md`), 'utf8');
+      assert.ok(readFileSync(path.join(root, `.squad/agents/${agent}/charter.md`), 'utf8').includes(`.squad/agents/${agent}/customizing.md`));
+      assert.match(layer, /^# /u, agent);
+    }
+    const localLayer = '# Bruce project layer\nDatabase: none.\n';
+    write(root, '.squad/agents/bruce/customizing.md', localLayer);
+    rmSync(path.join(root, '.squad/agents/nick/customizing.md'));
+
+    for (const policy of ['heroes', 'merge']) {
+      const plan = buildInstallPlan(root, { ...options, conflictPolicy: policy }, injected);
+      assert.equal(plan.conflicts.length, 0);
+      applyPlan(root, plan, {}, injected);
+      assert.equal(readFileSync(path.join(root, '.squad/agents/bruce/customizing.md'), 'utf8'), localLayer);
+      assert.ok(existsSync(path.join(root, '.squad/agents/nick/customizing.md')), 'missing agent layer is recreated');
     }
     assert.equal(applyPlan(root, buildInstallPlan(root, options, injected), {}, injected).changed, 0);
   } finally {

@@ -76,9 +76,9 @@ test('obsolete passive skill is absent from source, distribution and generated m
   assert.ok(sources.every((source) => !source.includes(removedSkill)));
 });
 
-test('distributed source contains no CRAFT, SupplierPulse or credential literals', () => {
+test('distributed source contains no CRAFT, reference-project or credential literals', () => {
   const manifest = parseJsonFile(path.join(root, '.squad/heroes/manifest.json'));
-  const forbidden = /adesso-dzadjhac|supplierpulse|no_sync|ghp_[A-Za-z0-9]+|github_pat_/iu;
+  const forbidden = new RegExp(['adesso-dzadjhac', ['supplier', 'pulse'].join(''), 'no_sync', 'ghp_[A-Za-z0-9]+', 'github_pat_'].join('|'), 'iu');
   for (const { source } of manifest.files) {
     assert.doesNotMatch(readFileSync(path.join(root, source), 'utf8'), forbidden, source);
   }
@@ -248,4 +248,48 @@ test('plugin preflight points directly to the Companion dry-run', () => {
   } finally {
     cleanup(target);
   }
+});
+
+test('no tracked file names the reference project or its customer', () => {
+  const files = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
+  const forbidden = new RegExp([['supplier', 'pulse'].join(''), 'b' + 'mw'].join('|'), 'iu');
+  assert.ok(files.some((file) => file.startsWith('dist/')));
+  for (const file of files) {
+    const fullPath = path.join(root, file);
+    if (existsSync(fullPath)) assert.doesNotMatch(readFileSync(fullPath, 'latin1'), forbidden, file);
+  }
+});
+
+test('agent charters are generic, model-free and point to a seed-once project layer', () => {
+  const profile = parseJsonFile(path.join(root, '.squad/heroes/001/profile.json'));
+  const { targets } = parseJsonFile(path.join(root, '.squad/heroes/companion-targets.json'));
+  const projectNames = new RegExp(['craft', ['supplier', 'pulse'].join(''), 'b' + 'mw', 'ka' + 'di', 'no_' + 'sync'].join('|'), 'iu');
+  for (const { id } of profile.agents) {
+    const layer = targets.find(({ target }) => target === `.squad/agents/${id}/customizing.md`);
+    assert.equal(layer?.mode, 'seed-once', id);
+    for (const language of ['de', 'en']) {
+      for (const base of ['', 'dist/companion/']) {
+        const charter = readFileSync(path.join(root, base, `.squad/heroes/001/agents/${id}.${language}.md`), 'utf8');
+        const seed = readFileSync(path.join(root, base, layer.source.replace('{{language}}', language)), 'utf8');
+        assert.doesNotMatch(charter, /^## Model/mu, `${base}${id}.${language}`);
+        assert.doesNotMatch(charter, /\b(?:sonnet|opus|haiku|gpt-\d)/iu, `${base}${id}.${language}`);
+        assert.ok(charter.includes(`.squad/agents/${id}/customizing.md`), `${base}${id}.${language}`);
+        assert.doesNotMatch(charter + seed, projectNames, `${base}${id}.${language}`);
+        assert.doesNotMatch(seed, /\{\{/u, `${base}${id}.${language}`);
+      }
+    }
+  }
+});
+
+test('issue-simplification skill ships in both languages with matching structure', () => {
+  const { targets } = parseJsonFile(path.join(root, '.squad/heroes/companion-targets.json'));
+  const skill = targets.find(({ id }) => id === 'skill-issue-simplification');
+  assert.deepEqual([skill.target, skill.mode], ['.github/skills/issue-simplification/SKILL.md', 'whole-file']);
+  const [de, en] = ['de', 'en'].map((language) => readFileSync(path.join(root, skill.source.replace('{{language}}', language)), 'utf8'));
+  for (const text of [de, en]) {
+    assert.match(text, /^---\nname: issue-simplification\ndescription: \S/u);
+    assert.match(text, /2[.,]000 Unicode/u);
+    assert.match(text, /`C1`/u);
+  }
+  assert.equal(de.match(/^## /gmu).length, en.match(/^## /gmu).length);
 });

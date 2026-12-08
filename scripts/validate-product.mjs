@@ -4,6 +4,7 @@ import { validateManifest } from '../src/manifest.mjs';
 import { validateMessageCatalogs } from '../src/messages.mjs';
 import { INSERT_POSITIONS } from '../src/plan.mjs';
 import { PROFILE_ID, validateHeroesConfig } from '../src/config.mjs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -25,5 +26,25 @@ for (const target of catalog.targets) {
   }
   if (!safeRelativePath(target.source) || !safeRelativePath(target.target)) throw new Error('unsafe catalog path');
   if (target.target.startsWith('.squad/heroes/') && target.owner === 'companion') throw new Error('ownership collision');
+  for (const language of ['de', 'en']) {
+    const source = target.source.replaceAll('{{language}}', language);
+    if (!existsSync(path.join(root, source))) throw new Error(`missing catalog source ${source} for ${target.id}`);
+    const skill = /^\.github\/skills\/([a-z0-9-]+)\/SKILL\.md$/u.exec(target.target)?.[1];
+    if (skill && !new RegExp(`^---\\nname: ${skill}\\ndescription: \\S`, 'u').test(readFileSync(path.join(root, source), 'utf8'))) {
+      throw new Error(`skill ${source} needs front matter name: ${skill} and a description`);
+    }
+  }
+}
+for (const { id } of profile.agents) {
+  const layer = catalog.targets.find(({ target }) => target === `.squad/agents/${id}/customizing.md`);
+  if (layer?.mode !== 'seed-once') throw new Error(`agent ${id} needs a seed-once customizing layer`);
+  for (const language of ['de', 'en']) {
+    const charter = readFileSync(path.join(root, `.squad/heroes/001/agents/${id}.${language}.md`), 'utf8');
+    if (!charter.startsWith(`<!-- squad-heroes:charter:${id}:begin -->\n`) || !charter.endsWith(`<!-- squad-heroes:charter:${id}:end -->\n`)) {
+      throw new Error(`charter ${id}.${language} must be one complete marker block`);
+    }
+    if (/^## Model/mu.test(charter)) throw new Error(`charter ${id}.${language} must not contain a model section`);
+    if (!charter.includes(`.squad/agents/${id}/customizing.md`)) throw new Error(`charter ${id}.${language} must reference its customizing layer`);
+  }
 }
 console.log(`validated squad-heroes ${plugin.version}: ${catalog.targets.length} companion targets`);

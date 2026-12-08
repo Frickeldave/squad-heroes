@@ -134,6 +134,76 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/bruce.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/bruce.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/bruce.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/bruce.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/clint.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/clint.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/clint.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/clint.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/maria.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/maria.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/maria.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/maria.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/natasha.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/natasha.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/natasha.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/natasha.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/nick.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/nick.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/nick.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/nick.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/pepper.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/pepper.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/pepper.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/pepper.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/tony.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/tony.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/tony.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/tony.en.md",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/copilot-instructions.de.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/copilot-instructions.de.md",
       "type": "template"
@@ -416,6 +486,16 @@
     {
       "source": "dist/companion/.squad/heroes/skills/intent-extraction-grilling.en.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/skills/intent-extraction-grilling.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/issue-simplification.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/issue-simplification.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/issue-simplification.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/issue-simplification.en.md",
       "type": "template"
     },
     {

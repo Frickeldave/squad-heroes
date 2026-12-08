@@ -96,9 +96,11 @@ Only paths listed in `.github/prompts/addon.config.json` load. Their order and a
 
 `addon.config.json` and the four layers in `.github/prompts/addon-layers/` are seed files: the installer creates them only when they are missing and never overwrites them afterwards, regardless of `--conflict-policy` or `--decisions`. A deleted Heroes layer is created again. When the Heroes template of a seed file changes, the plan only prints a notice; compare with `.squad/templates/squad-heroes/companion/.squad/heroes/companion/` and adopt changes manually. Additional layer files of your own are never touched; list them in `addon.config.json`.
 
+Every agent also has a customizing layer `.squad/agents/<name>/customizing.md` with the same seed rules. The charter is generic and points to it; project-specific paths, tools, target values, and additional rules belong only in the layer. It supplements the charter but never weakens its gates.
+
 | Files | Owner | On reinstall |
 | --- | --- | --- |
-| `addon.config.json`, `addon-layers/*` | project | created once, then kept |
+| `addon.config.json`, `addon-layers/*`, `.squad/agents/<name>/customizing.md` | project | created once, then kept |
 | `.squad/team.md`, `.squad/routing.md`, agent charters, `README.md`, `.github/copilot-instructions.md`, `.github/PULL_REQUEST_TEMPLATE.md`, workflows | shared | only the Heroes marker section is managed; edit outside the markers |
 | prompts, scripts, skills, `PR_REQUIREMENTS.md`, issue form, `.husky/pre-push` | Heroes | replaced; do not edit locally |
 

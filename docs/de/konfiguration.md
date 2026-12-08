@@ -96,9 +96,11 @@ Nur Pfade aus `.github/prompts/addon.config.json` werden geladen. Ihre Reihenfol
 
 `addon.config.json` und die vier Layer in `.github/prompts/addon-layers/` sind Seed-Dateien: Der Installer legt sie nur an, wenn sie fehlen, und überschreibt sie danach nie, unabhängig von `--conflict-policy` oder `--decisions`. Ein gelöschter Heroes-Layer wird neu angelegt. Ändert sich die Heroes-Vorlage einer Seed-Datei, zeigt der Plan nur einen Hinweis; mit `.squad/templates/squad-heroes/companion/.squad/heroes/companion/` vergleichen und Änderungen manuell übernehmen. Eigene zusätzliche Layer-Dateien werden nie angefasst; sie gehören in `addon.config.json`.
 
+Jeder Agent hat zusätzlich einen Customizing-Layer `.squad/agents/<name>/customizing.md` mit denselben Seed-Regeln. Die Charter ist generisch und verweist darauf; projektspezifische Pfade, Werkzeuge, Zielwerte und zusätzliche Regeln stehen nur im Layer. Er ergänzt die Charter, schwächt aber nie ihre Gates.
+
 | Dateien | Eigentümer | Bei Neuinstallation |
 | --- | --- | --- |
-| `addon.config.json`, `addon-layers/*` | Projekt | einmal angelegt, dann beibehalten |
+| `addon.config.json`, `addon-layers/*`, `.squad/agents/<name>/customizing.md` | Projekt | einmal angelegt, dann beibehalten |
 | `.squad/team.md`, `.squad/routing.md`, Agenten-Charters, `README.md`, `.github/copilot-instructions.md`, `.github/PULL_REQUEST_TEMPLATE.md`, Workflows | geteilt | nur der Heroes-Marker-Abschnitt wird verwaltet; außerhalb der Marker anpassen |
 | Prompts, Skripte, Skills, `PR_REQUIREMENTS.md`, Issue-Formular, `.husky/pre-push` | Heroes | ersetzt; nicht lokal ändern |
 
