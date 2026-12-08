@@ -84,7 +84,7 @@ TTY-Menüs verwenden Pfeile oder `j`/`k`, Enter, Escape und `q`. Ohne TTY sind M
 
 Strg+C beendet Menüs, Bestätigungen und Readline-Fragen sofort mit Status 130 und `Abgebrochen mit Strg+C. Keine Änderung durchgeführt.` Raw-Modus und Cursor werden wiederhergestellt, Readline und Key-Listener geschlossen. Kein späterer Plan- oder Apply-Schritt wird fortgesetzt. Trifft Strg+C eine noch laufende synchrone `gh`-Operation, wartet der Installer ausschließlich auf deren Rückkehr und stoppt dann vor der nächsten externen Mutation oder Dateischreiboperation; war die laufende Operation selbst mutierend, gilt der angezeigte Recovery-Pfad. Ein zweites Strg+C erzwingt die Beendigung nach dem Cleanup.
 
-Breite TTYs zeigen ein kleines lokales Squad-Heroes-Block-/ASCII-Zeichen neben einer sprachabhängigen Erklärung des aktuellen Abschnitts (Profil, Auth, Modelle, Project, Plan, Konflikt oder Apply) und der nächsten Aktion. Schmale Terminals erhalten umbrochenen Text ohne Zeichen; Pipe-/Non-TTY-Ausgabe erhält kein Banner. Das Banner erfasst niemals Host-, Betriebssystem-, CPU-, Disk-, Speicher- oder andere Systemdaten.
+Breite TTYs zeigen ein kleines lokales Squad Heroes Block-/ASCII-Zeichen neben einer sprachabhängigen Erklärung des aktuellen Abschnitts (Profil, Auth, Modelle, Project, Plan, Konflikt oder Apply) und der nächsten Aktion. Schmale Terminals erhalten umbrochenen Text ohne Zeichen; Pipe-/Non-TTY-Ausgabe erhält kein Banner. Das Banner erfasst niemals Host-, Betriebssystem-, CPU-, Disk-, Speicher- oder andere Systemdaten.
 
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install \

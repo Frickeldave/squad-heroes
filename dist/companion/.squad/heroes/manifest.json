@@ -281,7 +281,7 @@
       "source": ".squad/heroes/companion/copilot-instructions.de.md",
       "target": ".squad/heroes/companion/copilot-instructions.de.md",
       "owner": "companion",
-      "sha256": "f3f9bac9f6ed788cc8fbd7995d3b002444c89c0b51a5c73778aee63010f0689e"
+      "sha256": "bd9ef5f2bd0ef33f0a81b4730d082898a19321622b8d3d001a00bffccdb5d106"
     },
     {
       "id": ".squad:heroes:companion:copilot-instructions.en.md",

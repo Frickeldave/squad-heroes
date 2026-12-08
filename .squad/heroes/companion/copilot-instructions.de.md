@@ -1,5 +1,5 @@
 <!-- squad-heroes:copilot-instructions:begin schema=1 -->
-## Squad-Heroes-Governance
+## Squad Heroes Governance
 
 - **Squad zuerst**: Starte jede Aufgabe über den Squad-Coordinator und das Routing in `.squad/routing.md`.
 - **Issue- und Worktree-Gate**: Gearbeitet wird für genau ein Issue, in einem eigenen Worktree
