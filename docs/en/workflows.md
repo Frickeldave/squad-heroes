@@ -48,7 +48,9 @@ Behavior:
 
 `update-badges.mjs --check` reports drift without writing. The generator replaces
 only one unique marker block and preserves all other bytes. Identical output
-causes no write, commit or push.
+causes no write, commit or push. The installer inserts the block after the first
+`#` heading of an existing README and never replaces the rest of the file; an
+existing generated badge block without Heroes markers is adopted, not duplicated.
 
 ## Version and release label
 

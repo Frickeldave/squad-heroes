@@ -20,7 +20,8 @@
       "source": ".squad/heroes/companion/readme-badges.md",
       "target": "README.md",
       "mode": "managed-section",
-      "section": "readme-badges"
+      "section": "readme-badges",
+      "insert": "after-heading"
     },
     {
       "id": "prompt-reqeng",

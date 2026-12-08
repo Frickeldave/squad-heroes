@@ -3,7 +3,7 @@
   "targets": [
     { "id": "team", "source": ".squad/heroes/companion/team.md", "target": ".squad/team.md", "mode": "managed-section", "section": "team" },
     { "id": "routing", "source": ".squad/heroes/companion/routing.md", "target": ".squad/routing.md", "mode": "managed-section", "section": "routing" },
-    { "id": "readme-badges", "source": ".squad/heroes/companion/readme-badges.md", "target": "README.md", "mode": "managed-section", "section": "readme-badges" },
+    { "id": "readme-badges", "source": ".squad/heroes/companion/readme-badges.md", "target": "README.md", "mode": "managed-section", "section": "readme-badges", "insert": "after-heading" },
     { "id": "prompt-reqeng", "source": ".squad/heroes/prompts/startreqeng.{{language}}.md", "target": ".github/prompts/startreqeng.prompt.md", "mode": "whole-file" },
     { "id": "prompt-work", "source": ".squad/heroes/prompts/startwork.{{language}}.md", "target": ".github/prompts/startwork.prompt.md", "mode": "whole-file" },
     { "id": "prompt-review", "source": ".squad/heroes/prompts/startreview.{{language}}.md", "target": ".github/prompts/startreview.prompt.md", "mode": "whole-file" },

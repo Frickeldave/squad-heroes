@@ -2,6 +2,7 @@
 import { parseJsonFile, safeRelativePath } from '../src/io.mjs';
 import { validateManifest } from '../src/manifest.mjs';
 import { validateMessageCatalogs } from '../src/messages.mjs';
+import { INSERT_POSITIONS } from '../src/plan.mjs';
 import { PROFILE_ID, validateHeroesConfig } from '../src/config.mjs';
 import path from 'node:path';
 
@@ -19,6 +20,9 @@ const TARGET_MODES = new Set(['whole-file', 'managed-section', 'seed-once']);
 for (const target of catalog.targets) {
   if (!TARGET_MODES.has(target.mode)) throw new Error(`unsupported catalog mode ${target.mode} for ${target.id}`);
   if ((target.mode === 'managed-section') !== Boolean(target.section)) throw new Error(`invalid section for ${target.id}`);
+  if (target.insert !== undefined && (target.mode !== 'managed-section' || !INSERT_POSITIONS.includes(target.insert))) {
+    throw new Error(`invalid insert position for ${target.id}`);
+  }
   if (!safeRelativePath(target.source) || !safeRelativePath(target.target)) throw new Error('unsafe catalog path');
   if (target.target.startsWith('.squad/heroes/') && target.owner === 'companion') throw new Error('ownership collision');
 }

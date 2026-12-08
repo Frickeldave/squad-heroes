@@ -134,7 +134,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "463e843a524aaffdcaab65009cb3d754dd7b89c97510b1d2040e1f5cd0cf0ab9"
+      "sha256": "5f1caa67e26f342da242a4de76885639cab52cc08c930f3307dabf2c1863691a"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.md",

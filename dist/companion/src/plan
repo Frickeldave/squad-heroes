@@ -57,19 +57,52 @@ function managedChecksum(source, key) {
   return sha256(managedSection(source, key)?.content ?? '');
 }
 
-export function mergeManagedSection(existing, incoming, key, decision) {
+export const INSERT_POSITIONS = Object.freeze(['end', 'after-heading']);
+
+// A unique local span delimited by the incoming text around the markers (for example the
+// README badge wrapper after a generator rewrote the block) is adopted instead of duplicated.
+function wrapperSpan(existing, incoming, next) {
+  const prefix = incoming.slice(0, next.startIndex).trim();
+  const suffix = incoming.slice(next.endIndex).trim();
+  if (!prefix || !suffix) return null;
+  const start = existing.indexOf(prefix);
+  if (start === -1 || existing.indexOf(prefix, start + 1) !== -1) return null;
+  const end = existing.indexOf(suffix, start + prefix.length);
+  if (end === -1 || existing.indexOf(suffix, end + 1) !== -1) return null;
+  return { startIndex: start, endIndex: end + suffix.length };
+}
+
+function insertBlock(existing, block, insert) {
+  if (insert === 'after-heading') {
+    const heading = /^# .*(?:\r?\n|$)/mu.exec(existing);
+    if (!heading) return existing.length > 0 ? `${block}\n\n${existing}` : `${block}\n`;
+    const at = heading.index + heading[0].length;
+    const rest = existing.slice(at);
+    const lineEnd = heading[0].endsWith('\n') ? '' : '\n';
+    const gap = rest === '' || /^\r?\n/u.test(rest) ? '' : '\n';
+    return `${existing.slice(0, at)}${lineEnd}\n${block}\n${gap}${rest}`;
+  }
+  const separator = existing.length > 0 && !existing.endsWith('\n') ? '\n' : '';
+  return `${existing}${separator}${block}\n`;
+}
+
+export function mergeManagedSection(existing, incoming, key, decision, { insert = 'end' } = {}) {
   const current = managedSection(existing, key);
   const next = managedSection(incoming, key);
   if (!next) fail('section_marker', `Incoming managed section markers are missing or ambiguous for ${key}`);
   if (decision === 'keep') return existing;
   if (decision === 'abort') fail('conflict_aborted', `Conflict aborted for ${key}`);
+  if (!INSERT_POSITIONS.includes(insert)) fail('insert_position', `Invalid insert position ${insert} for ${key}`);
   if (!current) {
-    if (decision === 'use') return incoming;
-    if (decision === 'merge') {
-      const separator = existing.length > 0 && !existing.endsWith('\n') ? '\n' : '';
-      return `${existing}${separator}${next.content}${incoming.endsWith('\n') ? '\n' : ''}`;
-    }
-    fail('decision', `Invalid conflict decision for ${key}`);
+    if (decision !== 'use' && decision !== 'merge') fail('decision', `Invalid conflict decision for ${key}`);
+    // Without local markers both choices only add the Heroes block; every local byte stays.
+    const block = incoming.replace(/\r?\n$/u, '');
+    const wrapper = wrapperSpan(existing, incoming, next);
+    const merged = wrapper
+      ? existing.slice(0, wrapper.startIndex) + block + existing.slice(wrapper.endIndex)
+      : insertBlock(existing, block, insert);
+    if (!managedSection(merged, key)) fail('merge_invalid', `Merged section is invalid for ${key}`);
+    return merged;
   }
   if (decision === 'merge') {
     const retained = existing.slice(0, current.startIndex) + next.content + existing.slice(current.endIndex);
@@ -169,19 +202,13 @@ export function classifyOperation(repoRoot, item, decisions = {}) {
     }
     const next = managedSection(incoming, item.section);
     if (!next) fail('section_marker', `Incoming managed section markers are missing or ambiguous for ${item.section}`);
-    const unchangedBaseline = item.baselineHash && (
-      local
-        ? managedChecksum(before, item.section) === item.baselineHash
-        : sha256(before) === item.baselineHash
-    );
+    // A file without markers always needs a decision, even if it matches a recorded baseline
+    // (for example after "keep"), so a former choice is never silently overridden.
+    const unchangedBaseline = item.baselineHash && local &&
+      managedChecksum(before, item.section) === item.baselineHash;
     if (unchangedBaseline) {
-      return {
-        ...item,
-        action: 'merge',
-        content: mergeManagedSection(before, incoming, item.section, 'use'),
-        before,
-        decision: 'use',
-      };
+      const content = mergeManagedSection(before, incoming, item.section, 'use', { insert: item.insert });
+      return { ...item, action: content === before ? 'noop' : 'merge', content, before, decision: 'use' };
     }
     const decision = decisions[item.target];
     if (!decision) {
@@ -199,13 +226,8 @@ export function classifyOperation(repoRoot, item, decisions = {}) {
       };
     }
     if (!DECISIONS.has(decision)) fail('decision', `Invalid decision ${decision} for ${item.target}`);
-    return {
-      ...item,
-      action: decision === 'keep' ? 'noop' : 'merge',
-      content: mergeManagedSection(before, incoming, item.section, decision),
-      before,
-      decision,
-    };
+    const content = mergeManagedSection(before, incoming, item.section, decision, { insert: item.insert });
+    return { ...item, action: content === before ? 'noop' : 'merge', content, before, decision };
   }
   const currentHash = sha256(before);
   const previousHash = item.baselineHash;

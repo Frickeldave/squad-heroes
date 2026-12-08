@@ -55,7 +55,8 @@ test('markerless managed-section decisions preserve fresh Squad bytes according 
     assert.equal(kept.content, local);
 
     const used = classifyOperation(root, base, { '.squad/team.md': 'use' });
-    assert.equal(used.content, incoming);
+    assert.equal(used.content, merged.content);
+    assert.equal(used.content, `${local}${incoming}`);
     assert.throws(
       () => classifyOperation(root, base, { '.squad/team.md': 'abort' }),
       /Conflict aborted/u
@@ -226,6 +227,53 @@ test('seed-once reports a changed seed and migrates former whole-file baselines 
     const acknowledged = classifyOperation(root, { ...item, baselineHash: sha256(newSeed) });
     assert.equal(acknowledged.seedUpdate, undefined);
     assert.equal(acknowledged.content, local);
+  } finally {
+    cleanup(root);
+  }
+});
+
+const badgeBlock = '<!-- BEGIN GENERATED BADGES -->\n<!-- squad-heroes:readme-badges:begin -->\nmanaged\n<!-- squad-heroes:readme-badges:end -->\n<!-- END GENERATED BADGES -->';
+
+test('a markerless README gets the block after its first heading and keeps every other byte', () => {
+  const incoming = `${badgeBlock}\n`;
+  const head = '<p align="center">logo</p>\r\n# Project\r\n';
+  const rest = '\r\nDescription line.\r\n\r\n## Status\r\nStable.\r\n';
+  for (const decision of ['use', 'merge']) {
+    assert.equal(
+      mergeManagedSection(`${head}${rest}`, incoming, 'readme-badges', decision, { insert: 'after-heading' }),
+      `${head}\n${badgeBlock}\n${rest}`
+    );
+  }
+  assert.equal(
+    mergeManagedSection('# Project\nText.\n', incoming, 'readme-badges', 'use', { insert: 'after-heading' }),
+    `# Project\n\n${badgeBlock}\n\nText.\n`
+  );
+  assert.equal(
+    mergeManagedSection('Intro only.\n', incoming, 'readme-badges', 'use', { insert: 'after-heading' }),
+    `${badgeBlock}\n\nIntro only.\n`
+  );
+});
+
+test('a README whose generator dropped the Heroes markers keeps one badge block', () => {
+  const local = '# Project\n\n<!-- BEGIN GENERATED BADGES -->\n[![Version](v)](package.json)\n<!-- END GENERATED BADGES -->\n\nText.\n';
+  const merged = mergeManagedSection(local, `${badgeBlock}\n`, 'readme-badges', 'use', { insert: 'after-heading' });
+  assert.equal(merged, `# Project\n\n${badgeBlock}\n\nText.\n`);
+});
+
+test('a markerless file matching its recorded baseline still needs a decision', () => {
+  const root = fixture();
+  try {
+    const local = '# Local team\nKept on purpose.\n';
+    write(root, '.squad/team.md', local);
+    const operation = classifyOperation(root, {
+      id: 'team',
+      target: '.squad/team.md',
+      rendered: '<!-- squad-heroes:team:begin -->\nmanaged\n<!-- squad-heroes:team:end -->\n',
+      mode: 'managed-section',
+      section: 'team',
+      baselineHash: sha256(local),
+    });
+    assert.equal(operation.action, 'conflict');
   } finally {
     cleanup(root);
   }

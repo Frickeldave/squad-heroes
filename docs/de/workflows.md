@@ -49,7 +49,10 @@ Verhalten:
 
 `update-badges.mjs --check` meldet Drift ohne Write. Der Generator ersetzt nur
 einen eindeutigen Markerblock und lässt alles außerhalb bytegenau. Gleiches
-Ergebnis erzeugt weder Write noch Commit noch Push.
+Ergebnis erzeugt weder Write noch Commit noch Push. Der Installer fügt den Block
+nach der ersten `#`-Überschrift einer vorhandenen README ein und ersetzt nie den
+Rest der Datei; ein vorhandener Badge-Block ohne Heroes-Marker wird übernommen,
+nicht verdoppelt.
 
 ## Version und Release-Label
 

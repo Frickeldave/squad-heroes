@@ -1535,3 +1535,58 @@ test('a changed Heroes seed and a former whole-file baseline produce a notice, n
     cleanup(root);
   }
 });
+
+test('marker files keep all consumer content outside the Heroes block under every policy', async () => {
+  for (const policy of ['heroes', 'merge']) {
+    const root = fixture();
+    try {
+      const readme = '# Consumer project\n\nProject description.\n\n## Status\n\nStable.\n';
+      const local = {
+        '.squad/team.md': '# Squad Team\n\nProject context that must survive.\n',
+        '.squad/routing.md': '# Routing\n\n| Work | Agent |\n| --- | --- |\n| docs | maria |\n',
+        '.github/copilot-instructions.md': '# Project instructions\n\nUse the project linter.\n',
+        '.squad/agents/pepper/charter.md': '# Pepper\n\nLong project-specific story template.\n',
+      };
+      write(root, 'README.md', readme);
+      for (const [target, content] of Object.entries(local)) write(root, target, content);
+
+      const first = buildInstallPlan(root, options, injected);
+      for (const target of ['README.md', ...Object.keys(local)]) {
+        assert.ok(first.conflicts.some((entry) => entry.target === target), `expected conflict: ${target}`);
+      }
+      const decisions = await resolveConflictDecisions(first, null, { policy, output: new PassThrough() });
+      applyPlan(root, buildInstallPlan(root, { ...options, decisions }, injected), {}, injected);
+
+      const installedReadme = readFileSync(path.join(root, 'README.md'), 'utf8');
+      const badges = readFileSync(path.join(productRoot, '.squad/heroes/companion/readme-badges.md'), 'utf8');
+      assert.equal(installedReadme, `# Consumer project\n\n${badges}\nProject description.\n\n## Status\n\nStable.\n`);
+      for (const [target, content] of Object.entries(local)) {
+        const installed = readFileSync(path.join(root, target), 'utf8');
+        assert.ok(installed.startsWith(content), `local content lost in ${target} (${policy})`);
+        assert.match(installed.slice(content.length), /^<!-- squad-heroes:[^ ]+:begin/u);
+      }
+
+      const rerun = buildInstallPlan(root, options, injected);
+      assert.equal(rerun.conflicts.length, 0);
+      assert.equal(applyPlan(root, rerun, {}, injected).changed, 0);
+    } finally {
+      cleanup(root);
+    }
+  }
+});
+
+test('updating a README with markers replaces only the Heroes block and keeps surrounding edits', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+    const readme = path.join(root, 'README.md');
+    const edited = `# Consumer header\n\n${readFileSync(readme, 'utf8')}\n## Consumer appendix\n`;
+    write(root, 'README.md', edited.replace('The badge region', 'Locally edited badge region'));
+    const plan = buildInstallPlan(root, { ...options, decisions: { 'README.md': 'use' } }, injected);
+    assert.ok(plan.conflicts.length === 0);
+    applyPlan(root, plan, {}, injected);
+    assert.equal(readFileSync(readme, 'utf8'), edited);
+  } finally {
+    cleanup(root);
+  }
+});
