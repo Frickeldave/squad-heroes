@@ -29,9 +29,9 @@ test('manifest is static, checksummed and plugin files never target outside .squ
   assert.ok(marketplace.files.some(({ target }) =>
     target === 'templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-ci.yml'));
   assert.ok(marketplace.files.some(({ target }) =>
-    target === 'templates/squad-heroes/companion/.squad/heroes/001/skills/humanizer/de-DE.md'));
+    target === 'templates/squad-heroes/companion/.squad/heroes/skills/humanizer/de-DE.md'));
   assert.ok(marketplace.files.some(({ target }) =>
-    target === 'templates/squad-heroes/companion/.squad/heroes/001/skills/humanizer/en-US.md'));
+    target === 'templates/squad-heroes/companion/.squad/heroes/skills/humanizer/en-US.md'));
   assert.ok(marketplace.files.some(({ target }) =>
     target === 'templates/squad-heroes/companion/resources/messages.en.json'));
   assert.ok(marketplace.files.some(({ target }) =>
@@ -63,7 +63,6 @@ test('distributed companion launchers keep resolvable .mjs imports', () => {
 
 test('obsolete passive skill is absent from source, distribution and generated metadata', () => {
   const removedSkill = ['squad-heroes', 'flow', 'safety'].join('-');
-  const profile = parseJsonFile(path.join(root, '.squad/heroes/001/profile.json'));
   const removedSource = path.join(root, '.squad/heroes/skills', removedSkill, 'SKILL.md');
   const sources = [
     readFileSync(path.join(root, 'plugin.manifest.json'), 'utf8'),
@@ -71,7 +70,6 @@ test('obsolete passive skill is absent from source, distribution and generated m
     readFileSync(path.join(root, '.squad/heroes/manifest.json'), 'utf8'),
     readFileSync(path.join(root, '.squad/heroes/companion-targets.json'), 'utf8'),
   ];
-  assert.ok(!profile.skills.includes(removedSkill));
   assert.equal(existsSync(removedSource), false);
   assert.ok(sources.every((source) => !source.includes(removedSkill)));
 });

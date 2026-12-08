@@ -106,35 +106,14 @@
       "source": ".squad/heroes/001/profile.json",
       "target": ".squad/heroes/001/profile.json",
       "owner": "plugin",
-      "sha256": "c6dc25eddb33f3be6545666fc207fecfe5c076a4de0f8755cc9867fe7055d29b"
-    },
-    {
-      "id": ".squad:heroes:001:skills:humanizer:SKILL.md",
-      "source": ".squad/heroes/001/skills/humanizer/SKILL.md",
-      "target": ".squad/heroes/001/skills/humanizer/SKILL.md",
-      "owner": "plugin",
-      "sha256": "f14931749dec2596b20cc8aa32462a197cc9b54c2ba42448126361c74832a8f3"
-    },
-    {
-      "id": ".squad:heroes:001:skills:humanizer:de-DE.md",
-      "source": ".squad/heroes/001/skills/humanizer/de-DE.md",
-      "target": ".squad/heroes/001/skills/humanizer/de-DE.md",
-      "owner": "plugin",
-      "sha256": "9314169577eccbab2429e3440c9660093e316df0a41e04772c2b0cdafeba7743"
-    },
-    {
-      "id": ".squad:heroes:001:skills:humanizer:en-US.md",
-      "source": ".squad/heroes/001/skills/humanizer/en-US.md",
-      "target": ".squad/heroes/001/skills/humanizer/en-US.md",
-      "owner": "plugin",
-      "sha256": "6b8adec2f6a96640b2e26bb270d762863541d32b663938d760ab9e5dc47d5bf4"
+      "sha256": "357db7f1ec521e2981d636a31318acb4df3b073d0cf1d8a0f71bab9f983df0a6"
     },
     {
       "id": ".squad:heroes:companion-targets.json",
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "c8eef113834a9883b98ad5b3b0b1dd51eab039493e6b3d9564e0e7d82adc214e"
+      "sha256": "f64befce72679c86c6e1df358f724b7c8117dc766e5fc36034e48228e8ef30e5"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.md",
@@ -660,6 +639,34 @@
       "target": ".squad/heroes/prompts/startwork.en.md",
       "owner": "plugin",
       "sha256": "fe6f1155c1c0087dde37d11dcbb528fc5effa5f610278d76579bb04e7e9fb475"
+    },
+    {
+      "id": ".squad:heroes:retired-files.json",
+      "source": ".squad/heroes/retired-files.json",
+      "target": ".squad/heroes/retired-files.json",
+      "owner": "plugin",
+      "sha256": "dfaac9c477272b7baf7100d402a97faacc577275912eb0eba8706dac02fe12dd"
+    },
+    {
+      "id": ".squad:heroes:skills:humanizer:SKILL.md",
+      "source": ".squad/heroes/skills/humanizer/SKILL.md",
+      "target": ".squad/heroes/skills/humanizer/SKILL.md",
+      "owner": "plugin",
+      "sha256": "f14931749dec2596b20cc8aa32462a197cc9b54c2ba42448126361c74832a8f3"
+    },
+    {
+      "id": ".squad:heroes:skills:humanizer:de-DE.md",
+      "source": ".squad/heroes/skills/humanizer/de-DE.md",
+      "target": ".squad/heroes/skills/humanizer/de-DE.md",
+      "owner": "plugin",
+      "sha256": "9314169577eccbab2429e3440c9660093e316df0a41e04772c2b0cdafeba7743"
+    },
+    {
+      "id": ".squad:heroes:skills:humanizer:en-US.md",
+      "source": ".squad/heroes/skills/humanizer/en-US.md",
+      "target": ".squad/heroes/skills/humanizer/en-US.md",
+      "owner": "plugin",
+      "sha256": "6b8adec2f6a96640b2e26bb270d762863541d32b663938d760ab9e5dc47d5bf4"
     },
     {
       "id": ".squad:heroes:skills:intent-extraction-grilling.de.md",

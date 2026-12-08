@@ -22,7 +22,7 @@ Die Menüanzeige für Profil 001 ist exakt `001 Typescript developer project`. D
 | Frontend Engineer | Natasha |
 | DevOps Specialist | Nick |
 
-Agenten, Skills und typabhängige Overrides kommen aus 001. Die drei Flows bleiben gemeinsam und werden nicht unter `.squad/001/` dupliziert.
+Agenten und typabhängige Overrides kommen aus 001. Skills (auch Humanizer) gelten projekttypübergreifend: Sie liegen in `.squad/heroes/skills/` und werden über den Companion-Katalog unter `.github/skills/` installiert. Auch die drei Flows bleiben gemeinsam und werden nicht unter `.squad/001/` dupliziert.
 
 ## Modelle
 

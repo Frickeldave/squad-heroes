@@ -4,6 +4,7 @@ import { validateManifest } from '../src/manifest.mjs';
 import { validateMessageCatalogs } from '../src/messages.mjs';
 import { INSERT_POSITIONS } from '../src/plan.mjs';
 import { PROFILE_ID, validateHeroesConfig } from '../src/config.mjs';
+import { loadRetiredCatalog } from '../src/obsolete.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -46,6 +47,18 @@ for (const { id } of profile.agents) {
     if (/^## Model/mu.test(charter)) throw new Error(`charter ${id}.${language} must not contain a model section`);
     if (!charter.includes(`.squad/agents/${id}/customizing.md`)) throw new Error(`charter ${id}.${language} must reference its customizing layer`);
   }
+}
+// Skills are shared across project types and installed only through the companion catalog.
+if ('skills' in profile || existsSync(path.join(root, '.squad/heroes/001/skills'))) {
+  throw new Error('skills belong to .squad/heroes/skills/ and companion-targets.json, not to the project type');
+}
+const activeTargets = new Set([
+  ...catalog.targets.map(({ target }) => target),
+  '.squad/001/profile.json',
+  ...profile.agents.flatMap(({ id }) => [`.squad/001/agents/${id}.de.md`, `.squad/001/agents/${id}.en.md`]),
+]);
+for (const { target } of loadRetiredCatalog(root).files) {
+  if (activeTargets.has(target)) throw new Error(`retired file ${target} is still installed`);
 }
 const INSTRUCTIONS_LAYER = '.github/instructions/customizing.instructions.md';
 const instructionsLayer = catalog.targets.find(({ target }) => target === INSTRUCTIONS_LAYER);

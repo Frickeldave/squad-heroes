@@ -34,7 +34,12 @@ import {
   classifyOperation, assertPlanSafe, summarizePlan, recoveryBaselines, sha256,
   defaultPackageName, DEFAULT_PACKAGE_VERSION,
 } from './plan';
-import { assertObsoleteTarget, obsoleteWorkflowOperations } from './obsolete';
+import {
+  assertObsoleteTarget,
+  obsoleteWorkflowOperations,
+  pruneEmptyParents,
+  retiredFileOperations,
+} from './obsolete';
 import { parseJsonFile, readUtf8, assertSafeTarget } from './io';
 import { HeroesError, fail } from './errors';
 import { resolveLanguage, translate, validateMessageCatalogs } from './messages';
@@ -274,9 +279,6 @@ function addProfileOperations(config, baselines = {}) {
   const typeAssets = [
     'profile.json',
     ...profile.agents.flatMap((agent) => [`agents/${agent.id}.de.md`, `agents/${agent.id}.en.md`]),
-    'skills/humanizer/SKILL.md',
-    'skills/humanizer/de-DE.md',
-    'skills/humanizer/en-US.md',
   ];
   for (const relative of typeAssets) {
     const target = `.squad/001/${relative}`;
@@ -290,18 +292,6 @@ function addProfileOperations(config, baselines = {}) {
       baselineHash: baselines[target],
     });
     assertNotInterrupted();
-  }
-  for (const file of ['SKILL.md', 'de-DE.md', 'en-US.md']) {
-    const target = `.github/skills/humanizer/${file}`;
-    operations.push({
-      id: `profile-skill-humanizer-${file}`,
-      target,
-      source: `${profileRoot}/skills/humanizer/${file}`,
-      rendered: readUtf8(path.join(ROOT, profileRoot, 'skills/humanizer', file)),
-      owner: 'companion',
-      mode: 'whole-file',
-      baselineHash: baselines[target],
-    });
   }
   for (const agent of profile.agents) {
     for (const language of ['de', 'en']) {
@@ -657,6 +647,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
       choice: options.conflictChoice ?? POLICY_CHOICE[options.conflictPolicy],
       decisions,
     }),
+    ...retiredFileOperations(repoRoot, ROOT),
   ];
   const fingerprint = createHash('sha256')
     .update(JSON.stringify(summarizePlan(planned.filter((entry) => entry.mode !== 'external'))))
@@ -863,10 +854,11 @@ export function applyPlan(
       const current = lstatSync(target, { throwIfNoEntry: false });
       if (!current) continue;
       if (!current.isFile() || sha256(readUtf8(target)) !== sha256(operation.before)) {
-        fail('obsolete_changed', `Obsolete workflow changed since the plan was built: ${operation.target}`);
+        fail('obsolete_changed', `Obsolete file changed since the plan was built: ${operation.target}`);
       }
       unlinkSync(target);
-      removed.push({ target: operation.target, state: operation.obsolete.state });
+      if (operation.obsolete.kind === 'retired') pruneEmptyParents(repoRoot, operation.target);
+      removed.push({ target: operation.target, state: operation.obsolete.state, kind: operation.obsolete.kind });
       changed += 1;
       continue;
     }
@@ -1048,7 +1040,27 @@ function obsoleteState(language, state) {
 }
 
 function obsoletePlanLines(plan, language, dryRun) {
-  const obsolete = plan.operations.filter(({ mode }) => mode === 'remove-obsolete');
+  const all = plan.operations.filter(({ mode }) => mode === 'remove-obsolete');
+  return [
+    ...workflowPlanLines(all.filter(({ obsolete }) => obsolete.kind !== 'retired'), language, dryRun),
+    ...retiredPlanLines(all.filter(({ obsolete }) => obsolete.kind === 'retired'), language, dryRun),
+  ];
+}
+
+function retiredPlanLines(retired, language, dryRun) {
+  if (retired.length === 0) return [];
+  const remove = retired.filter(({ action }) => action === 'remove');
+  return [
+    translate(language, dryRun ? 'plan_retired_heading_dry' : 'plan_retired_heading', {
+      remove: remove.length,
+      keep: retired.length - remove.length,
+    }).text,
+    ...retired.map(({ action, target }) => translate(language,
+      action === 'remove' ? 'plan_retired_remove' : 'plan_retired_keep', { target }).text),
+  ];
+}
+
+function workflowPlanLines(obsolete, language, dryRun) {
   if (obsolete.length === 0) return [];
   const remove = obsolete.filter(({ action }) => action === 'remove');
   const keep = obsolete.length - remove.length;
@@ -1070,10 +1082,12 @@ function obsoletePlanLines(plan, language, dryRun) {
 }
 
 export function removedWorkflowLines(removed, language) {
-  return removed.map(({ target, state }) => translate(language, 'obsolete_removed', {
-    target,
-    state: obsoleteState(language, state),
-  }).text);
+  return removed.map(({ target, state, kind }) => kind === 'retired'
+    ? translate(language, 'retired_removed', { target }).text
+    : translate(language, 'obsolete_removed', {
+        target,
+        state: obsoleteState(language, state),
+      }).text);
 }
 
 export function machinePlan(plan) {

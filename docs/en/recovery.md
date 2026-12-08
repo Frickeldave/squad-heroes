@@ -22,7 +22,7 @@ squad plugin verify
 
 That restores only `.squad/templates/squad-heroes/companion/`. It does not repair root `scripts/`, `.github/prompts/`, or `.github/workflows/`; run the local Companion separately in dry-run and apply mode for those targets.
 
-Conflicts in profile sources under `.squad/001/` use the same Companion recovery rules. Re-materialize restored agents and skills from those sources.
+Conflicts in profile sources under `.squad/001/` use the same Companion recovery rules. Re-materialize restored agents from those sources; skills are shared companion targets under `.github/skills/` and are restored like other Heroes-owned whole files.
 
 ## Companion not activated
 

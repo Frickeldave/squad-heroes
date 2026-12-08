@@ -1046,7 +1046,8 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     assert.ok(plan.operations.some((entry) => entry.target === '.squad/agents/clint/charter.md'));
     assert.ok(plan.operations.some((entry) => entry.target === '.squad/001/profile.json'));
     assert.ok(plan.operations.some((entry) => entry.target === '.squad/001/agents/tony.en.md'));
-    assert.ok(plan.operations.some((entry) => entry.target === '.squad/001/skills/humanizer/en-US.md'));
+    assert.ok(plan.operations.some((entry) => entry.target === '.github/skills/humanizer/en-US.md'));
+    assert.equal(plan.operations.filter((entry) => entry.target.startsWith('.squad/001/skills/')).length, 0);
     assert.equal(plan.operations.filter((entry) => entry.target === 'scripts/start-work.mjs').length, 1);
     assert.equal(plan.operations.filter((entry) => entry.target.startsWith('.squad/001/scripts/')).length, 0);
     assert.ok(!plan.operations.some((entry) => entry.target.endsWith('heroes-sync-project-board.yml')));
@@ -1071,7 +1072,7 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     const output = writes.join('');
     assert.match(output, /scripts\/start-work\.mjs/u);
     assert.match(output, /\.github\/workflows\/heroes-ci\.yml/u);
-    assert.match(output, /Plan: 114 add/u);
+    assert.match(output, /Plan: 111 add/u);
     assert.match(output, /Dry run: .+; no changes/u);
     assert.equal((output.match(/^  - /gmu) ?? []).length, 0);
     assert.doesNotMatch(output, /\[\s*\n\s*\{/u);
@@ -1094,7 +1095,7 @@ test('installation materializes both languages and an identical second run is a 
     assert.ok(existsSync(path.join(root, '.squad/001/profile.json')));
     assert.ok(existsSync(path.join(root, '.squad/001/agents/tony/charter.en.md')) === false);
     assert.ok(existsSync(path.join(root, '.squad/001/agents/tony.en.md')));
-    assert.ok(existsSync(path.join(root, '.squad/001/skills/humanizer/en-US.md')));
+    assert.ok(existsSync(path.join(root, '.github/skills/humanizer/en-US.md')));
     const installedScriptTargets = parseJsonFile(
       path.join(productRoot, '.squad/heroes/companion-targets.json')
     ).targets

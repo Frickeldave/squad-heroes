@@ -22,7 +22,7 @@ squad plugin verify
 
 Das stellt nur `.squad/templates/squad-heroes/companion/` wieder her. Root-`scripts/`, `.github/prompts/` und `.github/workflows/` werden davon nicht repariert; dafür den lokalen Companion getrennt im Dry-run und Apply ausführen.
 
-Konflikte in Profilquellen `.squad/001/` werden wie aktive Companion-Ziele behandelt. Wiederhergestellte Agenten und Skills müssen aus diesen Quellen erneut materialisiert werden.
+Konflikte in Profilquellen `.squad/001/` werden wie aktive Companion-Ziele behandelt. Wiederhergestellte Agenten müssen aus diesen Quellen erneut materialisiert werden; Skills sind gemeinsame Companion-Ziele unter `.github/skills/` und werden wie andere Heroes-Ganzdateien wiederhergestellt.
 
 ## Companion nicht aktiviert
 

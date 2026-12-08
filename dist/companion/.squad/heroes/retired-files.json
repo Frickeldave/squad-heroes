@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "files": [
+    {
+      "target": ".squad/001/skills/humanizer/SKILL.md",
+      "replacedBy": ".github/skills/humanizer/SKILL.md (shared skill from .squad/heroes/skills/humanizer/)",
+      "stock": ["f14931749dec2596b20cc8aa32462a197cc9b54c2ba42448126361c74832a8f3"]
+    },
+    {
+      "target": ".squad/001/skills/humanizer/de-DE.md",
+      "replacedBy": ".github/skills/humanizer/de-DE.md (shared skill from .squad/heroes/skills/humanizer/)",
+      "stock": ["9314169577eccbab2429e3440c9660093e316df0a41e04772c2b0cdafeba7743"]
+    },
+    {
+      "target": ".squad/001/skills/humanizer/en-US.md",
+      "replacedBy": ".github/skills/humanizer/en-US.md (shared skill from .squad/heroes/skills/humanizer/)",
+      "stock": ["6b8adec2f6a96640b2e26bb270d762863541d32b663938d760ab9e5dc47d5bf4"]
+    }
+  ]
+}

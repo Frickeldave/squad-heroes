@@ -108,7 +108,7 @@ CI passes per-file decisions through `--decisions` (values: `use`, `keep`, `merg
 }
 ```
 
-Activation copies the bundled `.squad/heroes/001/` source into the consumer's `.squad/001/`. Agent charters are materialized from that namespace under `.squad/agents/`, next to the project-owned customizing layer `.squad/agents/<name>/customizing.md`, which is seeded once, and Humanizer is installed under `.github/skills/humanizer/`. Shared ReqEng, Work, and Review launchers, prompts, and workflows remain singletons in the shared bundle.
+Activation copies the bundled `.squad/heroes/001/` source into the consumer's `.squad/001/`. Agent charters are materialized from that namespace under `.squad/agents/`, next to the project-owned customizing layer `.squad/agents/<name>/customizing.md`, which is seeded once. Shared ReqEng, Work, and Review launchers, prompts, workflows, and skills (including Humanizer under `.github/skills/humanizer/`) remain singletons in the shared bundle.
 
 ## Copilot folder trust (worktrees)
 
@@ -153,7 +153,7 @@ Without a TTY, board sync stays off unless `--board-sync` is given, and conflict
 
 Without a TTY and without a required switch, the installer fails with an error that names the switch. There are no wizard questions for the Status field or the review baseline: the field is fixed as `Status` with fixed options, and the review baseline comes from `--baseline SHA`, then `reviewBaseline` in `.squad/heroes.json`, then the pull request's base commit.
 
-The installer contains no general migration logic, with one explicit exception: it removes the obsolete stock Squad workflows that Heroes supersedes (exact file names in `.github/workflows/`, no per-file prompt; plan, dry run and apply list every file; see [Workflows](workflows.md)). `--conflict-policy keep` keeps them, `cancel` aborts. An old `.squad/heroes.json` from earlier states must be deleted manually before installation. It never pushes; committing and pushing the generated files stays with the user.
+The installer contains no general migration logic, with two explicit exceptions: it removes the obsolete stock Squad workflows that Heroes supersedes (exact file names in `.github/workflows/`, no per-file prompt; plan, dry run and apply list every file; see [Workflows](workflows.md)). `--conflict-policy keep` keeps them, `cancel` aborts. It also removes retired Heroes files from earlier layouts (catalog `.squad/heroes/retired-files.json`, currently the old profile copy `.squad/001/skills/humanizer/`) only when their content is unchanged; locally edited copies stay and are listed as kept. An old `.squad/heroes.json` from earlier states must be deleted manually before installation. It never pushes; committing and pushing the generated files stays with the user.
 
 With board sync the installer also sets the repository variable `HEROES_BOARD_SYNC=enabled` (plan line "Set repository variable HEROES_BOARD_SYNC=enabled in owner/repo"), which the sync workflow needs. This needs repository admin rights; if `gh variable set` fails, the run stops with the manual command `gh variable set HEROES_BOARD_SYNC --body enabled --repo owner/repo`, and nothing else is changed. Use `--no-board-sync-variable` to set it yourself.
 

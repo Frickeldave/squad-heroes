@@ -22,7 +22,7 @@ Profile 001 is displayed exactly as `001 Typescript developer project`. Its vers
 | Frontend engineer | Natasha |
 | DevOps specialist | Nick |
 
-Agents, skills, and type-specific overrides come from 001. The three flows remain shared and are not duplicated below `.squad/001/`.
+Agents and type-specific overrides come from 001. Skills (including Humanizer) are shared across project types: they live in `.squad/heroes/skills/` and are installed through the companion catalog under `.github/skills/`. The three flows remain shared as well and are not duplicated below `.squad/001/`.
 
 ## Models
 

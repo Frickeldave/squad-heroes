@@ -110,7 +110,7 @@ exit 0
     assert.match(pluginDryRun.stdout, /templates\/squad-heroes\/companion\/src\/installer/u);
     assert.match(pluginDryRun.stdout, /templates\/squad-heroes\/companion\/\.squad\/heroes\/companion\/scripts\/start-work/u);
     assert.match(pluginDryRun.stdout, /templates\/squad-heroes\/companion\/\.squad\/heroes\/companion\/workflows\/heroes-ci\.yml/u);
-    assert.match(pluginDryRun.stdout, /templates\/squad-heroes\/companion\/\.squad\/heroes\/001\/skills\/humanizer\/en-US\.md/u);
+    assert.match(pluginDryRun.stdout, /templates\/squad-heroes\/companion\/\.squad\/heroes\/skills\/humanizer\/en-US\.md/u);
     assert.doesNotMatch(pluginDryRun.stdout, /(?:^|\n)\s*(?:scripts\/|\.github\/prompts\/|\.github\/workflows\/)/u);
 
     mustRun(root, ['install', product]);
@@ -132,7 +132,7 @@ exit 0
     assert.match(companionDryRun.stdout, /\.github\/prompts\/startwork\.prompt\.md/u);
     assert.match(companionDryRun.stdout, /\.github\/workflows\/heroes-ci\.yml/u);
     assert.doesNotMatch(companionDryRun.stdout, /\.squad\/agents\/tony\/charter\.md/u);
-    assert.match(companionDryRun.stdout, /Plan: 114 add, 1 merge/u);
+    assert.match(companionDryRun.stdout, /Plan: 111 add, 1 merge/u);
     assert.equal((companionDryRun.stdout.match(/Examples: [^\n]+\n/u)?.[0].match(/,/gu) ?? []).length, 2);
     assert.doesNotMatch(companionDryRun.stdout, /actionDetails|owner|"preview"/u);
     assert.equal(existsSync(activeScript), false);
@@ -143,7 +143,7 @@ exit 0
 
     const planFile = path.join(root, 'heroes-plan.json');
     const fileJsonDryRun = mustRunCompanion(root, ['--dry-run', '--plan-json', planFile]);
-    assert.match(fileJsonDryRun.stdout, /Plan: 114 add/u);
+    assert.match(fileJsonDryRun.stdout, /Plan: 111 add/u);
     assert.ok(JSON.parse(readFileSync(planFile, 'utf8')).length > 0);
 
     const applied = mustRunCompanion(root);

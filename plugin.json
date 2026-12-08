@@ -89,21 +89,6 @@
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/001/skills/humanizer/SKILL.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/001/skills/humanizer/SKILL.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/001/skills/humanizer/de-DE.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/001/skills/humanizer/de-DE.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/001/skills/humanizer/en-US.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/001/skills/humanizer/en-US.md",
-      "type": "template"
-    },
-    {
       "source": "dist/companion/.squad/heroes/companion-targets.json",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion-targets.json",
       "type": "template"
@@ -486,6 +471,26 @@
     {
       "source": "dist/companion/.squad/heroes/prompts/startwork.en.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/prompts/startwork.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/retired-files.json",
+      "target": "templates/squad-heroes/companion/.squad/heroes/retired-files.json",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/humanizer/SKILL.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/humanizer/SKILL.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/humanizer/de-DE.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/humanizer/de-DE.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/humanizer/en-US.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/humanizer/en-US.md",
       "type": "template"
     },
     {
