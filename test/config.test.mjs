@@ -57,6 +57,26 @@ test('modelDefaults accept family:<prefix> next to explicit IDs and still reject
   }
 });
 
+test('badges config is optional, closed and validated', () => {
+  const badges = {
+    workflows: ['heroes-ci.yml', 'build.yaml'], issues: false, pullRequests: true, release: false,
+    custom: [{ label: 'License', image: 'https://img.shields.io/badge/license-MIT-green', link: 'LICENSE' }, { label: 'Docs', image: 'https://example.com/d.svg' }],
+  };
+  assert.deepEqual(validateHeroesConfig({ ...valid(), badges }).badges, badges);
+  for (const [bad, message] of [
+    [[], /badges must be an object/u],
+    [{ colors: true }, /Unknown badges key: colors/u],
+    [{ issues: 'yes' }, /badges\.issues must be true or false/u],
+    [{ workflows: ['../x.yml'] }, /badges\.workflows/u],
+    [{ custom: [{ label: 'x', image: 'http://insecure' }] }, /image must be an https URL/u],
+    [{ custom: [{ label: 'a](evil', image: 'https://e.com/x.svg' }] }, /label/u],
+    [{ custom: [{ label: 'x', image: 'https://e.com/x.svg', link: '../secret' }] }, /link/u],
+    [{ custom: [{ label: 'x', image: 'https://e.com/x.svg', extra: 1 }] }, /label, image and optional link/u],
+  ]) {
+    assert.throws(() => validateHeroesConfig({ ...valid(), badges: bad }), message, JSON.stringify(bad));
+  }
+});
+
 test('accepts exactly one to three distinct branch refs without normalization', () => {
   assert.deepEqual(validateDeploymentBranches(['dev']), ['dev']);
   assert.deepEqual(validateDeploymentBranches(['dev', 'int', 'prd']), ['dev', 'int', 'prd']);

@@ -324,6 +324,95 @@ test('badge generator changes only the single managed marker and check is read-o
   }
 });
 
+const badgeEnv = (extra = {}) => {
+  const env = { ...process.env, ...extra };
+  for (const key of ['GITHUB_REPOSITORY', 'GITHUB_SERVER_URL', 'GH_HOST']) if (!(key in extra)) delete env[key];
+  return env;
+};
+const git = (root, ...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+
+test('badge remotes: https and ssh formats, invalid URLs, and GITHUB_REPOSITORY before the remote', async () => {
+  const { parseRemoteUrl, resolveRepository } = await import(path.resolve(product, '.squad/heroes/companion/scripts/update-badges.mjs'));
+  const expected = { host: 'github.com', owner: 'octo', repo: 'app' };
+  for (const url of ['https://github.com/octo/app.git', 'https://github.com/octo/app', 'https://token@github.com/octo/app/',
+    'git@github.com:octo/app.git', 'ssh://git@github.com/octo/app.git', 'ssh://git@github.com:22/octo/app']) {
+    assert.deepEqual(parseRemoteUrl(`${url}\n`), expected, url);
+  }
+  assert.deepEqual(parseRemoteUrl('git@ghe.example.com:team/svc.git'), { host: 'ghe.example.com', owner: 'team', repo: 'svc' });
+  for (const url of ['', 'not a url', 'https://github.com/only-owner', 'git@github.com:/abs/path', 'file:///tmp/repo']) {
+    assert.equal(parseRemoteUrl(url), null, url);
+  }
+  assert.deepEqual(resolveRepository({ env: { GITHUB_REPOSITORY: 'ci/repo', GITHUB_SERVER_URL: 'https://acme.ghe.com' }, remoteUrl: 'git@github.com:octo/app.git' }),
+    { host: 'acme.ghe.com', owner: 'ci', repo: 'repo' });
+  assert.deepEqual(resolveRepository({ env: {}, remoteUrl: 'git@github.com:octo/app.git', config: { repository: 'cfg/x' } }), expected);
+  assert.deepEqual(resolveRepository({ env: {}, remoteUrl: '', config: { repository: 'cfg/x' } }), { host: 'github.com', owner: 'cfg', repo: 'x' });
+  assert.equal(resolveRepository({ env: {}, remoteUrl: '' }), null);
+});
+
+test('badge block keeps the Heroes installer markers, adds remote and configured badges, and survives a reinstall', () => {
+  const root = installed();
+  try {
+    git(root, 'init', '-q');
+    git(root, 'remote', 'add', 'origin', 'git@github.com:owner/repository.git');
+    const state = JSON.parse(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'));
+    state.badges = { pullRequests: false, custom: [{ label: 'License', image: 'https://img.shields.io/badge/license-MIT-green', link: 'LICENSE' }] };
+    write(root, '.squad/heroes.json', `${JSON.stringify(state, null, 2)}\n`);
+    const result = spawnSync(process.execPath, ['scripts/update-badges.mjs'], { cwd: root, env: badgeEnv(), encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const readme = readFileSync(path.join(root, 'README.md'), 'utf8');
+    const block = readme.slice(readme.indexOf('<!-- BEGIN GENERATED BADGES -->'), readme.indexOf('<!-- END GENERATED BADGES -->'));
+    assert.match(block, /<!-- squad-heroes:readme-badges:begin -->\n[^\n]*\n<!-- squad-heroes:readme-badges:end -->\n\[!\[Version\]/u);
+    assert.match(block, /\[!\[heroes-ci\]\(https:\/\/github\.com\/owner\/repository\/actions\/workflows\/heroes-ci\.yml\/badge\.svg\)\]/u);
+    assert.match(block, /img\.shields\.io\/github\/issues\/owner\/repository/u);
+    assert.match(block, /img\.shields\.io\/github\/v\/release\/owner\/repository/u);
+    assert.doesNotMatch(block, /issues-pr/u);
+    assert.match(block, /\[!\[License\]\(https:\/\/img\.shields\.io\/badge\/license-MIT-green\)\]\(LICENSE\)/u);
+    // The installer still finds its section and leaves the generated badges alone.
+    const rerun = buildInstallPlan(root, options, injected);
+    assert.equal(rerun.conflicts.length, 0);
+    applyPlan(root, rerun, {}, injected);
+    assert.equal(readFileSync(path.join(root, 'README.md'), 'utf8'), readme);
+    // Enterprise host: only the native workflow badge, no shields.io badges.
+    const ghe = spawnSync(process.execPath, ['scripts/update-badges.mjs'], {
+      cwd: root, env: badgeEnv({ GITHUB_REPOSITORY: 'team/svc', GITHUB_SERVER_URL: 'https://acme.ghe.com' }), encoding: 'utf8',
+    });
+    assert.equal(ghe.status, 0, ghe.stderr);
+    const enterprise = readFileSync(path.join(root, 'README.md'), 'utf8');
+    assert.match(enterprise, /https:\/\/acme\.ghe\.com\/team\/svc\/actions\/workflows\/heroes-ci\.yml\/badge\.svg/u);
+    assert.doesNotMatch(enterprise, /img\.shields\.io\/github/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('badge --precommit writes and stages README.md only on drift; --check keeps the exit code', () => {
+  const root = installed();
+  try {
+    git(root, 'init', '-q');
+    const run = (...args) => spawnSync(process.execPath, ['scripts/update-badges.mjs', ...args], { cwd: root, env: badgeEnv(), encoding: 'utf8' });
+    const drift = run('--check');
+    assert.equal(drift.status, 1);
+    assert.equal(git(root, 'diff', '--cached', '--name-only').stdout, '');
+    const first = run('--precommit');
+    assert.equal(first.status, 0, first.stderr);
+    assert.equal(git(root, 'diff', '--cached', '--name-only').stdout.trim(), 'README.md');
+    git(root, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'badges', '--', 'README.md');
+    const before = readFileSync(path.join(root, 'README.md'), 'utf8');
+    const second = run('--precommit');
+    assert.equal(second.status, 0, second.stderr);
+    assert.equal(git(root, 'diff', '--cached', '--name-only').stdout, '');
+    assert.equal(readFileSync(path.join(root, 'README.md'), 'utf8'), before);
+    assert.equal(run('--check').status, 0);
+    assert.equal(run('--check', '--precommit').status, 1);
+    write(root, 'README.md', '# No block\n');
+    const missing = run('--precommit');
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /exactly one managed badge block/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
 test('release gate enforces exactly one label and validates a greater positive version', () => {
   const root = installed();
   try {

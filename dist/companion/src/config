@@ -1,6 +1,7 @@
 import { fail } from './errors';
 import { safeRelativePath } from './io';
 import { isValidModelSpec } from '../.squad/heroes/companion/scripts/heroes-models';
+import { validateBadges } from '../.squad/heroes/companion/scripts/update-badges';
 
 export const PROFILE_ID = '001';
 export const PROFILE_NAME = '001 Typescript developer project';
@@ -43,7 +44,7 @@ const RUNNER_LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/u;
 const MAX_RUNNER_LABELS = 10;
 const ALLOWED_TOP_LEVEL = new Set([
   'schemaVersion', 'product', 'profile', 'deploymentBranches', 'language', 'modelDefaults',
-  'repository', 'managed', 'recovery', 'extensions', 'reviewBaseline', 'runners',
+  'repository', 'managed', 'recovery', 'extensions', 'reviewBaseline', 'runners', 'badges',
 ]);
 
 export function validateHeroesConfig(config, { allowProjectPlaceholder = false } = {}) {
@@ -76,6 +77,13 @@ export function validateHeroesConfig(config, { allowProjectPlaceholder = false }
     fail('review_baseline', 'reviewBaseline must be an immutable commit ID');
   }
   if (config.runners !== undefined) validateRunners(config.runners);
+  if (config.badges !== undefined) {
+    try {
+      validateBadges(config.badges);
+    } catch (error) {
+      fail('badges', error.message);
+    }
+  }
   if (!config.recovery || typeof config.recovery.planVersion !== 'number') {
     fail('recovery', 'recovery.planVersion is required');
   }

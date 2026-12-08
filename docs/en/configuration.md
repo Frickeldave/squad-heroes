@@ -66,6 +66,8 @@ Deployment branches are the branches that finished work is merged into (for exam
 
 On the first run the wizard asks once for the labels of all workflows (default `ubuntu-latest`) and optionally for different labels per workflow; the answer is stored in `.squad/heroes.json`. Later runs do not ask again; an existing installation without `runners` is asked once on the next wizard run (the default `ubuntu-latest` changes no workflow). Non-interactively, `--runner LABEL[,LABEL...]` (`default`) and the repeatable `--runner-workflow WORKFLOW=LABEL[,LABEL...]` set the mapping; a later run with switches replaces `default` and adds or replaces the named workflows, other stored overrides stay. To change it, edit `.squad/heroes.json` or run the installer again with these switches. See [Workflows](workflows.md#runners).
 
+`badges` (optional) configures the README badges: workflow status badges, issues, pull requests, release and custom badges. See [Workflows](workflows.md#readme-badges).
+
 ## Prompt layers
 
 Only paths listed in `.github/prompts/addon.config.json` load. Their order and additive combination are binding; base gates cannot be weakened. Symlinks, traversal, globs, invalid UTF-8, and files over 256 KiB are rejected.

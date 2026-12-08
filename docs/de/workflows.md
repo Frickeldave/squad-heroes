@@ -55,7 +55,43 @@ einen eindeutigen Markerblock und lässt alles außerhalb bytegenau. Gleiches
 Ergebnis erzeugt weder Write noch Commit noch Push. Der Installer fügt den Block
 nach der ersten `#`-Überschrift einer vorhandenen README ein und ersetzt nie den
 Rest der Datei; ein vorhandener Badge-Block ohne Heroes-Marker wird übernommen,
-nicht verdoppelt.
+nicht verdoppelt. Die inneren `squad-heroes:readme-badges`-Marker bleiben stehen,
+damit ein späterer Installer-Lauf seinen Abschnitt wiederfindet; die Badges folgen
+ihnen innerhalb des Blocks.
+
+Badges in dieser Reihenfolge: Version (aus `package.json`), das Status-Badge jedes
+gelisteten Workflows, der in `.github/workflows` existiert (Default
+`heroes-ci.yml`), und auf github.com Issues, Pull Requests und letztes Release
+(shields.io); danach eigene Badges. Das Repository kommt aus `GITHUB_REPOSITORY`,
+dann `git remote get-url origin` (https-, `git@host:owner/repo`- und
+`ssh://`-URLs), dann `repository` in `.squad/heroes.json`; der Host aus
+`GITHUB_SERVER_URL`, `GH_HOST` oder dem Remote. Auf GitHub-Enterprise-Hosts
+entstehen nur die hosteigenen Workflow-Badges, weil shields.io sie nicht lesen
+kann. Ohne auflösbares Repository bleiben nur Version und eigene Badges.
+
+Optional `badges` in `.squad/heroes.json` (der Installer behält den Schlüssel):
+
+```json
+"badges": {
+  "workflows": ["heroes-ci.yml", "deploy.yml"],
+  "pullRequests": false,
+  "custom": [{ "label": "License", "image": "https://img.shields.io/badge/license-MIT-green", "link": "LICENSE" }]
+}
+```
+
+`workflows` ersetzt die Default-Liste (bis zu 20 Dateinamen); `issues`,
+`pullRequests` und `release` sind `true` oder `false`; eigene Badges brauchen
+`label` und ein https-`image`, `link` ist eine https-URL oder ein relativer Pfad.
+
+Modi: ohne Argument wird `README.md` geschrieben; `--check` schreibt nichts und
+endet bei Drift mit 1; `--precommit` schreibt und staged `README.md` per `git add`
+nur bei Änderung. Statt (oder zusätzlich zu) dem Workflow hält ein
+Husky-Pre-commit-Hook die Badges lokal aktuell:
+
+```sh
+# .husky/pre-commit
+node scripts/update-badges.mjs --precommit
+```
 
 ## Version und Release-Label
 

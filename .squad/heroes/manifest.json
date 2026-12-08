@@ -232,7 +232,7 @@
       "source": ".squad/heroes/companion/readme-badges.md",
       "target": ".squad/heroes/companion/readme-badges.md",
       "owner": "companion",
-      "sha256": "d495cda4a3c4557dfe1a0526eb88fc6c68b3df8412258586be1147820fb5d912"
+      "sha256": "f29781a71dc066848c509b7a72135da3f43789ee5ade4092e8c10ab7dbd703dc"
     },
     {
       "id": ".squad:heroes:companion:routing.md",
@@ -358,7 +358,7 @@
       "source": ".squad/heroes/companion/scripts/update-badges.mjs",
       "target": ".squad/heroes/companion/scripts/update-badges.mjs",
       "owner": "companion",
-      "sha256": "6a22234fc4bb07310e0df0252db863069c2446276df3aecc015cda09bbc18250"
+      "sha256": "6f8ab83653f33d64d8078846c2c796856d407e67c0102cf9483e88e484c9a40c"
     },
     {
       "id": ".squad:heroes:companion:scripts:versionbump.mjs",

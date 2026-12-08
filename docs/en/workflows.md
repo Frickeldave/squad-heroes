@@ -55,6 +55,42 @@ only one unique marker block and preserves all other bytes. Identical output
 causes no write, commit or push. The installer inserts the block after the first
 `#` heading of an existing README and never replaces the rest of the file; an
 existing generated badge block without Heroes markers is adopted, not duplicated.
+The inner `squad-heroes:readme-badges` markers stay in place, so a later installer
+run still finds its section; the badges follow them inside the block.
+
+Badges, in this order: version (from `package.json`), the status badge of each
+listed workflow that exists in `.github/workflows` (default `heroes-ci.yml`), and
+on github.com issues, pull requests and latest release (shields.io); followed by
+custom badges. The repository comes from `GITHUB_REPOSITORY`, then
+`git remote get-url origin` (https, `git@host:owner/repo` and `ssh://` URLs), then
+`repository` in `.squad/heroes.json`; the host from `GITHUB_SERVER_URL`, `GH_HOST`
+or the remote. On GitHub Enterprise hosts only the host's own workflow badges are
+generated, because shields.io cannot read them. Without a resolvable repository
+only the version and custom badges remain.
+
+Optional `badges` in `.squad/heroes.json` (the installer keeps the key):
+
+```json
+"badges": {
+  "workflows": ["heroes-ci.yml", "deploy.yml"],
+  "pullRequests": false,
+  "custom": [{ "label": "License", "image": "https://img.shields.io/badge/license-MIT-green", "link": "LICENSE" }]
+}
+```
+
+`workflows` replaces the default list (up to 20 file names); `issues`,
+`pullRequests` and `release` are `true` or `false`; custom badges need a `label`
+and an https `image`, `link` is an https URL or a relative path.
+
+Modes: no argument writes `README.md`; `--check` writes nothing and exits with 1
+on drift; `--precommit` writes and stages `README.md` with `git add` only when it
+changed. Instead of (or in addition to) the workflow, a Husky pre-commit hook
+keeps badges current locally:
+
+```sh
+# .husky/pre-commit
+node scripts/update-badges.mjs --precommit
+```
 
 ## Version and release label
 

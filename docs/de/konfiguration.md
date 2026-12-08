@@ -66,6 +66,8 @@ Deployment-Branches sind die Branches, in die fertige Arbeit gemergt wird (z. B.
 
 Der Wizard fragt beim ersten Lauf einmal nach den Labels für alle Workflows (Vorgabe `ubuntu-latest`) und optional nach abweichenden Labels je Workflow; die Antwort landet in `.squad/heroes.json`. Folgeläufe fragen nicht erneut; eine bestehende Installation ohne `runners` wird beim nächsten Wizard-Lauf einmal gefragt (die Vorgabe `ubuntu-latest` ändert keinen Workflow). Nicht-interaktiv setzen `--runner LABEL[,LABEL...]` (`default`) und wiederholbar `--runner-workflow WORKFLOW=LABEL[,LABEL...]` die Zuordnung; ein Folgelauf mit Schaltern ersetzt `default` und ergänzt bzw. ersetzt die genannten Workflows, andere gespeicherte Overrides bleiben. Zum Ändern `.squad/heroes.json` bearbeiten oder den Installer mit diesen Schaltern erneut ausführen. Siehe [Workflows](workflows.md#runner).
 
+`badges` (optional) steuert die README-Badges: Workflow-Status, Issues, Pull Requests, Release und eigene Badges. Siehe [Workflows](workflows.md#readme-badges).
+
 ## Prompt-Layer
 
 Nur Pfade aus `.github/prompts/addon.config.json` werden geladen. Ihre Reihenfolge und additive Kombination sind bindend; Basis-Gates dürfen nicht abgeschwächt werden. Symlinks, Traversal, Globs, ungültiges UTF-8 und Dateien über 256 KiB werden abgelehnt.
