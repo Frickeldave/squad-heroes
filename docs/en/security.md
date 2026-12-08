@@ -26,7 +26,7 @@ Issue, PR, and comment texts are untrusted input; prompts and skills never treat
 
 ## Writes outside the repository
 
-The installer and the flows write outside the repository and its worktrees only when the terminal setup of the flow preflight is on (`flowPreflight.vscodeMultiline` or `flowPreflight.copilotMouse`, see [Configuration](configuration.md#flow-preflight)), and never with `--plan` or `--nopreflight`. The preflight report itself writes nothing.
+The installer never writes outside the repository. The flows write outside the repository and its worktrees only when the terminal setup of the flow preflight is on (`flowPreflight.vscodeMultiline` or `flowPreflight.copilotMouse`, see [Configuration](configuration.md#flow-preflight)), and never with `--plan` or `--nopreflight`. The preflight report itself writes nothing.
 
 | Purpose | Linux | macOS | Windows |
 | --- | --- | --- | --- |

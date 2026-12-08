@@ -130,7 +130,7 @@ Jede Wizard-Frage hat einen Schalter. Im Wizard überspringt ein Schalter seine 
 | Projekttyp | `--project-type 001` (`--profile`) |
 | Repository | `--repository owner/name` |
 | Branches, in die fertige Arbeit gemergt wird | `--deployment-branches N`, `--deployment-branch-1 ..` |
-| Modell je Workflow | `--model-reqeng`, `--model-work`, `--model-review` |
+| Modell je Workflow (ID oder `family:<prefix>`, siehe [Konfiguration](konfiguration.md#modellfamilien)) | `--model-reqeng`, `--model-work`, `--model-review` |
 | Runner-Labels (optional, nur beim ersten Lauf gefragt; ohne Angabe `ubuntu-latest`) | `--runner LABEL[,LABEL...]`, je Workflow `--runner-workflow WORKFLOW=LABEL[,LABEL...]` (wiederholbar), siehe [Konfiguration](konfiguration.md#runner) |
 | Board-Sync j/N | `--board-sync` / `--no-board-sync` (Aliase `--enable-board-sync`, `--disable-board-sync`) |
 | Bestehendes Project verwenden | `--project-number N` |

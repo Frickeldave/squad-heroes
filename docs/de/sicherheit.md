@@ -26,7 +26,7 @@ Issue-, PR- und Kommentartexte sind nicht vertrauenswürdige Eingaben; Prompts u
 
 ## Schreibzugriffe außerhalb des Repositorys
 
-Installer und Flows schreiben außerhalb des Repositorys und seiner Worktrees nur, wenn die Terminal-Einrichtung des Flow-Preflights eingeschaltet ist (`flowPreflight.vscodeMultiline` bzw. `flowPreflight.copilotMouse`, siehe [Konfiguration](konfiguration.md#flow-preflight)), und nie mit `--plan` oder `--nopreflight`. Der Preflight-Bericht selbst schreibt nichts.
+Der Installer schreibt nie außerhalb des Repositorys. Die Flows schreiben außerhalb des Repositorys und seiner Worktrees nur, wenn die Terminal-Einrichtung des Flow-Preflights eingeschaltet ist (`flowPreflight.vscodeMultiline` bzw. `flowPreflight.copilotMouse`, siehe [Konfiguration](konfiguration.md#flow-preflight)), und nie mit `--plan` oder `--nopreflight`. Der Preflight-Bericht selbst schreibt nichts.
 
 | Zweck | Linux | macOS | Windows |
 | --- | --- | --- | --- |
