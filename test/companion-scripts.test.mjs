@@ -443,49 +443,50 @@ test('release gate enforces exactly one label and validates a greater positive v
       encoding: 'utf8',
     });
 
-    test('configure script validates opt-in Project schema and creates only missing fields', () => {
-      const root = installed();
-      try {
-        const gh = path.join(root, 'bin/gh');
-        const log = path.join(root, 'gh.log');
-        write(root, 'bin/gh', `#!/bin/sh
-    case "$*" in
-          *"auth status"*) printf '%s\n' "- Token scopes: 'project'" ;;
-          *"repositoryOwner"*) printf '%s\n' '{"data":{"repositoryOwner":{"id":"O1","login":"owner","__typename":"Organization"}}}' ;;
-          *"api graphql"*) printf '%s\n' '{"data":{"organization":{"projectV2":{"id":"P1","number":7,"viewerCanUpdate":true}}}}' ;;
-      *"label list"*) printf '[]\\n' ;;
-      *"project field-list"*) printf '{"fields":[]}\\n' ;;
-      *"project view"*) printf '{"id":"P1"}\\n' ;;
-      *) printf '%s|%s\\n' "$*" "$GH_TOKEN" >> "$GH_LOG" ;;
-    esac
-    `);
-        chmodSync(gh, 0o755);
-        const env = {
-          ...process.env,
-          PATH: `${path.dirname(gh)}:${process.env.PATH}`,
-          GH_LOG: log,
-          GH_REPOSITORY_TOKEN: 'repository-token',
-          GH_PROJECT_TOKEN: 'project-only-token',
-          HEROES_CONFIGURE_PROJECT: 'true',
-          HEROES_PROJECT_OWNER: 'owner',
-          HEROES_PROJECT_NUMBER: '7',
-        };
-        const result = spawnSync(process.execPath, ['scripts/heroes-configure.mjs'], {
-          cwd: root,
-          env,
-          encoding: 'utf8',
-        });
-        assert.equal(result.status, 0, result.stderr);
-        const writes = readFileSync(log, 'utf8');
-        assert.match(writes, /project field-create 7/u);
-        assert.match(writes, /--single-select-options Backlog,Needs Research,Ready to Implement,In Progress,In Review,Blocked,Done,Cancelled/u);
-        assert.match(writes, /project field-create[^|]*\|project-only-token/u);
-      } finally {
-        cleanup(root);
-      }
-    });
     assert.notEqual(failed.status, 0);
     assert.match(failed.stderr, /exactly one/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('configure script validates opt-in Project schema and creates only missing fields', () => {
+  const root = installed();
+  try {
+    const gh = path.join(root, 'bin/gh');
+    const log = path.join(root, 'gh.log');
+    write(root, 'bin/gh', `#!/bin/sh
+case "$*" in
+      *"auth status"*) printf '%s\n' "- Token scopes: 'project'" ;;
+      *"repositoryOwner"*) printf '%s\n' '{"data":{"repositoryOwner":{"id":"O1","login":"owner","__typename":"Organization"}}}' ;;
+      *"api graphql"*) printf '%s\n' '{"data":{"organization":{"projectV2":{"id":"P1","number":7,"viewerCanUpdate":true}}}}' ;;
+  *"label list"*) printf '[]\\n' ;;
+  *"project field-list"*) printf '{"fields":[]}\\n' ;;
+  *"project view"*) printf '{"id":"P1"}\\n' ;;
+  *) printf '%s|%s\\n' "$*" "$GH_TOKEN" >> "$GH_LOG" ;;
+esac
+`);
+    chmodSync(gh, 0o755);
+    const env = {
+      ...process.env,
+      PATH: `${path.dirname(gh)}:${process.env.PATH}`,
+      GH_LOG: log,
+      GH_REPOSITORY_TOKEN: 'repository-token',
+      GH_PROJECT_TOKEN: 'project-only-token',
+      HEROES_CONFIGURE_PROJECT: 'true',
+      HEROES_PROJECT_OWNER: 'owner',
+      HEROES_PROJECT_NUMBER: '7',
+    };
+    const result = spawnSync(process.execPath, ['scripts/heroes-configure.mjs'], {
+      cwd: root,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const writes = readFileSync(log, 'utf8');
+    assert.match(writes, /project field-create 7/u);
+    assert.match(writes, /--single-select-options Backlog,Needs Research,Ready to Implement,In Progress,In Review,Blocked,Done,Cancelled/u);
+    assert.match(writes, /project field-create[^|]*\|project-only-token/u);
   } finally {
     cleanup(root);
   }

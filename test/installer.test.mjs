@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import {
@@ -485,96 +485,97 @@ test('a second SIGINT forces exit 130 after terminal cleanup', async () => {
     activate: false,
   });
 
-  test('English welcome explains the plugin and installer steps', () => {
-    const output = { isTTY: true, columns: 120, writes: [], write(c) { this.writes.push(String(c)); return true; } };
-    const session = createTerminalSession({ input: pickerTerminal().input, output, registerSignals: false, activate: false });
-    showInstallerWelcome(session, 'en', { unicode: true, color: true });
-    const text = output.writes.join('');
-    assert.match(text, /Marketplace plugin/u);
-    assert.match(text, /Squad 2\.0\.0 or newer/u);
-    assert.match(text, /--dry-run changes nothing/u);
-    assert.match(text, /\.squad\/heroes\.json/u);
-  });
-
-  test('affirmative default token is localized', () => {
-    assert.equal(translate('de', 'affirmative_default_token').text, 'j');
-    assert.equal(translate('en', 'affirmative_default_token').text, 'y');
-  });
-
-  test('welcome art renders once per TTY run and later sections stay text-only', () => {
-    const make = ({ isTTY = true, columns = 80, unicode, color, env, language = 'de' } = {}) => {
-      const output = {
-        isTTY,
-        columns,
-        writes: [],
-        write(chunk) { this.writes.push(String(chunk)); return true; },
-      };
-      const session = createTerminalSession({
-        input: pickerTerminal().input,
-        output,
-        registerSignals: false,
-        activate: false,
-      });
-      showInstallerWelcome(session, language, { unicode, color, env });
-      showInstallerWelcome(session, language, { unicode, color, env });
-      showInstallerSection(session, language, 'models');
-      return { text: output.writes.join(''), writes: output.writes, session };
-    };
-    const result = make({ columns: 120, unicode: true, color: true });
-    assert.equal(result.session.welcomeRendered, true);
-    assert.equal((result.text.match(/Squad Heroes Plugin/u) ?? []).length, 1);
-    assert.match(result.text, /\x1B\[38;5;(?:245|252|255)m/u);
-    assert.match(result.text, /\x1B\[38;5;(?:45|51)m/u);
-    assert.match(result.text, /TypeScript, Squad und GitHub/u);
-    assert.match(result.text, /Marketplace-Plugin/u);
-    assert.match(result.text, /Squad 2\.0\.0/u);
-    assert.match(result.text, /--dry-run ändert nichts/u);
-    assert.match(result.text, /\.squad\/heroes\.json/u);
-    assert.match(result.text, /Plan und Konflikte/u);
-    const section = result.writes.at(-1);
-    assert.doesNotMatch(section, /[▀▄█▓]|\x1B\[/u);
-    assert.match(section, /Modelle/u);
-    assert.equal(make({ isTTY: false }).text, '');
-    const narrow = make({ columns: 28, unicode: true, color: true }).text;
-    assert.match(narrow, /^Squad Heroes Plugin/u);
-    assert.doesNotMatch(narrow, /[▀▄█▓]|\x1B\[/u);
-    assert.match(narrow, /•/u);
-    assert.ok(narrow.split('\n').every((line) => [...line].length <= 28));
-    const tiny = make({ columns: 16, unicode: true, color: true }).text;
-    assert.doesNotMatch(tiny, /[▀▄█▓]|\x1B\[/u);
-    assert.ok(tiny.split('\n').every((line) => line.length <= 16));
-    const noColor = make({
-      columns: 80,
-      env: { TERM: 'xterm-256color', LANG: 'en_US.UTF-8', NO_COLOR: '' },
-    }).text;
-    assert.match(noColor, /^Squad Heroes Plugin/u);
-    assert.match(noColor, /•/u);
-    assert.doesNotMatch(noColor, /[▀▄█▓]|\x1B\[/u);
-    const dumb = make({
-      columns: 80,
-      env: { TERM: 'dumb', LANG: 'en_US.UTF-8' },
-    }).text;
-    assert.match(dumb, /^Squad Heroes Plugin/u);
-    assert.match(dumb, /^- /mu);
-    assert.doesNotMatch(dumb, /[▀▄█▓]|\x1B\[/u);
-    const localized = make({ language: 'de', unicode: false, color: false }).text;
-    assert.match(localized, /Marketplace-Plugin/u);
-    assert.match(localized, /Squad 2\.0\.0\+/u);
-    assert.match(localized, /GitHub-Rechte/u);
-    assert.match(localized, /Plan\/Konflikte/u);
-    assert.match(localized, /--dry-run ändert nichts/u);
-    const english = make({ columns: 120, language: 'en', unicode: true, color: true }).text;
-    assert.match(english, /Squad add-on/u);
-    assert.match(english, /default models/u);
-    assert.match(english, /Project board sync/u);
-    assert.doesNotMatch(localized, /Welcome|Versioned|selected type|default models|Review flows|target repository|Dry run|Next:/u);
-    const combined = `${result.text}${narrow}${tiny}${noColor}${dumb}${localized}`.toLowerCase();
-    assert.doesNotMatch(combined, /cpu|memory|disk|hostname|platform|release|arch/u);
-  });
   session.interrupt();
   session.interrupt();
   session.close();
   assert.deepEqual(exits, [130]);
+});
+
+test('English welcome explains the plugin and installer steps', () => {
+  const output = { isTTY: true, columns: 120, writes: [], write(c) { this.writes.push(String(c)); return true; } };
+  const session = createTerminalSession({ input: pickerTerminal().input, output, registerSignals: false, activate: false });
+  showInstallerWelcome(session, 'en', { unicode: true, color: true });
+  const text = output.writes.join('');
+  assert.match(text, /Marketplace plugin/u);
+  assert.match(text, /Squad 2\.0\.0 or newer/u);
+  assert.match(text, /--dry-run changes nothing/u);
+  assert.match(text, /\.squad\/heroes\.json/u);
+});
+
+test('affirmative default token is localized', () => {
+  assert.equal(translate('de', 'affirmative_default_token').text, 'j');
+  assert.equal(translate('en', 'affirmative_default_token').text, 'y');
+});
+
+test('welcome art renders once per TTY run and later sections stay text-only', () => {
+  const make = ({ isTTY = true, columns = 80, unicode, color, env, language = 'de' } = {}) => {
+    const output = {
+      isTTY,
+      columns,
+      writes: [],
+      write(chunk) { this.writes.push(String(chunk)); return true; },
+    };
+    const session = createTerminalSession({
+      input: pickerTerminal().input,
+      output,
+      registerSignals: false,
+      activate: false,
+    });
+    showInstallerWelcome(session, language, { unicode, color, env });
+    showInstallerWelcome(session, language, { unicode, color, env });
+    showInstallerSection(session, language, 'models');
+    return { text: output.writes.join(''), writes: output.writes, session };
+  };
+  const result = make({ columns: 120, unicode: true, color: true });
+  assert.equal(result.session.welcomeRendered, true);
+  assert.equal((result.text.match(/Squad Heroes Plugin/u) ?? []).length, 1);
+  assert.match(result.text, /\x1B\[38;5;(?:245|252|255)m/u);
+  assert.match(result.text, /\x1B\[38;5;(?:45|51)m/u);
+  assert.match(result.text, /TypeScript, Squad und GitHub/u);
+  assert.match(result.text, /Marketplace-Plugin/u);
+  assert.match(result.text, /Squad 2\.0\.0/u);
+  assert.match(result.text, /--dry-run ändert nichts/u);
+  assert.match(result.text, /\.squad\/heroes\.json/u);
+  assert.match(result.text, /Plan und Konflikte/u);
+  const section = result.writes.at(-1);
+  assert.doesNotMatch(section, /[▀▄█▓]|\x1B\[/u);
+  assert.match(section, /Modelle/u);
+  assert.equal(make({ isTTY: false }).text, '');
+  const narrow = make({ columns: 28, unicode: true, color: true }).text;
+  assert.match(narrow, /^Squad Heroes Plugin/u);
+  assert.doesNotMatch(narrow, /[▀▄█▓]|\x1B\[/u);
+  assert.match(narrow, /•/u);
+  assert.ok(narrow.split('\n').every((line) => [...line].length <= 28));
+  const tiny = make({ columns: 16, unicode: true, color: true }).text;
+  assert.doesNotMatch(tiny, /[▀▄█▓]|\x1B\[/u);
+  assert.ok(tiny.split('\n').every((line) => line.length <= 16));
+  const noColor = make({
+    columns: 80,
+    env: { TERM: 'xterm-256color', LANG: 'en_US.UTF-8', NO_COLOR: '' },
+  }).text;
+  assert.match(noColor, /^Squad Heroes Plugin/u);
+  assert.match(noColor, /•/u);
+  assert.doesNotMatch(noColor, /[▀▄█▓]|\x1B\[/u);
+  const dumb = make({
+    columns: 80,
+    env: { TERM: 'dumb', LANG: 'en_US.UTF-8' },
+  }).text;
+  assert.match(dumb, /^Squad Heroes Plugin/u);
+  assert.match(dumb, /^- /mu);
+  assert.doesNotMatch(dumb, /[▀▄█▓]|\x1B\[/u);
+  const localized = make({ language: 'de', unicode: false, color: false }).text;
+  assert.match(localized, /Marketplace-Plugin/u);
+  assert.match(localized, /Squad 2\.0\.0\+/u);
+  assert.match(localized, /GitHub-Rechte/u);
+  assert.match(localized, /Plan\/Konflikte/u);
+  assert.match(localized, /--dry-run ändert nichts/u);
+  const english = make({ columns: 120, language: 'en', unicode: true, color: true }).text;
+  assert.match(english, /Squad add-on/u);
+  assert.match(english, /default models/u);
+  assert.match(english, /Project board sync/u);
+  assert.doesNotMatch(localized, /Welcome|Versioned|selected type|default models|Review flows|target repository|Dry run|Next:/u);
+  const combined = `${result.text}${narrow}${tiny}${noColor}${dumb}${localized}`.toLowerCase();
+  assert.doesNotMatch(combined, /cpu|memory|disk|hostname|platform|release|arch/u);
 });
 
 test('welcome art is a compact smooth emblem snapshot derived from the supplied source', () => {
@@ -694,6 +695,12 @@ test('arrow-key picker fails closed when no TTY is available', () => {
 
 test('non-TTY startup performs repository preflight before model flag validation', () => {
   const root = fixture();
+  mkdirSync(path.join(root, 'bin'), { recursive: true });
+  const gh = path.join(root, 'bin/gh');
+  writeFileSync(gh, `#!/bin/sh\nexec "${process.execPath}" "${path.join(productRoot, 'test/fake-gh.mjs')}" "$@"\n`);
+  chmodSync(gh, 0o755);
+  const state = path.join(root, 'gh-state.json');
+  writeFileSync(state, JSON.stringify({ options: [], repositoryMissing: true }));
   const result = spawnSync(process.execPath, [
     path.join(productRoot, 'scripts/install.mjs'),
     '--target', root,
@@ -703,7 +710,15 @@ test('non-TTY startup performs repository preflight before model flag validation
     '--deployment-branches', '1',
     '--deployment-branch-1', 'main',
     '--dry-run',
-  ], { encoding: 'utf8' });
+  ], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
+      FAKE_GH_STATE: state,
+      FAKE_GH_LOG: path.join(root, 'gh.log'),
+    },
+  });
   cleanup(root);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Repository check failed/u);

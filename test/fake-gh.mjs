@@ -16,7 +16,10 @@ const projectNumber = state.created ? 7 : 3;
 
 if (args[0] === 'auth') out("- Token scopes: 'repo', 'project'\n");
 else if (args[0] === 'api' && args[1] === 'user') out('octocat\n');
-else if (args[0] === 'api' && String(args[1]).startsWith('repos/')) out({ id: 1, pull: true, push: true });
+else if (args[0] === 'api' && String(args[1]).startsWith('repos/') && state.repositoryMissing) {
+  process.stderr.write('gh: Not Found (HTTP 404)\n');
+  process.exitCode = 1;
+} else if (args[0] === 'api' && String(args[1]).startsWith('repos/')) out({ id: 1, pull: true, push: true });
 else if (args[0] === 'label' && args[1] === 'list') out((state.labels ?? []).map((name) => ({ name })));
 else if (args[0] === 'label' && args[1] === 'create') {
   state.labels = [...(state.labels ?? []), args[2]];
