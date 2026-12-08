@@ -71,9 +71,29 @@ kommt aus der Repository-Variable `HEROES_RELEASE_TAG_PREFIX` (Settings > Secret
 variables > Actions > Variables; z. B. `v`); `release:yes` scheitert mit „positive
 release gate requires repository and release tag prefix“, solange sie fehlt, der
 Installer setzt sie nicht. Danach braucht
-jedes `release:yes` eine höhere Version (`npm run versionbump`). `release:no`
-verlangt weiterhin dieselbe Version wie der Merge-Base. Das Gate selbst ist
-unverändert.
+jedes `release:yes` eine höhere Version als das **höchste** vorhandene Release
+mit diesem Tag-Präfix (`npm run versionbump`); `1.5.0` scheitert also, wenn
+`v1.0.0` und `v2.0.0` existieren. `release:no` verlangt für die Root-`package.json`
+und jede Workspace-`package.json` dieselbe Version wie im Merge-Base; ein im PR
+neu hinzugefügter Workspace hat dort keine Version und wird nur gegen die Root
+geprüft.
+
+### npm-Workspaces
+
+Gate und `versionbump` lösen die Workspaces aus der Root-`package.json` über das
+gemeinsame Modul `scripts/heroes-workspaces.mjs` auf. `workspaces` darf ein Array
+oder `{ "packages": [...] }` sein. Unterstützt werden explizite Pfade
+(`tools/cli`) und `*` innerhalb eines Pfadsegments (`apps/*`, `packages/*`);
+`*` überspringt versteckte Verzeichnisse und `node_modules`. Alle aufgelösten
+Pakete müssen die Root-Version tragen; das Gate nennt jede abweichende Datei.
+`versionbump` setzt die Version in Root und allen aufgelösten Paketen.
+
+- Ein Muster ohne Treffer, ein Verzeichnis ohne `package.json` oder ein
+  fehlender expliziter Pfad erzeugt eine Warnung (`warning: …`) und wird
+  übersprungen.
+- `**`, negierte Muster (`!…`) und andere Glob-Syntax (`?`, `[]`, `{}`) werden
+  mit `error: workspace pattern "…"` abgelehnt; Pfade außerhalb des
+  Repositorys ebenso. Solche Pakete als explizite Pfade eintragen.
 
 ## ReqEng und Ralph
 

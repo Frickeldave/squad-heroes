@@ -242,6 +242,12 @@
       "mode": "whole-file"
     },
     {
+      "id": "workspaces",
+      "source": ".squad/heroes/companion/scripts/heroes-workspaces",
+      "target": "scripts/heroes-workspaces.mjs",
+      "mode": "whole-file"
+    },
+    {
       "id": "pre-push",
       "source": ".squad/heroes/companion/husky-pre-push",
       "target": ".husky/pre-push",

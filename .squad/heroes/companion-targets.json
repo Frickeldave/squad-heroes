@@ -40,6 +40,7 @@
     { "id": "badges", "source": ".squad/heroes/companion/scripts/update-badges.mjs", "target": "scripts/update-badges.mjs", "mode": "whole-file" },
     { "id": "versionbump", "source": ".squad/heroes/companion/scripts/versionbump.mjs", "target": "scripts/versionbump.mjs", "mode": "whole-file" },
     { "id": "release-gate", "source": ".squad/heroes/companion/scripts/check-release-label.mjs", "target": "scripts/check-release-label.mjs", "mode": "whole-file" },
+    { "id": "workspaces", "source": ".squad/heroes/companion/scripts/heroes-workspaces.mjs", "target": "scripts/heroes-workspaces.mjs", "mode": "whole-file" },
     { "id": "pre-push", "source": ".squad/heroes/companion/husky-pre-push", "target": ".husky/pre-push", "mode": "whole-file" },
     { "id": "configure-script", "source": ".squad/heroes/companion/scripts/heroes-configure.mjs", "target": "scripts/heroes-configure.mjs", "mode": "whole-file" },
     { "id": "labels-catalog", "source": ".squad/heroes/companion/scripts/heroes-labels.mjs", "target": "scripts/heroes-labels.mjs", "mode": "whole-file" },

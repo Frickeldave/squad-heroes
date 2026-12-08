@@ -402,6 +402,181 @@ test('release gate enforces exactly one label and validates a greater positive v
   }
 });
 
+function writeJson(root, file, value) {
+  write(root, file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function setWorkspaces(root, workspaces, version = '1.1.0') {
+  const file = path.join(root, 'package.json');
+  writeJson(root, 'package.json', { ...JSON.parse(readFileSync(file, 'utf8')), version, workspaces });
+}
+
+function releaseGate(root, releases, extra = {}) {
+  const bin = path.join(root, 'bin');
+  write(root, 'bin/gh', `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify([releases.map((tag_name) => ({ tag_name }))])}'\n`);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  return spawnSync(process.execPath, ['scripts/check-release-label.mjs'], {
+    cwd: root,
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      PR_LABELS: 'release:yes',
+      GITHUB_REPOSITORY: 'owner/repository',
+      RELEASE_TAG_PREFIX: 'v',
+      ...extra,
+    },
+    encoding: 'utf8',
+  });
+}
+
+function workspaceTree(root, version = '1.1.0') {
+  for (const dir of ['apps/web', 'apps/api', 'packages/ui', 'tools/cli']) {
+    writeJson(root, `${dir}/package.json`, { name: dir.replace('/', '-'), version });
+  }
+  write(root, 'apps/notes/README.md', 'no package here\n');
+  writeJson(root, 'apps/.cache/package.json', { name: 'hidden', version: '0.0.1' });
+}
+
+const noStackTrace = /^\s+at /mu;
+
+test('release gate resolves workspace globs and explicit paths and reports every deviating package', () => {
+  const root = installed();
+  try {
+    setWorkspaces(root, ['apps/*', 'packages/*', 'tools/cli']);
+    workspaceTree(root);
+    const passed = releaseGate(root, ['v1.0.0']);
+    assert.equal(passed.status, 0, passed.stderr);
+    assert.match(passed.stdout, /5 package file\(s\)/u);
+
+    writeJson(root, 'apps/api/package.json', { name: 'apps-api', version: '0.9.0' });
+    writeJson(root, 'tools/cli/package.json', { name: 'tools-cli', version: '0.8.0' });
+    const failed = releaseGate(root, ['v1.0.0']);
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.stderr, /apps\/api\/package\.json version 0\.9\.0 differs from root 1\.1\.0/u);
+    assert.match(failed.stderr, /tools\/cli\/package\.json version 0\.8\.0 differs from root 1\.1\.0/u);
+    assert.doesNotMatch(failed.stderr, /apps\/web|packages\/ui|apps\/\.cache/u);
+    assert.doesNotMatch(failed.stderr, noStackTrace);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('release gate reads workspaces.packages and warns about patterns or paths without a package', () => {
+  const root = installed();
+  try {
+    setWorkspaces(root, { packages: ['apps/*', 'empty/*', 'missing/pkg'] });
+    workspaceTree(root);
+    const result = releaseGate(root, []);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /3 package file\(s\)/u);
+    assert.match(result.stderr, /workspace pattern "empty\/\*" matches no package/u);
+    assert.match(result.stderr, /workspace "missing\/pkg" has no package\.json/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+for (const [pattern, reason] of [['apps/**', /"\*\*"/u], ['!apps/legacy', /negated/u]]) {
+  test(`release gate and versionbump reject workspace pattern ${pattern} with a clear message`, () => {
+    const root = installed();
+    try {
+      setWorkspaces(root, ['apps/*', pattern]);
+      workspaceTree(root);
+      for (const result of [
+        releaseGate(root, []),
+        spawnSync(process.execPath, ['scripts/versionbump.mjs', '2.0.0'], {
+          cwd: root, env: { ...process.env, SKIP_LOCKFILE: 'true' }, encoding: 'utf8',
+        }),
+      ]) {
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, new RegExp(`error: workspace pattern "${pattern.replaceAll('*', '\\*')}"`, 'u'));
+        assert.match(result.stderr, reason);
+        assert.doesNotMatch(result.stderr, noStackTrace);
+      }
+      assert.equal(JSON.parse(readFileSync(path.join(root, 'apps/web/package.json'), 'utf8')).version, '1.1.0');
+    } finally {
+      cleanup(root);
+    }
+  });
+}
+
+test('release:yes must exceed the highest release with the tag prefix, not just any release', () => {
+  const root = installed();
+  try {
+    const releases = ['dev-v1.0.0', 'dev-v2.0.0', 'v9.0.0', 'dev-vnext'];
+    const prefix = { RELEASE_TAG_PREFIX: 'dev-v' };
+    for (const [version, ok] of [['1.5.0', false], ['2.0.0', false], ['0.9.0', false], ['2.0.1', true], ['3.0.0', true]]) {
+      setWorkspaces(root, [], version);
+      const result = releaseGate(root, releases, prefix);
+      assert.equal(result.status === 0, ok, `${version}: ${result.stderr}`);
+      if (!ok) assert.match(result.stderr, /must exceed the highest release dev-v2\.0\.0/u);
+    }
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('release:no requires merge-base version equality for root and every resolved workspace', () => {
+  const root = installed();
+  try {
+    const git = (...args) => {
+      const result = spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], { cwd: root, encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.trim();
+    };
+    setWorkspaces(root, ['apps/*', 'packages/*']);
+    workspaceTree(root);
+    writeJson(root, 'packages/ui/package.json', { name: 'packages-ui', version: '1.0.0' });
+    git('init', '--quiet');
+    git('add', '-A');
+    git('commit', '--quiet', '-m', 'base');
+    const base = git('rev-parse', 'HEAD');
+    const env = { PR_LABELS: 'release:no', GITHUB_BASE_SHA: base };
+
+    writeJson(root, 'packages/ui/package.json', { name: 'packages-ui', version: '1.1.0' });
+    writeJson(root, 'packages/new/package.json', { name: 'packages-new', version: '1.1.0' });
+    git('add', '-A');
+    git('commit', '--quiet', '-m', 'bump only a workspace');
+    const failed = releaseGate(root, [], env);
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.stderr, /release:no requires exact version equality with the merge base/u);
+    assert.match(failed.stderr, /packages\/ui\/package\.json version 1\.1\.0 differs from merge base 1\.0\.0/u);
+    assert.doesNotMatch(failed.stderr, /packages\/new|apps\/web/u);
+
+    git('reset', '--quiet', '--hard', base);
+    writeJson(root, 'packages/new/package.json', { name: 'packages-new', version: '1.1.0' });
+    setWorkspaces(root, ['apps/*', 'packages/new']);
+    git('add', '-A');
+    git('commit', '--quiet', '-m', 'add a workspace without version change');
+    const passed = releaseGate(root, [], env);
+    assert.equal(passed.status, 0, passed.stderr);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('versionbump updates root and every resolved workspace including workspaces.packages and explicit paths', () => {
+  const root = installed();
+  try {
+    setWorkspaces(root, { packages: ['apps/*', 'packages/*', 'tools/cli', 'empty/*', 'missing/pkg'] });
+    workspaceTree(root);
+    const result = spawnSync(process.execPath, ['scripts/versionbump.mjs', '2.3.4'], {
+      cwd: root, env: { ...process.env, SKIP_LOCKFILE: 'true' }, encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Updated 5 package file\(s\) to 2\.3\.4/u);
+    assert.match(result.stderr, /"empty\/\*" matches no package/u);
+    assert.match(result.stderr, /"missing\/pkg" has no package\.json/u);
+    for (const file of ['package.json', 'apps/web/package.json', 'apps/api/package.json', 'packages/ui/package.json', 'tools/cli/package.json']) {
+      assert.equal(JSON.parse(readFileSync(path.join(root, file), 'utf8')).version, '2.3.4', file);
+    }
+    assert.equal(JSON.parse(readFileSync(path.join(root, 'apps/.cache/package.json'), 'utf8')).version, '0.0.1');
+    assert.equal(readFileSync(path.join(root, 'apps/notes/README.md'), 'utf8'), 'no package here\n');
+  } finally {
+    cleanup(root);
+  }
+});
+
 const flowShared = await import(new URL('../.squad/heroes/companion/scripts/flow-shared.mjs', import.meta.url).href);
 
 test('flows accept IS329, IS_329, PR329 and bare numbers as positional work reference', () => {

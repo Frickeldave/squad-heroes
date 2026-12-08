@@ -69,8 +69,27 @@ repository variable `HEROES_RELEASE_TAG_PREFIX` (Settings > Secrets and variable
 Actions > Variables; e.g. `v`); `release:yes` fails with "positive release gate
 requires repository and release tag prefix" while it is not set, the
 installer does not set it. After that every `release:yes`
-needs a higher version (`npm run versionbump`). `release:no` still requires the
-same version as the merge base. The gate itself is unchanged.
+needs a version higher than the **highest** existing release with that tag
+prefix (`npm run versionbump`); `1.5.0` therefore fails when `v1.0.0` and
+`v2.0.0` exist. `release:no` requires the same version as the merge base for the
+root `package.json` and every workspace `package.json`; a workspace added in the
+PR has no version there and is only checked against the root.
+
+### npm workspaces
+
+The gate and `versionbump` resolve workspaces from the root `package.json`
+through the shared module `scripts/heroes-workspaces.mjs`. `workspaces` may be
+an array or `{ "packages": [...] }`. Supported are explicit paths (`tools/cli`)
+and `*` within one path segment (`apps/*`, `packages/*`); `*` skips hidden
+directories and `node_modules`. Every resolved package must carry the root
+version; the gate names each deviating file. `versionbump` sets the version in
+the root and in every resolved package.
+
+- A pattern without matches, a directory without `package.json` or a missing
+  explicit path produces a warning (`warning: …`) and is skipped.
+- `**`, negated patterns (`!…`) and other glob syntax (`?`, `[]`, `{}`) are
+  rejected with `error: workspace pattern "…"`; so are paths outside the
+  repository. List such packages as explicit paths.
 
 ## ReqEng and Ralph
 
