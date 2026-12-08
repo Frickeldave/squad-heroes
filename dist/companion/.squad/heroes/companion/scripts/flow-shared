@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { isWindows, spawnCommandSync } from './heroes-spawn.mjs';
 import { currentGhHost, ghOptions, ghRepo } from './heroes-gh-host.mjs';
 import {
   MODEL_CACHE_FILE, isExplicitModelId, isValidModelSpec, parseModelCatalog, resolveModelSpec,
@@ -27,7 +27,7 @@ export function requireSquad2() {
   const repoOk = atLeast2(match);
   if (repoOk) return;
   // Same wording as the installer (resources/messages.en.json); the CLI is probed only now.
-  const probe = spawnSync('squad', ['--version'], { encoding: 'utf8' });
+  const probe = spawnCommandSync('squad', ['--version'], { encoding: 'utf8' });
   const cliRaw = probe.error || probe.status !== 0
     ? 'missing'
     : String(probe.stdout ?? '').match(/\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?/u)?.[0] ?? 'unreadable';
@@ -56,7 +56,7 @@ export function loadConfig() {
 }
 
 // Live model list of the Copilot CLI, or null when it cannot be read (offline, CLI missing, unknown format).
-export function listCopilotModels({ spawn = spawnSync } = {}) {
+export function listCopilotModels({ spawn = spawnCommandSync } = {}) {
   const result = spawn('copilot', ['help', 'config'], { encoding: 'utf8' });
   if (result?.status !== 0) return null;
   const models = parseModelCatalog(result.stdout);
@@ -85,7 +85,7 @@ export async function resolveModel(flow, options = {}) {
   mkdirSync(probeHome, { recursive: true });
   let probe;
   try {
-    probe = spawnSync('copilot', ['config', 'model', model], {
+    probe = spawnCommandSync('copilot', ['config', 'model', model], {
       encoding: 'utf8',
       env: { ...process.env, COPILOT_HOME: probeHome },
     });
@@ -116,7 +116,7 @@ export const FLOW_OPTIONS_HELP = `Options (before or after the reference):
   --prompt <text>   Additional prompt text appended to the flow prompt
   --noprompt        Run without an additional prompt (cannot be combined with --prompt)
   --plan            Dry run: read-only gates and the plan; no status, branch, worktree, PR or launch
-  --notmux          Do not use tmux; launch in the foreground
+  --notmux          Do not use tmux; launch in the foreground (always on Windows)
   --slug <slug>     Branch slug for a new issue branch (default: "Branch-Slug (EN)" of the issue, else the title)
   --baseline <sha>  Review only: explicit baseline commit (default: merge base of PR base and head)
   --help, -h        Show this help
@@ -167,8 +167,9 @@ export function composeFlowPrompt(flow, base, options, config, extras = {}) {
 }
 
 // Strict flag parser shared by the three flows; unknown flags and blank values are usage errors (exit 64).
-export function parseFlowOptions(argv) {
-  const options = { plan: false, noprompt: false, notmux: false, prompt: undefined, model: undefined, baseline: undefined, slug: undefined, help: false };
+// On native Windows --notmux is implied: there is no tmux, the flow runs in the foreground.
+export function parseFlowOptions(argv, { platform = process.platform } = {}) {
+  const options = { plan: false, noprompt: false, notmux: isWindows(platform), prompt: undefined, model: undefined, baseline: undefined, slug: undefined, help: false };
   try {
     for (let index = 0; index < argv.length; index += 1) {
       const arg = argv[index];
@@ -206,7 +207,7 @@ export async function runFlow(main) {
 
 export function fetchIssueForPrompt(config, number) {
   const host = currentGhHost();
-  const result = spawnSync('gh', [
+  const result = spawnCommandSync('gh', [
     'issue', 'view', String(number), '--repo', ghRepo(host, config.repository), '--json', 'number,title,body,labels,state',
   ], ghOptions(host, { encoding: 'utf8' }));
   if (result.status !== 0) throw new Error('issue context could not be resolved');
@@ -215,7 +216,7 @@ export function fetchIssueForPrompt(config, number) {
 
 export function pullRequestOfIssue(config, issue) {
   const host = currentGhHost();
-  const listed = spawnSync('gh', [
+  const listed = spawnCommandSync('gh', [
     'pr', 'list', '--repo', ghRepo(host, config.repository), '--state', 'open', '--limit', '100',
     '--json', 'number,closingIssuesReferences',
   ], ghOptions(host, { encoding: 'utf8' }));
@@ -242,7 +243,7 @@ export function resolveReviewPr(config, refs) {
 export function baselineOverride(config, options) {
   const configured = options.baseline ?? config.reviewBaseline;
   if (!configured) return null;
-  const resolved = spawnSync('git', ['rev-parse', '--verify', `${configured}^{commit}`], { encoding: 'utf8' });
+  const resolved = spawnCommandSync('git', ['rev-parse', '--verify', `${configured}^{commit}`], { encoding: 'utf8' });
   if (resolved.status !== 0 || !/^[0-9a-f]{40,64}$/u.test(resolved.stdout.trim())) {
     throw new Error(`review baseline is not a provable commit: ${configured}`);
   }
@@ -258,7 +259,7 @@ export function buildCopilotArgs(model, prompt) {
 export const COPILOT_ENV = { COPILOT_ALLOW_ALL: 'true' };
 
 // Foreground launch inside the prepared worktree; returns the Copilot exit code instead of throwing.
-export function launchCopilot(model, prompt, options, { cwd, spawn = spawnSync } = {}) {
+export function launchCopilot(model, prompt, options, { cwd, spawn = spawnCommandSync } = {}) {
   if (options.plan) return { planned: true, code: 0 };
   const result = spawn('copilot', buildCopilotArgs(model, prompt), { stdio: 'inherit', cwd, env: { ...process.env, ...COPILOT_ENV } });
   return { planned: false, code: result.status ?? 1 };
@@ -266,9 +267,9 @@ export function launchCopilot(model, prompt, options, { cwd, spawn = spawnSync }
 
 export function verifyAuth(repository) {
   const host = currentGhHost();
-  const auth = spawnSync('gh', ['auth', 'status', '--hostname', host], ghOptions(host, { stdio: 'ignore' }));
+  const auth = spawnCommandSync('gh', ['auth', 'status', '--hostname', host], ghOptions(host, { stdio: 'ignore' }));
   if (auth.status !== 0) throw new Error(`run \`gh auth login --hostname ${host}\` in the host environment`);
-  const access = spawnSync('gh', ['api', '--hostname', host, `repos/${repository}`, '--jq', '.permissions.push'], ghOptions(host, { encoding: 'utf8' }));
+  const access = spawnCommandSync('gh', ['api', '--hostname', host, `repos/${repository}`, '--jq', '.permissions.push'], ghOptions(host, { encoding: 'utf8' }));
   if (access.status !== 0 || access.stdout.trim() !== 'true') throw new Error('push access could not be proven');
 }
 
@@ -299,9 +300,9 @@ export function trustFolderNotice(path, language = 'en') {
 }
 
 // Launches Copilot in the prepared worktree: tmux session by default, foreground with --notmux or without tmux.
-export function launchFlow({ model, prompt, options, session, path, workspace, spawn, language, log = console.error }) {
+export function launchFlow({ model, prompt, options, session, path, workspace, spawn, language, log = console.error, platform = process.platform }) {
   if (!options.plan) for (const line of trustFolderNotice(path, language)) log(line);
-  const useTmux = !options.notmux && workspace.tmuxAvailable() && !process.env.TMUX;
+  const useTmux = !options.notmux && !isWindows(platform) && workspace.tmuxAvailable() && !process.env.TMUX;
   if (!useTmux) return launchCopilot(model, prompt, options, { cwd: path, spawn }).code;
   const assignments = Object.entries(COPILOT_ENV).map(([key, value]) => `${key}=${value}`);
   const command = ['env', ...assignments, 'copilot', ...buildCopilotArgs(model, prompt)].map(workspace.shellQuote).join(' ');

@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js 20+, npm, Linux, and `git`.
+- Node.js 20+, npm, and `git` on Linux or macOS. Native Windows (without WSL) is supported for the start flows; they run in the foreground there (`--notmux`). The installer on Windows is best effort.
 - Stable Squad 2.0.0 or later.
 - Authenticated `gh` with repository read/push permission. On GitHub Enterprise log in for that host, see [GitHub host](#github-host-github-enterprise).
 - Writable `project` scope, including for a full dry-run. `read:project` only supports isolated reads.

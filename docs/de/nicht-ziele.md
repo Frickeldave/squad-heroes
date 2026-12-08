@@ -14,7 +14,10 @@
 - README-Ganzdatei-Generierung oder automatische Labelwahl.
 - Commit/Push/Deploy durch `versionbump`.
 - Stilles Overwrite, Profilwechsel, History-Umsortierung oder globales Rollback.
-- Zusätzliche Betriebssysteme oder Paketmanager über Linux/Node.js/npm hinaus.
+- Zusätzliche Betriebssysteme oder Paketmanager über Linux/macOS/Windows mit
+  Node.js/npm hinaus. Natives Windows (ohne WSL) ist für die Start-Flows
+  unterstützt, die dort immer im Vordergrund laufen (`--notmux`, kein tmux);
+  Installer und Workflow-Skripte unter Windows sind best effort.
 - Automatisches Setzen von `Done`, `Blocked` oder `Cancelled`; Labels als Statusquelle.
 - Status-Sync für Fork-PRs, Cross-Repo-Issues oder Merges außerhalb des Integrations-Branches.
 - Push, Merge oder Approval durch Installer und Flows (`start-review` schreibt nichts).

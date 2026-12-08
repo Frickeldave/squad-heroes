@@ -194,6 +194,12 @@
       "mode": "whole-file"
     },
     {
+      "id": "spawn",
+      "source": ".squad/heroes/companion/scripts/heroes-spawn",
+      "target": "scripts/heroes-spawn.mjs",
+      "mode": "whole-file"
+    },
+    {
       "id": "flow-gates",
       "source": ".squad/heroes/companion/scripts/flow-gates",
       "target": "scripts/heroes-flow-gates.mjs",

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Default approval label: an issue that arrives without any go:* label gets go:no ("not approved yet").
 // Runs from the heroes-issue-defaults workflow on `issues: opened`; the issue form's `labels:` list only applies to the web form.
-import { spawnSync } from 'node:child_process';
+import { spawnCommandSync } from './heroes-spawn.mjs';
 import { fileURLToPath } from 'node:url';
 import { currentGhHost, ghOptions } from './heroes-gh-host.mjs';
 
@@ -18,7 +18,7 @@ function main() {
   if (!missingGoLabel(names)) return console.log(`Issue #${issue} already has a go:* label (${names.filter((name) => name.startsWith('go:')).join(', ')}); nothing to do.`);
   const token = process.env.GH_REPOSITORY_TOKEN ?? process.env.GH_TOKEN;
   if (!token) throw new Error('Missing repository Actions token');
-  const result = spawnSync('gh', ['issue', 'edit', issue, '--add-label', DEFAULT_GO_LABEL], ghOptions(currentGhHost(), { encoding: 'utf8', env: { ...process.env, GH_TOKEN: token } }));
+  const result = spawnCommandSync('gh', ['issue', 'edit', issue, '--add-label', DEFAULT_GO_LABEL], ghOptions(currentGhHost(), { encoding: 'utf8', env: { ...process.env, GH_TOKEN: token } }));
   if (result.status !== 0) {
     const reason = String(result.stderr ?? '').trim().split(/\r?\n/u)[0];
     throw new Error(`Could not add ${DEFAULT_GO_LABEL} to #${issue}${reason ? `: ${reason}` : ''}. Is the label missing? Run the "Heroes configure labels" workflow.`);

@@ -32,6 +32,7 @@
     { "id": "flow-shared", "source": ".squad/heroes/companion/scripts/flow-shared.mjs", "target": "scripts/heroes-flow-shared.mjs", "mode": "whole-file" },
     { "id": "models", "source": ".squad/heroes/companion/scripts/heroes-models.mjs", "target": "scripts/heroes-models.mjs", "mode": "whole-file" },
     { "id": "gh-host", "source": ".squad/heroes/companion/scripts/heroes-gh-host.mjs", "target": "scripts/heroes-gh-host.mjs", "mode": "whole-file" },
+    { "id": "spawn", "source": ".squad/heroes/companion/scripts/heroes-spawn.mjs", "target": "scripts/heroes-spawn.mjs", "mode": "whole-file" },
     { "id": "flow-gates", "source": ".squad/heroes/companion/scripts/flow-gates.mjs", "target": "scripts/heroes-flow-gates.mjs", "mode": "whole-file" },
     { "id": "flow-workspace", "source": ".squad/heroes/companion/scripts/flow-workspace.mjs", "target": "scripts/heroes-flow-workspace.mjs", "mode": "whole-file" },
     { "id": "start-reqeng", "source": ".squad/heroes/companion/scripts/start-reqeng.mjs", "target": "scripts/start-reqeng.mjs", "mode": "whole-file" },

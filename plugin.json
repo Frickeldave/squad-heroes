@@ -229,6 +229,11 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/scripts/heroes-spawn",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-spawn",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/scripts/heroes-workspaces",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-workspaces",
       "type": "template"

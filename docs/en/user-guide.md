@@ -33,6 +33,7 @@ If board sync was off at installation, all status gates and status writes are sk
 - Squad 2.0.0+ in the repository (`.github/agents/squad.agent.md`) and authenticated `gh` with push permission. Status writes additionally need the `project` scope: `gh auth refresh -s project`.
 - `copilot` CLI with access to the models set in `.squad/heroes.json`.
 - `tmux` is optional. Without tmux (or with `--notmux`, or inside tmux) Copilot runs in the foreground.
+- Native Windows (without WSL): the flows always run in the foreground (`--notmux` is implied). `copilot`, `npm` and `squad` are `.cmd` shims there; Heroes starts them through `cmd.exe` with every argument quoted and escaped, so characters such as `& | < > ^ % ! "` stay literal. Line breaks cannot pass through `cmd.exe` and become a space, so a multi-line `--prompt` arrives as one line.
 - Once after installation: the manual Project settings from the installer's TODO block (see below).
 
 Quick start for a new issue `#42`:
@@ -72,7 +73,7 @@ npm run start-review -- --baseline <sha> IS42
 | `--noprompt` | no additional prompt (not with `--prompt`) |
 | `--prompt TEXT` | appends text to the flow prompt |
 | `--model ID` | model for this run: explicit ID or `family:<prefix>` (newest version of the family, see [Configuration](configuration.md#model-families)); `auto` is rejected; default: `modelDefaults` in `.squad/heroes.json` |
-| `--notmux` | no tmux, launch in the foreground |
+| `--notmux` | no tmux, launch in the foreground (always on Windows) |
 | `--slug SLUG` | branch slug for a new issue branch |
 | `--baseline SHA` | review only: explicit starting point |
 | `--help`, `-h` | help |
@@ -151,6 +152,6 @@ For a Project newly created by Companion, the installer automatically configures
 - **May I use labels instead of the status?** No. The board status is leading.
 - **Who sets `In Progress`?** `start-work` (from `Ready to Implement`), not the board.
 - **Why does my review fail although the PR is ready?** Usually the reviewer request is missing, or the issue is not `In Progress`.
-- **Can I work without tmux?** Yes, with `--notmux`.
+- **Can I work without tmux?** Yes, with `--notmux`; on native Windows this is automatic.
 - **What happens on a merge into a later deployment branch?** Nothing changes in the status; only merges into the integration branch trigger the sync. The "Heroes PR target guard" workflow closes PRs that do not come from the previous stage.
 - **Can I customize the prompts?** Only through `.github/prompts/addon-layers/` (listed in `addon.config.json`); base gates stay in force. The installer creates these files once and keeps your edits on every reinstall.

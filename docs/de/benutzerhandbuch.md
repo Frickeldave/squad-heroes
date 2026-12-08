@@ -33,6 +33,7 @@ Ist Board-Sync bei der Installation aus, entfallen alle Status-Gates und Status-
 - Squad 2.0.0+ im Repository (`.github/agents/squad.agent.md`) und authentifiziertes `gh` mit Push-Recht. Für Status-Schreibvorgänge zusätzlich der Scope `project`: `gh auth refresh -s project`.
 - `copilot` CLI mit Zugriff auf die in `.squad/heroes.json` gesetzten Modelle.
 - `tmux` ist optional. Ohne tmux (oder mit `--notmux`, oder innerhalb von tmux) läuft Copilot im Vordergrund.
+- Natives Windows (ohne WSL): die Flows laufen immer im Vordergrund (`--notmux` gilt automatisch). `copilot`, `npm` und `squad` sind dort `.cmd`-Shims; Heroes startet sie über `cmd.exe` und zitiert und maskiert jedes Argument, sodass Zeichen wie `& | < > ^ % ! "` wörtlich bleiben. Zeilenumbrüche können `cmd.exe` nicht passieren und werden zu einem Leerzeichen, ein mehrzeiliges `--prompt` kommt also einzeilig an.
 - Einmalig nach der Installation: die manuellen Project-Einstellungen aus dem TODO-Block des Installers (siehe unten).
 
 Schnellstart für ein neues Issue `#42`:
@@ -72,7 +73,7 @@ npm run start-review -- --baseline <sha> IS42
 | `--noprompt` | ohne zusätzlichen Prompt (nicht mit `--prompt`) |
 | `--prompt TEXT` | hängt Text an den Flow-Prompt an |
 | `--model ID` | Modell für diesen Lauf: explizite ID oder `family:<prefix>` (neueste Version der Familie, siehe [Konfiguration](konfiguration.md#modellfamilien)); `auto` ist nicht erlaubt; Vorgabe: `modelDefaults` aus `.squad/heroes.json` |
-| `--notmux` | kein tmux, Start im Vordergrund |
+| `--notmux` | kein tmux, Start im Vordergrund (unter Windows immer) |
 | `--slug SLUG` | Branch-Slug für einen neuen Issue-Branch |
 | `--baseline SHA` | nur Review: expliziter Startpunkt |
 | `--help`, `-h` | Hilfe |
@@ -151,6 +152,6 @@ Für ein neu vom Companion angelegtes Project konfiguriert der Installer die Sta
 - **Darf ich Labels statt Status nutzen?** Nein. Der Board-Status ist führend.
 - **Wer setzt `In Progress`?** `start-work` (von `Ready to Implement`), nicht das Board.
 - **Warum schlägt mein Review fehl, obwohl der PR fertig ist?** Meist fehlt die Reviewer-Anfrage, oder das Issue steht nicht auf `In Progress`.
-- **Kann ich ohne tmux arbeiten?** Ja, mit `--notmux`.
+- **Kann ich ohne tmux arbeiten?** Ja, mit `--notmux`; unter nativem Windows automatisch.
 - **Was passiert bei einem Merge in einen späteren Deployment-Branch?** Nichts am Status; nur Merges in den Integrations-Branch lösen den Sync aus. Der Workflow „Heroes PR target guard“ schließt PRs, die nicht aus der vorherigen Stufe kommen.
 - **Kann ich die Prompts anpassen?** Nur über `.github/prompts/addon-layers/` (in `addon.config.json` gelistet); Basis-Gates bleiben bestehen. Der Installer legt diese Dateien einmal an und behält eigene Änderungen bei jeder Neuinstallation.

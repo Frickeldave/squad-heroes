@@ -14,7 +14,10 @@
 - Whole README generation or automatic label selection.
 - Commit/push/deploy from `versionbump`.
 - Silent overwrite, profile migration, history reordering or global rollback.
-- Operating systems or package managers beyond Linux/Node.js/npm.
+- Operating systems or package managers beyond Linux/macOS/Windows with
+  Node.js/npm. Native Windows (without WSL) is supported for the start flows,
+  which always run in the foreground there (`--notmux`, no tmux); the
+  installer and the workflow scripts on Windows are best effort.
 - Automatically setting `Done`, `Blocked`, or `Cancelled`; labels as a status source.
 - Status sync for fork PRs, cross-repo issues, or merges outside the integration branch.
 - Push, merge, or approval by the installer and flows (`start-review` writes nothing).

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawnCommandSync } from './heroes-spawn.mjs';
 import { resolveWorkspaces } from './heroes-workspaces.mjs';
 
 function main() {
@@ -15,7 +15,7 @@ function main() {
   }
   console.log(`Updated ${files.length + 1} package file(s) to ${version}; no commit, push or deploy performed.`);
   if (process.env.SKIP_LOCKFILE !== 'true') {
-    const result = spawnSync('npm', ['install', '--package-lock-only', '--ignore-scripts'], { stdio: 'inherit' });
+    const result = spawnCommandSync('npm', ['install', '--package-lock-only', '--ignore-scripts'], { stdio: 'inherit' });
     if (result.status !== 0) throw new Error('could not regenerate package lock');
   }
 }

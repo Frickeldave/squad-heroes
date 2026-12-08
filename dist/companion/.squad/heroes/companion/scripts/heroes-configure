@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawnCommandSync } from './heroes-spawn.mjs';
 import { heroesLabels, rosterSlugs } from './heroes-labels.mjs';
 import { currentGhHost, ghOptions } from './heroes-gh-host.mjs';
 
@@ -15,7 +15,7 @@ function gh(args) {
     ? process.env.GH_PROJECT_TOKEN
     : (process.env.GH_REPOSITORY_TOKEN ?? process.env.GH_TOKEN);
   if (!token) throw new Error(`Missing ${isProject ? 'Project' : 'repository'} Actions token`);
-  const result = spawnSync('gh', args, ghOptions(currentGhHost(), {
+  const result = spawnCommandSync('gh', args, ghOptions(currentGhHost(), {
     encoding: 'utf8',
     env: { ...process.env, GH_TOKEN: token },
   }));
@@ -54,7 +54,7 @@ function validPartialGraphql(result, payload, matchingBranch) {
 function graphql(args) {
   const token = process.env.GH_PROJECT_TOKEN;
   if (!token) throw new Error('Missing Project Actions token');
-  const result = spawnSync('gh', args, ghOptions(currentGhHost(), {
+  const result = spawnCommandSync('gh', args, ghOptions(currentGhHost(), {
     encoding: 'utf8',
     env: { ...process.env, GH_TOKEN: token },
   }));
@@ -70,7 +70,7 @@ function graphql(args) {
 function requireProjectScope() {
   if (!process.env.GH_PROJECT_TOKEN) throw new Error('Missing Project Actions token');
   const host = currentGhHost();
-  const result = spawnSync('gh', ['auth', 'status', '--hostname', host], ghOptions(host, {
+  const result = spawnCommandSync('gh', ['auth', 'status', '--hostname', host], ghOptions(host, {
     encoding: 'utf8',
     env: { ...process.env, GH_TOKEN: process.env.GH_PROJECT_TOKEN },
   }));

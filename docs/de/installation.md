@@ -2,7 +2,7 @@
 
 ## Voraussetzungen
 
-- Node.js 20+, npm, Linux und `git`.
+- Node.js 20+, npm und `git` unter Linux oder macOS. Natives Windows (ohne WSL) ist für die Start-Flows unterstützt; sie laufen dort im Vordergrund (`--notmux`). Der Installer unter Windows ist best effort.
 - Squad 2.0.0 oder höher, stabil.
 - Authentifiziertes `gh` mit Repository-Lese-/Push-Recht. Bei GitHub Enterprise für diesen Host anmelden, siehe [GitHub-Host](#github-host-github-enterprise).
 - Schreibfähiger Scope `project`, auch für den vollständigen Dry-run. `read:project` genügt nur für isolierte Leseabfragen.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
+import { spawnCommandSync } from './heroes-spawn.mjs';
 import { readFileSync } from 'node:fs';
 import { currentGhHost, ghOptions } from './heroes-gh-host.mjs';
 
@@ -28,7 +28,7 @@ function gh(args) {
   if (!token) throw new Error(`Missing ${isProject ? 'Project' : 'repository'} Actions token`);
   let last;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const result = spawnSync('gh', args, ghOptions(currentGhHost(), {
+    const result = spawnCommandSync('gh', args, ghOptions(currentGhHost(), {
       encoding: 'utf8',
       env: { ...process.env, GH_TOKEN: token },
     }));

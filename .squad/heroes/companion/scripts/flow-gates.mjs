@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawnCommandSync } from './heroes-spawn.mjs';
 import { currentGhHost, ghOptions } from './heroes-gh-host.mjs';
 
 // Start gates and board-status writes for the Heroes flows. The Project board status is
@@ -19,7 +19,7 @@ export const STATUS = Object.freeze({
 export const STATUS_FIELD = 'Status';
 
 export function defaultGh(args) {
-  const result = spawnSync('gh', args, ghOptions(currentGhHost(), { encoding: 'utf8' }));
+  const result = spawnCommandSync('gh', args, ghOptions(currentGhHost(), { encoding: 'utf8' }));
   return { status: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 }
 

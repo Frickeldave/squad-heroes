@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
+import { spawnCommandSync } from './heroes-spawn.mjs';
 import { readWorkspacePackages } from './heroes-workspaces.mjs';
 import { ghOptions, ghRepo, resolveGhHost } from './heroes-gh-host.mjs';
 
@@ -19,7 +19,7 @@ function main() {
   const { host } = resolveGhHost();
   let labels = String(process.env.PR_LABELS ?? '').split(',').filter(Boolean);
   if (labels.length === 0 && process.env.PR_NUMBER) {
-    const details = spawnSync('gh', [
+    const details = spawnCommandSync('gh', [
       'pr', 'view', process.env.PR_NUMBER, '--repo', ghRepo(host, process.env.GITHUB_REPOSITORY),
       '--json', 'labels', '--jq', '(.labels // []) | map(.name) | join(\",\")',
     ], ghOptions(host, { encoding: 'utf8' }));
@@ -46,7 +46,7 @@ function main() {
       throw new Error('positive release gate requires repository and release tag prefix');
     }
     const prefix = process.env.RELEASE_TAG_PREFIX;
-    const result = spawnSync('gh', [
+    const result = spawnCommandSync('gh', [
       'api', '--hostname', host, `repos/${process.env.GITHUB_REPOSITORY}/releases?per_page=100`,
       '--paginate', '--slurp',
     ], ghOptions(host, { encoding: 'utf8' }));
@@ -61,19 +61,19 @@ function main() {
   } else {
     let baseSha = process.env.GITHUB_BASE_SHA;
     if (!baseSha && process.env.PR_NUMBER) {
-      const base = spawnSync('gh', [
+      const base = spawnCommandSync('gh', [
         'pr', 'view', process.env.PR_NUMBER, '--repo', ghRepo(host, process.env.GITHUB_REPOSITORY),
         '--json', 'baseRefOid', '--jq', '.baseRefOid',
       ], ghOptions(host, { encoding: 'utf8' }));
       if (base.status === 0) baseSha = base.stdout.trim();
     }
     if (!baseSha) throw new Error('negative release gate requires the verified PR base SHA');
-    const mergeBase = spawnSync('git', ['merge-base', 'HEAD', baseSha], { encoding: 'utf8' });
+    const mergeBase = spawnCommandSync('git', ['merge-base', 'HEAD', baseSha], { encoding: 'utf8' });
     if (mergeBase.status !== 0) throw new Error('cannot resolve merge base');
     const baseRef = mergeBase.stdout.trim();
     const changed = [];
     for (const { file } of packages) {
-      const base = spawnSync('git', ['show', `${baseRef}:${file}`], { encoding: 'utf8' });
+      const base = spawnCommandSync('git', ['show', `${baseRef}:${file}`], { encoding: 'utf8' });
       if (base.status !== 0) {
         // A workspace added by this PR has no base version; it already equals root.
         if (file !== 'package.json') continue;
