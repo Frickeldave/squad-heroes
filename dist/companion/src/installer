@@ -25,7 +25,10 @@ import {
   STATUS_FIELD_NAME,
   PROFILE_ID,
   PROFILE_NAME,
+  RUNNER_WORKFLOWS,
+  runnerLabelsFor,
   validateHeroesConfig,
+  validateRunners,
 } from './config';
 import {
   classifyOperation, assertPlanSafe, summarizePlan, recoveryBaselines, sha256,
@@ -87,6 +90,7 @@ export function parseInstallArguments(argv) {
     models: { reqeng: 'mai-code-2', work: 'claude-sonnet-5.5', review: 'gpt-6.1-terra' },
     explicitModels: {},
     branches: null,
+    runners: null,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -155,6 +159,18 @@ export function parseInstallArguments(argv) {
       options.models.review = argv[++index];
       options.explicitModels.review = true;
     }
+    else if (arg === '--runner') {
+      options.runners ??= {};
+      options.runners.default = parseRunnerLabels(argv[++index], '--runner');
+    }
+    else if (arg === '--runner-workflow') {
+      const value = argv[++index] ?? '';
+      const separator = value.indexOf('=');
+      if (separator < 1) fail('argument', '--runner-workflow requires WORKFLOW=LABEL[,LABEL...]');
+      options.runners ??= {};
+      options.runners.workflows ??= {};
+      options.runners.workflows[value.slice(0, separator)] = parseRunnerLabels(value.slice(separator + 1), '--runner-workflow');
+    }
     else if (arg === '--decisions') options.decisionFile = argv[++index];
     else if (arg === '--help' || arg === '-h') options.help = true;
     else fail('argument', `Unknown argument: ${arg}`);
@@ -166,14 +182,51 @@ export function parseInstallArguments(argv) {
     fail('branch_count', 'The branch count must match the number of branch values');
   }
   if (options.profile === PROFILE_NAME) options.profile = PROFILE_ID;
+  if (options.runners) validateRunners(options.runners);
   return options;
 }
 
+export function parseRunnerLabels(value, flag = '--runner') {
+  if (typeof value !== 'string' || !value.trim()) fail('argument', `${flag} requires comma-separated runner labels`);
+  return value.split(',').map((label) => label.trim()).filter(Boolean);
+}
+
+/** Merges explicit runner choices over the stored ones; per-workflow overrides accumulate. */
+export function mergeRunners(stored, explicit) {
+  if (!explicit) return stored;
+  const merged = {
+    ...(explicit.default ?? stored?.default ? { default: explicit.default ?? stored.default } : {}),
+  };
+  const workflows = { ...(stored?.workflows ?? {}), ...(explicit.workflows ?? {}) };
+  if (Object.keys(workflows).length > 0) merged.workflows = workflows;
+  return merged;
+}
+
+const YAML_RESERVED_SCALARS = new Set(['y', 'n', 'yes', 'no', 'true', 'false', 'on', 'off', 'null']);
+
+/** Renders runner labels as a `runs-on` value: one label as plain scalar, several as flow sequence. */
+export function renderRunsOn(labels) {
+  const scalars = labels.map((label) => (
+    /^[A-Za-z][A-Za-z0-9._-]*$/u.test(label) && !YAML_RESERVED_SCALARS.has(label.toLowerCase())
+      ? label
+      : JSON.stringify(label)
+  ));
+  return scalars.length === 1 ? scalars[0] : `[${scalars.join(', ')}]`;
+}
+
+// Only exact `{{key}}` tokens are replaced, so GitHub `${{ expr }}` expressions stay untouched.
 function render(source, values) {
   return Object.entries(values).reduce(
     (text, [key, value]) => text.replaceAll(`{{${key}}}`, String(value)),
     source
   );
+}
+
+function runnerValues(runners) {
+  return Object.fromEntries(RUNNER_WORKFLOWS.map((workflow) => [
+    `runner:${workflow}`,
+    renderRunsOn(runnerLabelsFor(runners, workflow)),
+  ]));
 }
 
 function operationsFromCatalog(repoRoot, config, baselines = {}) {
@@ -194,8 +247,12 @@ function operationsFromCatalog(repoRoot, config, baselines = {}) {
       reviewModel: config.modelDefaults.review,
       projectOwner: config.extensions?.['board-sync']?.owner ?? '',
       projectNumber: config.extensions?.['board-sync']?.number ?? '',
+      ...runnerValues(config.runners),
     });
     assertNotInterrupted();
+    if (rendered.includes('{{runner:')) {
+      fail('catalog_render', `Unresolved runner placeholder in ${sourcePath}`);
+    }
     if (target.includes('{{agent}}')) {
       fail('catalog_render', 'Unresolved agent placeholder in companion target catalog');
     }
@@ -439,6 +496,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           ...Object.fromEntries(Object.keys(options.explicitModels ?? {}).map((flow) => [flow, options.models[flow]])),
         },
         deploymentBranches: options.branches ?? existing.deploymentBranches,
+        runners: mergeRunners(existing.runners, options.runners ?? undefined),
         extensions: options.boardSync
           ? buildHeroesConfig({
               repository: existing.repository,
@@ -460,6 +518,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
         boardSync: options.boardSync,
         board: options.board,
         reviewBaseline,
+        runners: options.runners ?? undefined,
         allowProjectPlaceholder: Boolean(projectCreation),
       });
   const fileDecisions = options.decisionFile ? parseJsonFile(path.resolve(options.decisionFile)) : {};

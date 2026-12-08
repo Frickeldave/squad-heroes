@@ -5,6 +5,7 @@ import {
   STATUS_OPTION_NAMES,
   STATUS_OPTIONS,
   buildHeroesConfig,
+  runnerLabelsFor,
   validateDeploymentBranches,
   validateHeroesConfig,
 } from '../src/config.mjs';
@@ -90,4 +91,29 @@ test('companion scripts embed the same fixed status names as the installer const
 test('the eight status option names are one fixed constant in order', () => {
   assert.deepEqual([...STATUS_OPTION_NAMES],
     ['Backlog', 'Needs Research', 'Ready to Implement', 'In Progress', 'In Review', 'Blocked', 'Done', 'Cancelled']);
+});
+
+test('runner mapping accepts label arrays and per-workflow overrides win over the default', () => {
+  const runners = { default: ['self-hosted', 'linux'], workflows: { 'heroes-ci': ['self-hosted', 'large'] } };
+  assert.deepEqual(validateHeroesConfig({ ...valid(), runners }).runners, runners);
+  assert.deepEqual(runnerLabelsFor(runners, 'heroes-ci'), ['self-hosted', 'large']);
+  assert.deepEqual(runnerLabelsFor(runners, 'heroes-configure'), ['self-hosted', 'linux']);
+  assert.deepEqual(runnerLabelsFor(undefined, 'heroes-ci'), ['ubuntu-latest']);
+  assert.equal('runners' in valid(), false);
+});
+
+test('invalid runner mappings are rejected with a clear message', () => {
+  for (const [runners, message] of [
+    [['self-hosted'], /runners must be an object/u],
+    [{ labels: ['x'] }, /Unknown runners key: labels/u],
+    [{ default: [] }, /runners\.default must be an array of 1 to 10/u],
+    [{ default: 'self-hosted' }, /runners\.default must be an array/u],
+    [{ default: ['self hosted'] }, /invalid runner label: "self hosted"/u],
+    [{ default: ['a', 'A'] }, /duplicate runner labels/u],
+    [{ workflows: ['x'] }, /runners\.workflows must map/u],
+    [{ workflows: { 'heroes-unknown': ['x'] } }, /Unknown workflow in runners\.workflows: heroes-unknown/u],
+    [{ workflows: { 'heroes-ci': ['x', 7] } }, /runners\.workflows\.heroes-ci contains an invalid runner label/u],
+  ]) {
+    assert.throws(() => validateHeroesConfig({ ...valid(), runners }), message);
+  }
 });

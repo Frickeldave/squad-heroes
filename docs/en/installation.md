@@ -109,6 +109,7 @@ Every wizard question has a switch. In the wizard a switch skips its question; w
 | Repository | `--repository owner/name` |
 | Branches finished work is merged into | `--deployment-branches N`, `--deployment-branch-1 ..` |
 | Model per workflow | `--model-reqeng`, `--model-work`, `--model-review` |
+| Runner labels (optional, asked on the first run only; default `ubuntu-latest`) | `--runner LABEL[,LABEL...]`, per workflow `--runner-workflow WORKFLOW=LABEL[,LABEL...]` (repeatable), see [Configuration](configuration.md#runners) |
 | Board sync y/N | `--board-sync` / `--no-board-sync` (aliases `--enable-board-sync`, `--disable-board-sync`) |
 | Use an existing Project | `--project-number N` |
 | Create a Project | `--create-project --project-title TITLE` |

@@ -257,6 +257,63 @@ test('missing Project scope stops before any wizard prompt or menu', async () =>
   ]);
 });
 
+test('runner switches set the mapping without a prompt and reject invalid values', () => {
+  const parsed = parseInstallArguments([
+    '--runner', 'self-hosted, linux',
+    '--runner-workflow', 'heroes-ci=self-hosted,large',
+    '--runner-workflow', 'heroes-configure=small',
+  ]);
+  assert.deepEqual(parsed.runners, {
+    default: ['self-hosted', 'linux'],
+    workflows: { 'heroes-ci': ['self-hosted', 'large'], 'heroes-configure': ['small'] },
+  });
+  assert.equal(parseInstallArguments([]).runners, null);
+  assert.throws(() => parseInstallArguments(['--runner']), /--runner requires comma-separated runner labels/u);
+  assert.throws(() => parseInstallArguments(['--runner-workflow', 'heroes-ci']), /WORKFLOW=LABEL/u);
+  assert.throws(() => parseInstallArguments(['--runner-workflow', 'heroes-nope=x']), /Unknown workflow in runners\.workflows: heroes-nope/u);
+  assert.throws(() => parseInstallArguments(['--runner', 'bad label']), /invalid runner label/u);
+});
+
+test('wizard asks for runners once and skips the question when a mapping is stored', async () => {
+  const run = async (existing, answers) => {
+    const asked = [];
+    const completed = await completeInteractiveOptions(parseInstallArguments([
+      '--repository', 'owner/repository', '--profile', '001', '--language', 'en',
+      '--deployment-branches', '1', '--deployment-branch-1', 'main',
+      '--model-reqeng', 'mai-code-2', '--model-work', 'claude-sonnet-5.5', '--model-review', 'gpt-6.1-terra',
+      '--disable-board-sync',
+    ]), existing, async (label, fallback) => {
+      asked.push(label);
+      return answers[label] ?? fallback;
+    }, async (label, choices) => choices[0], {
+      spawn(command, args) {
+        if (args[0] === 'auth') return commandResult("- Token scopes: 'repo', 'project'\n");
+        if (command === 'copilot') return { status: 1, stdout: '', stderr: '' };
+        if (args[0] === 'api' && args[1] === 'user') return commandResult('octocat\n');
+        if (args[0] === 'api' && args[1].startsWith('repos/')) return commandResult('{"pull":true,"push":true}\n');
+        if (args[0] === 'project' && args[1] === 'list') return commandResult('{"projects":[]}\n');
+        return commandResult();
+      },
+    });
+    return { asked, runners: completed.runners };
+  };
+  const first = await run(null, {
+    'Runner labels for all Heroes workflows (comma-separated, e.g. self-hosted,linux)': 'self-hosted,linux',
+    'Set different runners for individual workflows (y/N)': 'y',
+    'Runner labels for heroes-ci (comma-separated)': 'self-hosted,large',
+  });
+  assert.deepEqual(first.runners, { default: ['self-hosted', 'linux'], workflows: { 'heroes-ci': ['self-hosted', 'large'] } });
+  assert.equal(first.asked.filter((label) => label.startsWith('Runner labels for heroes-')).length, 9);
+  const defaults = await run(null, {});
+  assert.deepEqual(defaults.runners, { default: ['ubuntu-latest'] });
+  const later = await run({ runners: first.runners, language: 'en' }, {});
+  assert.equal(later.runners, null);
+  assert.ok(!later.asked.some((label) => /runner/iu.test(label)));
+  await assert.rejects(() => run(null, {
+    'Runner labels for all Heroes workflows (comma-separated, e.g. self-hosted,linux)': 'bad label',
+  }), /Invalid runner setting/u);
+});
+
 test('explicit full flags with board off preflight and ask no further question', async () => {
   const parsed = parseInstallArguments([
     '--repository', 'owner/repository',
@@ -268,6 +325,7 @@ test('explicit full flags with board off preflight and ask no further question',
     '--model-work', 'claude-sonnet-5.5',
     '--model-review', 'gpt-6.1-terra',
     '--disable-board-sync',
+    '--runner', 'ubuntu-latest',
   ]);
   const events = [];
   const completed = await completeInteractiveOptions(parsed, null, async (label, fallback) => {

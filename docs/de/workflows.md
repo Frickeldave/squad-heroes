@@ -18,9 +18,12 @@ Der Companion verteilt neun strikt getrennte Consumer-Vorlagen (Marker-Abschnitt
   - **Nur Organisations-Projects, optional:** Ein Webhook-Relay (Organisations-Webhook oder GitHub App auf `projects_v2_item`, Aktion `edited`, mit `changes.field_value.from/to`) kann den Workflow per `repository_dispatch` (`event_type: heroes-project-status-changed`, Nutzdaten in `client_payload`) sofort anstoßen; das Script wertet dann nur das genannte Issue aus. Heroes liefert kein Relay mit, und dieser Weg ist nicht live getestet. Ohne Relay (und für User-Projects immer) gilt das Polling.
   - Der Status-Sync-Workflow `heroes-sync-project-board.yml` ist unverändert: Labels beeinflussen den Status nie, und der Label-Sync schreibt keinen Status; Label-Änderungen mit dem `GITHUB_TOKEN` lösen keinen Workflow aus (keine Schleife). `start-reqeng` setzt `go:needs-research` weiterhin selbst und idempotent; beide Wege führen zum gleichen Ergebnis. Beim Freigeben setzt Tony `go:yes` zuerst oder im selben Aufruf, in dem er `go:needs-research`/`go:no` entfernt (`gh issue edit --add-label go:yes --remove-label go:needs-research`); mit `go:yes` am Issue lässt der Sync das Issue ohnehin in Ruhe.
 
-Alle Vorlagen laufen auf `ubuntu-latest` mit Minimalpermissions. Owner,
-Repository, Project, Runner, Status, Branches, Badge-Quellen und Release-Linie
-sind keine Defaults.
+Alle Vorlagen laufen mit Minimalpermissions. Owner, Repository, Project,
+Status, Branches, Badge-Quellen und Release-Linie sind keine Defaults.
+
+### Runner
+
+Die Vorlagen enthalten kein festes `runs-on`, sondern je Job den Platzhalter `{{runner:<workflow>}}` (z. B. `{{runner:heroes-ci}}` für beide Jobs von `heroes-ci.yml`). Der Installer rendert ihn aus `runners` in `.squad/heroes.json` (siehe [Konfiguration](konfiguration.md#runner)): ein Override für den Workflow schlägt `runners.default`; ohne beides steht dort `ubuntu-latest`. Ein Label wird als einfacher Wert gerendert (`runs-on: ubuntu-latest`), mehrere als Flow-Array (`runs-on: [self-hosted, linux]`). Ohne `runners` sind die gerenderten Workflows byte-identisch zur Fassung mit festem `ubuntu-latest`. GitHub-Ausdrücke `${{ … }}` bleiben unverändert.
 
 ## Veraltete Squad-Workflows
 

@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   default-go-label:
-    runs-on: ubuntu-latest
+    runs-on: {{runner:heroes-issue-defaults}}
     steps:
       - uses: actions/checkout@v4
       - name: Add go:no when the issue has no go:* label

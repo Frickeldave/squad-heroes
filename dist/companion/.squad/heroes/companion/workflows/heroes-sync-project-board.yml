@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   sync:
-    runs-on: ubuntu-latest
+    runs-on: {{runner:heroes-sync-project-board}}
     if: ${{ vars.HEROES_BOARD_SYNC == 'enabled' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && github.event.pull_request.base.ref == '{{integrationBranch}}')) }}
     steps:
       - uses: actions/checkout@v4

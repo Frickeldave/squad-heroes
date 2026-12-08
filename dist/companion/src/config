@@ -26,9 +26,23 @@ export const STATUS_OPTIONS = Object.freeze({
 });
 export const STATUS_OPTION_NAMES = Object.freeze(Object.values(STATUS_OPTIONS));
 export const FLOWS = Object.freeze(['reqeng', 'work', 'review']);
+export const DEFAULT_RUNNER = 'ubuntu-latest';
+export const RUNNER_WORKFLOWS = Object.freeze([
+  'heroes-ci',
+  'heroes-configure',
+  'heroes-go-label-sync',
+  'heroes-issue-defaults',
+  'heroes-label-enforce',
+  'heroes-pr-target-guard',
+  'heroes-release-label',
+  'heroes-sync-project-board',
+  'heroes-update-badges',
+]);
+const RUNNER_LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/u;
+const MAX_RUNNER_LABELS = 10;
 const ALLOWED_TOP_LEVEL = new Set([
   'schemaVersion', 'product', 'profile', 'deploymentBranches', 'language', 'modelDefaults',
-  'repository', 'managed', 'recovery', 'extensions', 'reviewBaseline',
+  'repository', 'managed', 'recovery', 'extensions', 'reviewBaseline', 'runners',
 ]);
 
 export function validateHeroesConfig(config, { allowProjectPlaceholder = false } = {}) {
@@ -60,6 +74,7 @@ export function validateHeroesConfig(config, { allowProjectPlaceholder = false }
       (typeof config.reviewBaseline !== 'string' || !/^[0-9a-f]{40,64}$/u.test(config.reviewBaseline))) {
     fail('review_baseline', 'reviewBaseline must be an immutable commit ID');
   }
+  if (config.runners !== undefined) validateRunners(config.runners);
   if (!config.recovery || typeof config.recovery.planVersion !== 'number') {
     fail('recovery', 'recovery.planVersion is required');
   }
@@ -95,6 +110,47 @@ export function validateHeroesConfig(config, { allowProjectPlaceholder = false }
   return config;
 }
 
+function validateRunnerLabels(labels, where) {
+  if (!Array.isArray(labels) || labels.length < 1 || labels.length > MAX_RUNNER_LABELS) {
+    fail('runners', `${where} must be an array of 1 to ${MAX_RUNNER_LABELS} runner labels`);
+  }
+  for (const label of labels) {
+    if (typeof label !== 'string' || !RUNNER_LABEL.test(label)) {
+      fail('runners', `${where} contains an invalid runner label: ${JSON.stringify(label)} (allowed: letters, digits, ".", "_", "-"; max. 100 characters)`);
+    }
+  }
+  if (new Set(labels.map((label) => label.toLowerCase())).size !== labels.length) {
+    fail('runners', `${where} contains duplicate runner labels`);
+  }
+}
+
+export function validateRunners(runners) {
+  if (!runners || typeof runners !== 'object' || Array.isArray(runners)) {
+    fail('runners', 'runners must be an object with optional "default" and "workflows" keys');
+  }
+  for (const key of Object.keys(runners)) {
+    if (!['default', 'workflows'].includes(key)) fail('runners', `Unknown runners key: ${key}`);
+  }
+  if (runners.default !== undefined) validateRunnerLabels(runners.default, 'runners.default');
+  if (runners.workflows !== undefined) {
+    if (!runners.workflows || typeof runners.workflows !== 'object' || Array.isArray(runners.workflows)) {
+      fail('runners', 'runners.workflows must map workflow names to runner label arrays');
+    }
+    for (const [workflow, labels] of Object.entries(runners.workflows)) {
+      if (!RUNNER_WORKFLOWS.includes(workflow)) {
+        fail('runners', `Unknown workflow in runners.workflows: ${workflow} (known: ${RUNNER_WORKFLOWS.join(', ')})`);
+      }
+      validateRunnerLabels(labels, `runners.workflows.${workflow}`);
+    }
+  }
+  return runners;
+}
+
+/** Labels for one workflow: per-workflow override, then default, then GitHub-hosted. */
+export function runnerLabelsFor(runners, workflow) {
+  return runners?.workflows?.[workflow] ?? runners?.default ?? [DEFAULT_RUNNER];
+}
+
 export function validateDeploymentBranches(branches) {
   if (!Array.isArray(branches) || branches.length < 1 || branches.length > 3) {
     fail('deployment_branches', 'deploymentBranches must contain one, two or three branches');
@@ -120,6 +176,7 @@ export function buildHeroesConfig({
   boardSync = false,
   board = {},
   reviewBaseline,
+  runners,
   allowProjectPlaceholder = false,
 }) {
   const config = {
@@ -143,6 +200,7 @@ export function buildHeroesConfig({
       },
     } : {},
     ...(reviewBaseline ? { reviewBaseline } : {}),
+    ...(runners ? { runners } : {}),
   };
   if (allowProjectPlaceholder && config.extensions['board-sync']) {
     return validateHeroesConfig(config, { allowProjectPlaceholder: true });

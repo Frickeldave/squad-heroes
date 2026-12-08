@@ -102,8 +102,8 @@ test('consumer workflow set is separate and least-privileged', () => {
   assert.ok(workflows.find(({ target }) => target.endsWith('heroes-sync-project-board.yml')).extension);
   assert.equal(workflows.find(({ target }) => target.endsWith('heroes-go-label-sync.yml')).extension, 'board-sync');
   const sources = workflows.map(({ source }) => readFileSync(path.join(root, source), 'utf8'));
-  assert.ok(sources.every((source) => source.includes('ubuntu-latest')));
-  assert.ok(!sources.some((source) => source.includes('[self-hosted, craft]')));
+  assert.ok(sources.every((source) => /runs-on: \{\{runner:heroes-[a-z-]+\}\}/u.test(source)));
+  assert.ok(!sources.some((source) => /runs-on: (?!\{\{runner:)/u.test(source)));
 });
 
 test('documentation has parallel chapters and concise localized README entry points', () => {

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { applyPlan, buildInstallPlan } from '../src/installer.mjs';
+import { RUNNER_WORKFLOWS } from '../src/config.mjs';
 import { cleanup, commandResult, fixture, write } from './helpers.mjs';
 
 const injected = {
@@ -135,6 +136,84 @@ test('all five rendered workflow contracts keep separation and least privilege',
     assert.match(badges, /contents: write/u);
     assert.match(badges, /\[skip ci\]/u);
     assert.match(badges, /START_SHA/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+function renderedWorkflows(root, extra = {}) {
+  const plan = buildInstallPlan(root, options({
+    adaptProject: true,
+    boardSync: true,
+    board: { owner: 'owner', number: '7' },
+    ...extra,
+  }), injected);
+  return Object.fromEntries(plan.operations
+    .filter(({ target }) => /^\.github\/workflows\/heroes-[a-z-]+\.yml$/u.test(target))
+    .map(({ target, rendered }) => [path.basename(target, '.yml'), rendered]));
+}
+
+const runsOnLines = (text) => text.split('\n').filter((line) => /^\s*runs-on:/u.test(line)).map((line) => line.trim());
+
+test('workflow sources contain no fixed runs-on, only their own runner placeholder', () => {
+  const directory = path.resolve('.squad/heroes/companion/workflows');
+  const files = readdirSync(directory).filter((file) => file.endsWith('.yml'));
+  assert.deepEqual(files.map((file) => path.basename(file, '.yml')).sort(), [...RUNNER_WORKFLOWS].sort());
+  let jobs = 0;
+  for (const file of files) {
+    const lines = runsOnLines(readFileSync(path.join(directory, file), 'utf8'));
+    assert.ok(lines.length > 0, file);
+    for (const line of lines) assert.equal(line, `runs-on: {{runner:${path.basename(file, '.yml')}}}`, file);
+    jobs += lines.length;
+  }
+  assert.equal(jobs, 10);
+});
+
+test('runner labels render default and per-workflow override; no config stays ubuntu-latest', () => {
+  const root = fixture();
+  try {
+    const plain = renderedWorkflows(root);
+    assert.equal(Object.keys(plain).length, RUNNER_WORKFLOWS.length);
+    for (const [workflow, text] of Object.entries(plain)) {
+      assert.doesNotMatch(text, /\{\{runner:/u, workflow);
+      for (const line of runsOnLines(text)) assert.equal(line, 'runs-on: ubuntu-latest', workflow);
+    }
+    assert.equal(Object.values(plain).flatMap(runsOnLines).length, 10);
+    assert.match(plain['heroes-ci'], /\$\{\{ github\./u);
+
+    const configured = renderedWorkflows(root, {
+      runners: { default: ['self-hosted', 'linux'], workflows: { 'heroes-ci': ['self-hosted', 'large'] } },
+    });
+    for (const [workflow, text] of Object.entries(configured)) {
+      const expected = workflow === 'heroes-ci' ? 'runs-on: [self-hosted, large]' : 'runs-on: [self-hosted, linux]';
+      for (const line of runsOnLines(text)) assert.equal(line, expected, workflow);
+      // Only the runs-on lines may differ from the unconfigured rendering.
+      assert.equal(text.replaceAll(/runs-on: .*$/gmu, 'runs-on: ubuntu-latest'), plain[workflow], workflow);
+    }
+    assert.equal(runsOnLines(configured['heroes-ci']).length, 2);
+
+    const single = renderedWorkflows(root, { runners: { default: ['ubuntu-latest'] } });
+    assert.deepEqual(single, plain);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('runner mapping persists in heroes.json and later runs reuse it without flags', () => {
+  const root = fixture();
+  try {
+    const runners = { default: ['self-hosted', 'linux'] };
+    applyPlan(root, buildInstallPlan(root, options({ runners }), injected), {}, injected);
+    const stored = JSON.parse(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'));
+    assert.deepEqual(stored.runners, runners);
+    const again = buildInstallPlan(root, options(), injected);
+    assert.ok(again.operations.every(({ action }) => action === 'noop'));
+    const ci = again.operations.find(({ target }) => target === '.github/workflows/heroes-ci.yml');
+    assert.match(ci.rendered, /runs-on: \[self-hosted, linux\]/u);
+
+    const override = buildInstallPlan(root, options({ runners: { workflows: { 'heroes-ci': ['large'] } } }), injected);
+    assert.deepEqual(override.config.runners, { default: ['self-hosted', 'linux'], workflows: { 'heroes-ci': ['large'] } });
+    assert.match(override.operations.find(({ target }) => target === '.github/workflows/heroes-ci.yml').rendered, /runs-on: large$/mu);
   } finally {
     cleanup(root);
   }

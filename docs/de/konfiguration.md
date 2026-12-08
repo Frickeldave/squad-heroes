@@ -2,7 +2,7 @@
 
 ## State
 
-`.squad/heroes.json` ist die einzige Companion-Metadaten-Datei. Schema v1 enthält den unveränderlichen Profilwert `001`, Repository, Branches, Sprache, Flow-Modelle, Ownership, Extensions und Recovery. Unbekannte Schlüssel, Werte oder Typfehler stoppen fail-closed.
+`.squad/heroes.json` ist die einzige Companion-Metadaten-Datei. Schema v1 enthält den unveränderlichen Profilwert `001`, Repository, Branches, Sprache, Flow-Modelle, optionale Runner, Ownership, Extensions und Recovery. Unbekannte Schlüssel, Werte oder Typfehler stoppen fail-closed.
 
 `reviewBaseline` ist optional und wird nie abgefragt: Neuinstallationen haben keinen Wert, ein gespeicherter Wert bleibt bei Updates erhalten, und die versteckte Option `--review-baseline SHA` setzt ihn (vollständige lokale Commit-ID, ersetzt den Startpunkt von Reviews). Ohne ihn umfasst ein Review nur, was der Pull Request gegenüber seinem Ziel-Branch ändert. `start-review --baseline SHA` überschreibt ihn für einen einzelnen Lauf.
 
@@ -33,6 +33,23 @@ Der Companion löst jedes Modell gegen den autorisierten Katalog auf und übergi
 ## Deployment-Branches
 
 Deployment-Branches sind die Branches, in die fertige Arbeit gemergt wird (z. B. nur `main`, oder `dev` und `main`). CI, Badge-Updates und der optionale Board-Sync laufen genau für diese Branches, und ein gemergter Pull Request in den Integrations-Branch setzt das Issue von `In Progress` auf `In Review`. Der **erste** Name ist der Integrations-Branch: Basis neuer Issue-Branches und Ziel der Draft-PRs der Flows sowie einziges Merge-Ziel, das den Status-Sync auslöst (`HEROES_SYNC_BASE_BRANCH`); jede weitere Stufe nimmt per PR-Target-Guard nur PRs aus der vorherigen Stufe an. Erlaubt sind exakt ein bis drei Namen. Nicht-interaktiv gehören `--deployment-branches 1|2|3` und passend viele `--deployment-branch-N`-Argumente zusammen. Namen werden weder normalisiert noch geraten und erscheinen in State und vier Workflows (CI, PR-Target-Guard, Board-Sync, Badges).
+
+## Runner
+
+`runners` legt fest, auf welchem Runner die `heroes-*`-Workflows laufen. Der Schlüssel ist optional; ohne ihn laufen alle Workflows auf `ubuntu-latest`.
+
+```json
+"runners": {
+  "default": ["self-hosted", "linux"],
+  "workflows": { "heroes-ci": ["self-hosted", "large"] }
+}
+```
+
+- `default`: Labels für alle Heroes-Workflows.
+- `workflows`: Labels je Workflow (Dateiname ohne `.yml`); schlägt `default`. Erlaubt sind `heroes-ci`, `heroes-configure`, `heroes-go-label-sync`, `heroes-issue-defaults`, `heroes-label-enforce`, `heroes-pr-target-guard`, `heroes-release-label`, `heroes-sync-project-board`, `heroes-update-badges`.
+- Jeder Wert ist ein Array aus 1 bis 10 eindeutigen Labels aus Buchstaben, Ziffern, `.`, `_` und `-` (höchstens 100 Zeichen). Ein Job braucht einen Runner mit allen Labels. Ungültige Werte stoppen Installer und State-Prüfung mit einer Meldung, die Schlüssel und Wert nennt.
+
+Der Wizard fragt beim ersten Lauf einmal nach den Labels für alle Workflows (Vorgabe `ubuntu-latest`) und optional nach abweichenden Labels je Workflow; die Antwort landet in `.squad/heroes.json`. Folgeläufe fragen nicht erneut; eine bestehende Installation ohne `runners` wird beim nächsten Wizard-Lauf einmal gefragt (die Vorgabe `ubuntu-latest` ändert keinen Workflow). Nicht-interaktiv setzen `--runner LABEL[,LABEL...]` (`default`) und wiederholbar `--runner-workflow WORKFLOW=LABEL[,LABEL...]` die Zuordnung; ein Folgelauf mit Schaltern ersetzt `default` und ergänzt bzw. ersetzt die genannten Workflows, andere gespeicherte Overrides bleiben. Zum Ändern `.squad/heroes.json` bearbeiten oder den Installer mit diesen Schaltern erneut ausführen. Siehe [Workflows](workflows.md#runner).
 
 ## Prompt-Layer
 

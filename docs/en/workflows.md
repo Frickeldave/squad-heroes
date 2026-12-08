@@ -18,8 +18,12 @@ The companion distributes nine strictly separate consumer templates (marker sect
   - **Organization Projects only, optional:** a webhook relay (organization webhook or GitHub App on `projects_v2_item`, action `edited`, with `changes.field_value.from/to`) can trigger the workflow immediately via `repository_dispatch` (`event_type: heroes-project-status-changed`, payload in `client_payload`); the script then evaluates only the named issue. Heroes ships no relay and this path is not tested live. Without a relay (and for user Projects always) polling applies.
   - The status sync workflow `heroes-sync-project-board.yml` is unchanged: labels never influence the status, and the label sync writes no status; label edits made with the `GITHUB_TOKEN` do not trigger workflows (no loop). `start-reqeng` still sets `go:needs-research` itself and idempotently; both paths reach the same result. When approving, Tony sets `go:yes` first or in the same call that removes `go:needs-research`/`go:no` (`gh issue edit --add-label go:yes --remove-label go:needs-research`); with `go:yes` on the issue the sync leaves it alone anyway.
 
-All use `ubuntu-latest` and least privilege. Owner, repository, Project, runner,
-statuses, branches, badge sources and release line are not defaults.
+All use least privilege. Owner, repository, Project, statuses, branches, badge
+sources and release line are not defaults.
+
+### Runners
+
+The templates contain no fixed `runs-on`; each job has the placeholder `{{runner:<workflow>}}` (for example `{{runner:heroes-ci}}` for both jobs of `heroes-ci.yml`). The installer renders it from `runners` in `.squad/heroes.json` (see [Configuration](configuration.md#runners)): an override for the workflow wins over `runners.default`; without either it is `ubuntu-latest`. One label renders as a plain value (`runs-on: ubuntu-latest`), several as a flow array (`runs-on: [self-hosted, linux]`). Without `runners` the rendered workflows are byte-identical to the version with a fixed `ubuntu-latest`. GitHub expressions `${{ … }}` stay unchanged.
 
 ## Obsolete Squad workflows
 

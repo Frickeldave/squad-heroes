@@ -16,7 +16,7 @@ concurrency:
 jobs:
   pr-check:
     if: ${{ github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' }}
-    runs-on: ubuntu-latest
+    runs-on: {{runner:heroes-ci}}
     steps:
       - name: Require a closing issue reference
         env:
@@ -28,7 +28,7 @@ jobs:
           fi
 
   validate:
-    runs-on: ubuntu-latest
+    runs-on: {{runner:heroes-ci}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   labels:
-    runs-on: ubuntu-latest
+    runs-on: {{runner:heroes-configure}}
     steps:
       - uses: actions/checkout@v4
       - name: Validate roster and synchronize member labels

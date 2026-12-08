@@ -372,63 +372,63 @@
       "source": ".squad/heroes/companion/workflows/heroes-ci.yml",
       "target": ".squad/heroes/companion/workflows/heroes-ci.yml",
       "owner": "companion",
-      "sha256": "8d7c9b4983b2ae07a7e4326a55dc10024721f9220b5211185fc4952bf02358fb"
+      "sha256": "13817e1fafba69451da6c38efcb14bc00d71098669cc7b56aa3bedc1d742c6df"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-configure.yml",
       "source": ".squad/heroes/companion/workflows/heroes-configure.yml",
       "target": ".squad/heroes/companion/workflows/heroes-configure.yml",
       "owner": "companion",
-      "sha256": "98a7569556157e94ba14b870cebc1b5c93f7c674b96b25ea1ca4b18c2ee9f120"
+      "sha256": "9a5cf73d82d175efda947561521227b42018fb3b629a0e600e4cd7d5bd6cf24b"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-go-label-sync.yml",
       "source": ".squad/heroes/companion/workflows/heroes-go-label-sync.yml",
       "target": ".squad/heroes/companion/workflows/heroes-go-label-sync.yml",
       "owner": "companion",
-      "sha256": "8357a1643f9fc3613b3dc75603da2a19a124dbce6886991e90e8d0a05b6e4071"
+      "sha256": "e37a5ff53e466180e3cc0196e92d2de655adf694852b4875d2dc4da06ebb9229"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-issue-defaults.yml",
       "source": ".squad/heroes/companion/workflows/heroes-issue-defaults.yml",
       "target": ".squad/heroes/companion/workflows/heroes-issue-defaults.yml",
       "owner": "companion",
-      "sha256": "f3c1a64f0a86bb7e5716a4d7b006a122db826a3d5a01569a22b28ce9a137b25e"
+      "sha256": "b3205a14036c1b471dafa5ce21e47334e7f5b2b3eb58a3467ad84d53512fc1f6"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-label-enforce.yml",
       "source": ".squad/heroes/companion/workflows/heroes-label-enforce.yml",
       "target": ".squad/heroes/companion/workflows/heroes-label-enforce.yml",
       "owner": "companion",
-      "sha256": "b5705179457dfceb30c2e4e860618032d4c3a993072df3df1efa01c77453ad15"
+      "sha256": "c0a468159a70c29bb9b9d2811cab80e1cfa1c97a8d835b8f95f7ccb09962e3c4"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-pr-target-guard.yml",
       "source": ".squad/heroes/companion/workflows/heroes-pr-target-guard.yml",
       "target": ".squad/heroes/companion/workflows/heroes-pr-target-guard.yml",
       "owner": "companion",
-      "sha256": "bc7468796002f581591383520a7bcf8642940e200a8e8005f8e594b93c592629"
+      "sha256": "026aeb7aeb5ba9e5ee3157ed3ec2069a41d9349442fd39e58048b22272614a18"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-release-label.yml",
       "source": ".squad/heroes/companion/workflows/heroes-release-label.yml",
       "target": ".squad/heroes/companion/workflows/heroes-release-label.yml",
       "owner": "companion",
-      "sha256": "ff930e9462c5696cdbb4a7e63c48d0c4a1dfff691e5880df87c88fb371260ff8"
+      "sha256": "be935021cb5fe0e18328d7939694bbb7471690d5496d2fb7713ded6a3c72bb14"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-sync-project-board.yml",
       "source": ".squad/heroes/companion/workflows/heroes-sync-project-board.yml",
       "target": ".squad/heroes/companion/workflows/heroes-sync-project-board.yml",
       "owner": "companion",
-      "sha256": "18cb0f8d327e624a6386d0c07035a2605ee7c4334068e0071f3b595d14338d73"
+      "sha256": "1e744c7ae99bb81edb72db91a637c54e7da54e679b43c54530434c76603a52ca"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-update-badges.yml",
       "source": ".squad/heroes/companion/workflows/heroes-update-badges.yml",
       "target": ".squad/heroes/companion/workflows/heroes-update-badges.yml",
       "owner": "companion",
-      "sha256": "762fb6b5dd27473739649c8b595a9a101556421ceb79b1d5da5be2ff60be4679"
+      "sha256": "414a2cb0f7badcfc679233855bf48a7870d5cc214b7e569cad87cfb60b1f70b1"
     },
     {
       "id": ".squad:heroes:obsolete-workflows.json",

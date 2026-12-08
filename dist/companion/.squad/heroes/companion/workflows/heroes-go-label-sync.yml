@@ -50,7 +50,7 @@ concurrency:
 
 jobs:
   sync:
-    runs-on: ubuntu-latest
+    runs-on: {{runner:heroes-go-label-sync}}
     timeout-minutes: 10
     # Cheap early exits (no runner minutes beyond the skipped job): sync disabled, Dependabot actor, and for issue events: pull request
     # comment, issue not open, or go:yes already present (Tony's approval is never touched).

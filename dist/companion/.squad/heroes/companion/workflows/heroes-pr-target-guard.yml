@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   guard:
-    runs-on: ubuntu-latest
+    runs-on: {{runner:heroes-pr-target-guard}}
     steps:
       - name: Check the PR target
         env:

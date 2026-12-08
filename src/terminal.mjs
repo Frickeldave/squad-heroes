@@ -132,7 +132,7 @@ export class TerminalSession {
   }
 }
 
-const SECTION_KEYS = new Set(['profile', 'auth', 'models', 'project', 'plan', 'conflict', 'apply']);
+const SECTION_KEYS = new Set(['profile', 'auth', 'models', 'runners', 'project', 'plan', 'conflict', 'apply']);
 export const WELCOME_ART_ROWS = [
   '.........wWWWWwwwWW...........',
   '.......wWWWWWWWWWWw...........',

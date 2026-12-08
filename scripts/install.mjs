@@ -6,6 +6,7 @@ import {
   buildInstallPlan,
   machinePlan,
   parseInstallArguments,
+  parseRunnerLabels,
   printPlan,
   projectManualInstructions,
   manualTodo,
@@ -27,7 +28,9 @@ import {
   resolveBoardProject,
 } from '../src/preflight.mjs';
 import { resolveLanguage, translate } from '../src/messages.mjs';
-import { PROFILE_ID, PROFILE_NAME } from '../src/config.mjs';
+import {
+  DEFAULT_RUNNER, PROFILE_ID, PROFILE_NAME, RUNNER_WORKFLOWS, validateRunners,
+} from '../src/config.mjs';
 import { emitKeypressEvents } from 'node:readline';
 import {
   TerminalSession,
@@ -131,6 +134,12 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
     }
   }
   options.reviewBaseline = assertReviewBaseline(resolve(options.target ?? process.cwd()), options.reviewBaseline, injected);
+
+  // Asked once: a stored runner mapping or any --runner switch skips the question.
+  if (!options.runners && !existing?.runners) {
+    showInstallerSection(terminal, language, 'runners');
+    options.runners = await askRunners(language, ask, terminal);
+  }
 
   if (!options.boardSync && !options.boardSyncExplicit) {
     const current = existing?.extensions?.['board-sync'];
@@ -289,6 +298,34 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
     // installer plan, so no token expression or value enters local state.
   }
   return options;
+}
+
+async function askRunners(language, ask, terminal) {
+  const labels = async (label, fallback) => {
+    const answer = await ask(label, fallback.join(','));
+    assertNotInterrupted(terminal);
+    try {
+      return parseRunnerLabels(answer || fallback.join(','));
+    } catch {
+      throw localizedFailure(translate(language, 'runner_invalid', { value: answer }).text);
+    }
+  };
+  const runners = { default: await labels(wizardText(language, 'runner_default_prompt'), [DEFAULT_RUNNER]) };
+  const override = (await ask(wizardText(language, 'runner_override_prompt'), 'N')).toLowerCase();
+  assertNotInterrupted(terminal);
+  if (['y', 'yes', 'j', 'ja'].includes(override)) {
+    const workflows = {};
+    for (const workflow of RUNNER_WORKFLOWS) {
+      const selected = await labels(translate(language, 'runner_workflow_prompt', { workflow }).text, runners.default);
+      if (selected.join(',') !== runners.default.join(',')) workflows[workflow] = selected;
+    }
+    if (Object.keys(workflows).length > 0) runners.workflows = workflows;
+  }
+  try {
+    return validateRunners(runners);
+  } catch (error) {
+    throw localizedFailure(translate(language, 'runner_invalid', { value: error.message }).text);
+  }
 }
 
 export function supportsArrowKeyPicker({ input = process.stdin, output = process.stdout } = {}) {
@@ -566,6 +603,7 @@ async function wizard(options) {
 // Messages of these errors name the switch to fix, so they stay visible.
 const FLAG_ERROR_CODES = new Set([
   'argument', 'branch_count', 'decisions', 'profile_missing', 'branches_missing', 'project_create_flags', 'project_ambiguous',
+  'runners',
 ]);
 
 export async function main() {

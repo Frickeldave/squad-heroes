@@ -6,7 +6,10 @@
 - Ausführbare Plugin-Hooks oder Plugin-Writes außerhalb `.squad/`.
 - Automatische Copilot-, MCP-, Provider- oder Paketmanager-Installation.
 - Projektspezifische Owner, Boards, Branches, Secrets, Runner, Produkte,
-  Datenbanken oder Deployments als Defaults.
+  Datenbanken oder Deployments als Defaults (Runner-Labels konfiguriert der
+  Consumer in `.squad/heroes.json`; Default bleibt `ubuntu-latest`).
+- Runner-Zuordnung für Workflows außerhalb von `heroes-*` (etwa `squad-*`) oder
+  Bereitstellung bzw. Registrierung von Self-hosted Runnern.
 - Blinde 1:1-Kopie oder Runtime-Abhängigkeit vom Referenzbaum.
 - README-Ganzdatei-Generierung oder automatische Labelwahl.
 - Commit/Push/Deploy durch `versionbump`.

@@ -2,7 +2,7 @@
 
 ## State
 
-`.squad/heroes.json` is the sole Companion metadata file. Schema v1 contains the immutable profile value `001`, repository, branches, language, flow models, ownership, extensions, and recovery data. Unknown keys, values, or types fail closed.
+`.squad/heroes.json` is the sole Companion metadata file. Schema v1 contains the immutable profile value `001`, repository, branches, language, flow models, optional runners, ownership, extensions, and recovery data. Unknown keys, values, or types fail closed.
 
 `reviewBaseline` is optional and never prompted: new installations have none, a stored value is preserved on updates, and the hidden `--review-baseline SHA` option sets it (a full local commit ID that replaces the starting point of reviews). Without it, a review covers only what the pull request changes compared to its target branch. `start-review --baseline SHA` overrides it for a single run.
 
@@ -33,6 +33,23 @@ The Companion resolves each model against the authorized catalog and passes the 
 ## Deployment branches
 
 Deployment branches are the branches that finished work is merged into (for example only `main`, or `dev` and `main`). CI, badge updates and the optional board sync run for exactly these branches, and a merged pull request into the integration branch moves its issue from `In Progress` to `In Review`. The **first** name is the integration branch: base of new issue branches, target of the draft PRs of the flows and the only merge target that triggers the status sync (`HEROES_SYNC_BASE_BRANCH`); via the PR target guard, each further stage accepts PRs only from the previous stage. Exactly one to three names are valid. Noninteractive mode requires `--deployment-branches 1|2|3` and the matching `--deployment-branch-N` arguments. Names are not normalized or guessed and render into state and four workflows (CI, PR target guard, board sync, badges).
+
+## Runners
+
+`runners` sets the runner for the `heroes-*` workflows. The key is optional; without it every workflow runs on `ubuntu-latest`.
+
+```json
+"runners": {
+  "default": ["self-hosted", "linux"],
+  "workflows": { "heroes-ci": ["self-hosted", "large"] }
+}
+```
+
+- `default`: labels for all Heroes workflows.
+- `workflows`: labels per workflow (file name without `.yml`); wins over `default`. Allowed are `heroes-ci`, `heroes-configure`, `heroes-go-label-sync`, `heroes-issue-defaults`, `heroes-label-enforce`, `heroes-pr-target-guard`, `heroes-release-label`, `heroes-sync-project-board`, `heroes-update-badges`.
+- Each value is an array of 1 to 10 unique labels made of letters, digits, `.`, `_` and `-` (at most 100 characters). A job needs a runner that has all labels. Invalid values stop the installer and the state check with a message naming key and value.
+
+On the first run the wizard asks once for the labels of all workflows (default `ubuntu-latest`) and optionally for different labels per workflow; the answer is stored in `.squad/heroes.json`. Later runs do not ask again; an existing installation without `runners` is asked once on the next wizard run (the default `ubuntu-latest` changes no workflow). Non-interactively, `--runner LABEL[,LABEL...]` (`default`) and the repeatable `--runner-workflow WORKFLOW=LABEL[,LABEL...]` set the mapping; a later run with switches replaces `default` and adds or replaces the named workflows, other stored overrides stay. To change it, edit `.squad/heroes.json` or run the installer again with these switches. See [Workflows](workflows.md#runners).
 
 ## Prompt layers
 
