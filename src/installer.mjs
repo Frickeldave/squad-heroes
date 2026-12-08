@@ -323,7 +323,7 @@ function addProfileOperations(config, baselines = {}) {
     operations.push({
       id: `history-${agent.id}`,
       target: `.squad/agents/${agent.id}/history.md`,
-      rendered: 'Installed by squad-heroes.\n',
+      rendered: `${translate(config.language, 'history_installed').text}\n`,
       appendId: `<!-- squad-heroes:history:v${VERSION} -->`,
       owner: 'companion',
       mode: 'append-only',

@@ -1637,6 +1637,58 @@ test('copilot instructions customizing layer is seeded once, auto-loadable and r
   }
 });
 
+test('every language-selected text target installs in the configured language only', () => {
+  const catalog = parseJsonFile(path.join(productRoot, '.squad/heroes/companion-targets.json'));
+  const selected = catalog.targets.filter(({ source, extension }) => source.includes('{{language}}') && !extension);
+  const sourceLines = (source, language) => new Set(readFileSync(path.join(productRoot, source.replaceAll('{{language}}', language)), 'utf8')
+    .split('\n').filter((line) => line.trim() && !line.includes('{{')));
+  const installed = {};
+  for (const language of ['de', 'en']) {
+    const root = fixture();
+    try {
+      applyPlan(root, buildInstallPlan(root, { ...options, language }, injected), {}, injected);
+      const read = (target) => readFileSync(path.join(root, target), 'utf8');
+      installed[language] = Object.fromEntries(selected.map(({ target }) => [target, new Set(read(target).split('\n'))]));
+      assert.ok(read('.squad/agents/tony/history.md').includes(translate(language, 'history_installed').text), language);
+      assert.match(read('.github/workflows/heroes-pr-target-guard.yml'), new RegExp(`HEROES_LANGUAGE: '${language}'`, 'u'));
+    } finally {
+      cleanup(root);
+    }
+  }
+  for (const { id, source, target } of selected) {
+    const lines = { de: sourceLines(source, 'de'), en: sourceLines(source, 'en') };
+    for (const [language, other] of [['de', 'en'], ['en', 'de']]) {
+      const own = [...lines[language]].filter((line) => !lines[other].has(line));
+      const foreign = [...lines[other]].filter((line) => !lines[language].has(line));
+      assert.ok(own.length > 0, `${id}: ${language} source has no language-specific line`);
+      assert.ok(own.every((line) => installed[language][target].has(line)), `${id} (${language}) misses ${language} content`);
+      assert.ok(!foreign.some((line) => installed[language][target].has(line)), `${id} (${language}) contains ${other} content`);
+    }
+  }
+});
+
+test('switching the language updates Heroes-owned text but never a seeded consumer layer', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, { ...options, language: 'en' }, injected), {}, injected);
+    const layer = '.github/prompts/addon-layers/common.md';
+    const seeded = readFileSync(path.join(root, layer), 'utf8');
+    const german = { ...options, language: 'de' };
+    assert.deepEqual(buildInstallPlan(root, german, injected).conflicts.map(({ target }) => target), ['.squad/heroes.json']);
+    const plan = buildInstallPlan(root, { ...german, decisions: { '.squad/heroes.json': 'use' } }, injected);
+    assert.equal(plan.conflicts.length, 0);
+    assert.equal(plan.operations.find(({ target }) => target === layer).seedUpdate, true);
+    applyPlan(root, plan, {}, injected);
+    const read = (target) => readFileSync(path.join(root, target), 'utf8');
+    assert.equal(read(layer), seeded);
+    assert.match(read('.squad/routing.md'), /^\| Architektur und Reviews \| Tony \|$/mu);
+    assert.match(read('.github/ISSUE_TEMPLATE/standard.yaml'), /^ {6}label: Akzeptanzkriterien$/mu);
+    assert.match(read('.github/PR_REQUIREMENTS.md'), /^# Anforderungen an Pull Requests$/mu);
+  } finally {
+    cleanup(root);
+  }
+});
+
 test('a changed Heroes seed and a former whole-file baseline produce a notice, never an overwrite', () => {
   const root = fixture();
   try {
@@ -1689,7 +1741,7 @@ test('marker files keep all consumer content outside the Heroes block under ever
       applyPlan(root, buildInstallPlan(root, { ...options, decisions }, injected), {}, injected);
 
       const installedReadme = readFileSync(path.join(root, 'README.md'), 'utf8');
-      const badges = readFileSync(path.join(productRoot, '.squad/heroes/companion/readme-badges.md'), 'utf8');
+      const badges = readFileSync(path.join(productRoot, '.squad/heroes/companion/readme-badges.en.md'), 'utf8');
       assert.equal(installedReadme, `# Consumer project\n\n${badges}\nProject description.\n\n## Status\n\nStable.\n`);
       for (const [target, content] of Object.entries(local)) {
         const installed = readFileSync(path.join(root, target), 'utf8');

@@ -35,6 +35,25 @@ for (const target of catalog.targets) {
       throw new Error(`skill ${source} needs front matter name: ${skill} and a description`);
     }
   }
+  assertLanguageSelection(target);
+}
+
+// User-facing text targets follow the configured language: their source carries {{language}} with distinct de and en
+// variants, or the entry states why it is language-independent.
+function assertLanguageSelection(target) {
+  const userFacing = target.target.endsWith('.md') || target.target.startsWith('.github/ISSUE_TEMPLATE/');
+  const selected = target.source.includes('{{language}}');
+  if (target.languageIndependent !== undefined) {
+    if (typeof target.languageIndependent !== 'string' || !target.languageIndependent.trim()) {
+      throw new Error(`languageIndependent for ${target.id} needs a reason`);
+    }
+    if (selected) throw new Error(`${target.id} is language-selected and must not be marked languageIndependent`);
+    return;
+  }
+  if (!userFacing) return;
+  if (!selected) throw new Error(`user-facing target ${target.target} (${target.id}) needs a {{language}} source or a languageIndependent reason`);
+  const [de, en] = ['de', 'en'].map((language) => readFileSync(path.join(root, target.source.replaceAll('{{language}}', language)), 'utf8'));
+  if (de === en) throw new Error(`${target.id} has identical de and en sources`);
 }
 for (const { id } of profile.agents) {
   const layer = catalog.targets.find(({ target }) => target === `.squad/agents/${id}/customizing.md`);

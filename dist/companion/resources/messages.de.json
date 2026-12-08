@@ -47,6 +47,7 @@
   "plan_merge_managed": "Zusammenführen: lokale Inhalte erhalten und nur den markierten Abschnitt ergänzen oder ersetzen.",
   "plan_merge_package": "Zusammenführen: verwaltete Skriptbefehle aktualisieren, fehlendes name/version ergänzen (nie überschreiben) und andere Package-Inhalte erhalten.",
   "plan_append_history": "Anfügen: vorhandene Historie erhalten und einen Eintrag hinzufügen.",
+  "history_installed": "Von squad-heroes installiert.",
   "plan_update_review": "Aktualisieren: eingehende geprüfte Fassung verwenden.",
   "plan_preserve_local": "Zusammenführen: lokale Inhalte außerhalb des verwalteten Abschnitts erhalten.",
   "plan_review_file": "Vor Wahl der eingehenden Fassung vorhandene Datei prüfen.",

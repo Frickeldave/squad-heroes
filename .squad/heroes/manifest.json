@@ -113,33 +113,61 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "989e60718ac17480f6453ba8aa31f5cf4e31fedc17e636b83f4bd81953234c5e"
+      "sha256": "27cc66674582f730bb26509838e56e6a42d3bf409a5aa468fc28cedc390f2f2c"
     },
     {
-      "id": ".squad:heroes:companion:addon-layers:common.md",
-      "source": ".squad/heroes/companion/addon-layers/common.md",
-      "target": ".squad/heroes/companion/addon-layers/common.md",
+      "id": ".squad:heroes:companion:addon-layers:common.de.md",
+      "source": ".squad/heroes/companion/addon-layers/common.de.md",
+      "target": ".squad/heroes/companion/addon-layers/common.de.md",
+      "owner": "companion",
+      "sha256": "3e77afb0d4e5a9bda0343969497a8f6e55dbfc4d5145d271c751049d92365c8d"
+    },
+    {
+      "id": ".squad:heroes:companion:addon-layers:common.en.md",
+      "source": ".squad/heroes/companion/addon-layers/common.en.md",
+      "target": ".squad/heroes/companion/addon-layers/common.en.md",
       "owner": "companion",
       "sha256": "fa1477dfcf89f1ebf33187598b959ef39705a3bd87ba0ffce514c609efc06b83"
     },
     {
-      "id": ".squad:heroes:companion:addon-layers:startreqeng.md",
-      "source": ".squad/heroes/companion/addon-layers/startreqeng.md",
-      "target": ".squad/heroes/companion/addon-layers/startreqeng.md",
+      "id": ".squad:heroes:companion:addon-layers:startreqeng.de.md",
+      "source": ".squad/heroes/companion/addon-layers/startreqeng.de.md",
+      "target": ".squad/heroes/companion/addon-layers/startreqeng.de.md",
+      "owner": "companion",
+      "sha256": "a0cc0941eddf7faa3ef4c27a7b434fa847293d990a89fd871911a9f14049e9db"
+    },
+    {
+      "id": ".squad:heroes:companion:addon-layers:startreqeng.en.md",
+      "source": ".squad/heroes/companion/addon-layers/startreqeng.en.md",
+      "target": ".squad/heroes/companion/addon-layers/startreqeng.en.md",
       "owner": "companion",
       "sha256": "b94511a4150d6bb0791383bc3b2a4e99bd8c3ff84d41aea8735703582284a433"
     },
     {
-      "id": ".squad:heroes:companion:addon-layers:startreview.md",
-      "source": ".squad/heroes/companion/addon-layers/startreview.md",
-      "target": ".squad/heroes/companion/addon-layers/startreview.md",
+      "id": ".squad:heroes:companion:addon-layers:startreview.de.md",
+      "source": ".squad/heroes/companion/addon-layers/startreview.de.md",
+      "target": ".squad/heroes/companion/addon-layers/startreview.de.md",
+      "owner": "companion",
+      "sha256": "9939ff4d105c7a7a56dd2e7415f7da01c088353cdef516f59089aac85cbf5204"
+    },
+    {
+      "id": ".squad:heroes:companion:addon-layers:startreview.en.md",
+      "source": ".squad/heroes/companion/addon-layers/startreview.en.md",
+      "target": ".squad/heroes/companion/addon-layers/startreview.en.md",
       "owner": "companion",
       "sha256": "6d7dc8128315719a5b75494c7e72d96e8cd4a94596ee3cb458717763d123227d"
     },
     {
-      "id": ".squad:heroes:companion:addon-layers:startwork.md",
-      "source": ".squad/heroes/companion/addon-layers/startwork.md",
-      "target": ".squad/heroes/companion/addon-layers/startwork.md",
+      "id": ".squad:heroes:companion:addon-layers:startwork.de.md",
+      "source": ".squad/heroes/companion/addon-layers/startwork.de.md",
+      "target": ".squad/heroes/companion/addon-layers/startwork.de.md",
+      "owner": "companion",
+      "sha256": "cd43b50aafdfa18ba1d3eb20df5fffa0443df500f7e8fb33c799c2c98da46240"
+    },
+    {
+      "id": ".squad:heroes:companion:addon-layers:startwork.en.md",
+      "source": ".squad/heroes/companion/addon-layers/startwork.en.md",
+      "target": ".squad/heroes/companion/addon-layers/startwork.en.md",
       "owner": "companion",
       "sha256": "7d0cab7cbfaa44683ee27bd62c4b7377e7f4ef4b9d7e3477a757d7d6fbeee11d"
     },
@@ -284,9 +312,16 @@
       "sha256": "e32282fc99ff1aa707e9f53e98a8115fbe56ebd1c367007e88572c7ddb88f2bc"
     },
     {
-      "id": ".squad:heroes:companion:issue-template-standard.yaml",
-      "source": ".squad/heroes/companion/issue-template-standard.yaml",
-      "target": ".squad/heroes/companion/issue-template-standard.yaml",
+      "id": ".squad:heroes:companion:issue-template-standard.de.yaml",
+      "source": ".squad/heroes/companion/issue-template-standard.de.yaml",
+      "target": ".squad/heroes/companion/issue-template-standard.de.yaml",
+      "owner": "companion",
+      "sha256": "0c87200655e364cc6e782dfa4fc5de1fed5cfc8489c9d91853e491c45faec299"
+    },
+    {
+      "id": ".squad:heroes:companion:issue-template-standard.en.yaml",
+      "source": ".squad/heroes/companion/issue-template-standard.en.yaml",
+      "target": ".squad/heroes/companion/issue-template-standard.en.yaml",
       "owner": "companion",
       "sha256": "c7f48640551c96cf1028ece2364e688917c6a1521ab45235ec94809bd20c85d7"
     },
@@ -319,16 +354,30 @@
       "sha256": "d0d3cf6503d2cbd4a087d24807daea968178e387b5a3bb2f25ec1c45b7cc3aa5"
     },
     {
-      "id": ".squad:heroes:companion:readme-badges.md",
-      "source": ".squad/heroes/companion/readme-badges.md",
-      "target": ".squad/heroes/companion/readme-badges.md",
+      "id": ".squad:heroes:companion:readme-badges.de.md",
+      "source": ".squad/heroes/companion/readme-badges.de.md",
+      "target": ".squad/heroes/companion/readme-badges.de.md",
+      "owner": "companion",
+      "sha256": "3d3d937cf23ee5d164fc8824b5a37287bce04d283d15708b3a16f807fc634211"
+    },
+    {
+      "id": ".squad:heroes:companion:readme-badges.en.md",
+      "source": ".squad/heroes/companion/readme-badges.en.md",
+      "target": ".squad/heroes/companion/readme-badges.en.md",
       "owner": "companion",
       "sha256": "f29781a71dc066848c509b7a72135da3f43789ee5ade4092e8c10ab7dbd703dc"
     },
     {
-      "id": ".squad:heroes:companion:routing.md",
-      "source": ".squad/heroes/companion/routing.md",
-      "target": ".squad/heroes/companion/routing.md",
+      "id": ".squad:heroes:companion:routing.de.md",
+      "source": ".squad/heroes/companion/routing.de.md",
+      "target": ".squad/heroes/companion/routing.de.md",
+      "owner": "companion",
+      "sha256": "ebac47f8c4a72cc4e17725c2c53c4b7c300e3f7bc3bd19062f85e7b27520e276"
+    },
+    {
+      "id": ".squad:heroes:companion:routing.en.md",
+      "source": ".squad/heroes/companion/routing.en.md",
+      "target": ".squad/heroes/companion/routing.en.md",
       "owner": "companion",
       "sha256": "c9f8a32d9eee2ce51caa7fdb8b04197cdc82e8cd7dce4ba150b6b7b7f9067bb0"
     },
@@ -480,11 +529,18 @@
       "sha256": "dbfea51e6a8a3995e3bfc39260315fe4cadd8735b3b223fb12372b9912597ee0"
     },
     {
-      "id": ".squad:heroes:companion:team.md",
-      "source": ".squad/heroes/companion/team.md",
-      "target": ".squad/heroes/companion/team.md",
+      "id": ".squad:heroes:companion:team.de.md",
+      "source": ".squad/heroes/companion/team.de.md",
+      "target": ".squad/heroes/companion/team.de.md",
       "owner": "companion",
       "sha256": "2cc414666631982b3514ee044897f2c8b22f752022e75900fc9226c9e35084a1"
+    },
+    {
+      "id": ".squad:heroes:companion:team.en.md",
+      "source": ".squad/heroes/companion/team.en.md",
+      "target": ".squad/heroes/companion/team.en.md",
+      "owner": "companion",
+      "sha256": "6b00b988e20dda827c543d9067dff7ec84e2819952c4a9c08e8750b49c19814c"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-ci.yml",
@@ -526,7 +582,7 @@
       "source": ".squad/heroes/companion/workflows/heroes-pr-target-guard.yml",
       "target": ".squad/heroes/companion/workflows/heroes-pr-target-guard.yml",
       "owner": "companion",
-      "sha256": "026aeb7aeb5ba9e5ee3157ed3ec2069a41d9349442fd39e58048b22272614a18"
+      "sha256": "631b373b22d0da97f12f3c4eaba6828ad77dd1346595b671e0ec5e3a9c33a0d1"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-release-label.yml",

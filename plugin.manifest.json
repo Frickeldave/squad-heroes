@@ -94,23 +94,43 @@
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/common.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/common.md",
+      "source": "dist/companion/.squad/heroes/companion/addon-layers/common.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/common.de.md",
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/startreqeng.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startreqeng.md",
+      "source": "dist/companion/.squad/heroes/companion/addon-layers/common.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/common.en.md",
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/startreview.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startreview.md",
+      "source": "dist/companion/.squad/heroes/companion/addon-layers/startreqeng.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startreqeng.de.md",
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/startwork.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startwork.md",
+      "source": "dist/companion/.squad/heroes/companion/addon-layers/startreqeng.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startreqeng.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/addon-layers/startreview.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startreview.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/addon-layers/startreview.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startreview.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/addon-layers/startwork.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startwork.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/addon-layers/startwork.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startwork.en.md",
       "type": "template"
     },
     {
@@ -214,8 +234,13 @@
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/issue-template-standard.yaml",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/issue-template-standard.yaml",
+      "source": "dist/companion/.squad/heroes/companion/issue-template-standard.de.yaml",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/issue-template-standard.de.yaml",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/issue-template-standard.en.yaml",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/issue-template-standard.en.yaml",
       "type": "template"
     },
     {
@@ -239,13 +264,23 @@
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/readme-badges.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/readme-badges.md",
+      "source": "dist/companion/.squad/heroes/companion/readme-badges.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/readme-badges.de.md",
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/routing.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/routing.md",
+      "source": "dist/companion/.squad/heroes/companion/readme-badges.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/readme-badges.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/routing.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/routing.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/routing.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/routing.en.md",
       "type": "template"
     },
     {
@@ -354,8 +389,13 @@
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/team.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/team.md",
+      "source": "dist/companion/.squad/heroes/companion/team.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/team.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/team.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/team.en.md",
       "type": "template"
     },
     {

@@ -47,6 +47,7 @@
   "plan_merge_managed": "Merge: preserve local content and add or replace only the marked section.",
   "plan_merge_package": "Merge: update managed script commands, add a missing name/version (never overwrite) and preserve unrelated package content.",
   "plan_append_history": "Append: retain the existing history and add one record.",
+  "history_installed": "Installed by squad-heroes.",
   "plan_update_review": "Update: use the incoming reviewed version.",
   "plan_preserve_local": "Merge: preserve local content outside the managed section.",
   "plan_review_file": "Review the existing file before choosing the incoming version.",
