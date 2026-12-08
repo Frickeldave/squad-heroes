@@ -231,3 +231,35 @@ test('every gh call of the installer uses the resolved host: GITHUB_SERVER_URL, 
     assert.equal(readFileSync(path.join(invalid.root, 'gh.log'), 'utf8'), '');
   } finally { cleanup(invalid.root); }
 });
+
+test('CLI end to end: fresh install, consumer edits to README, addon and layers survive re-runs, unchanged re-run is a no-op', () => {
+  const { root, run } = workspace();
+  const tracked = ['README.md', '.github/prompts/addon.config.json', '.github/prompts/addon-layers/startwork.md', '.squad/agents/bruce/customizing.md'];
+  const snapshot = () => Object.fromEntries(tracked.map((file) => [file, readFileSync(path.join(root, file), 'utf8')]));
+  try {
+    writeFileSync(path.join(root, 'README.md'), '# Consumer project\n\nProject description.\n\n## Status\n\nStable.\n');
+    const fresh = run('--no-board-sync', '--conflict-policy', 'merge', '--yes');
+    assert.equal(fresh.status, 0, fresh.stderr);
+    const installed = readFileSync(path.join(root, 'README.md'), 'utf8');
+    assert.match(installed, /^# Consumer project\n\n[^]*BEGIN GENERATED BADGES[^]*\nProject description\.\n\n## Status\n\nStable\.\n$/u);
+
+    const edits = {
+      'README.md': `${installed}\n## Consumer appendix\n`,
+      '.github/prompts/addon.config.json': '{\n  "schemaVersion": 1,\n  "flows": { "work": [".github/prompts/addon-layers/startwork.md"] }\n}\n',
+      '.github/prompts/addon-layers/startwork.md': '# Consumer rules\nAlways run the project linter.\n',
+      '.squad/agents/bruce/customizing.md': '# Bruce project layer\nDatabase: none.\n',
+    };
+    for (const [file, content] of Object.entries(edits)) writeFileSync(path.join(root, file), content);
+    for (const policy of ['heroes', 'merge']) {
+      const rerun = run('--no-board-sync', '--conflict-policy', policy, '--yes');
+      assert.equal(rerun.status, 0, rerun.stderr);
+      assert.deepEqual(snapshot(), edits, policy);
+    }
+
+    const before = readFileSync(path.join(root, '.squad/heroes.json'), 'utf8');
+    const unchanged = run('--no-board-sync', '--conflict-policy', 'cancel', '--yes');
+    assert.equal(unchanged.status, 0, unchanged.stderr);
+    assert.deepEqual(snapshot(), edits);
+    assert.equal(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'), before);
+  } finally { cleanup(root); }
+});

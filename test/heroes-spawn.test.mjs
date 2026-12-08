@@ -139,3 +139,18 @@ test('flows on Windows: no tmux probe, --notmux implied, launch stays in the for
   }
   assert.deepEqual([foreground.length, tmux.length], [1, 0]);
 });
+
+test('companion scripts start external commands only through the spawn helper; direct child_process is git-only', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const scripts = new URL('../.squad/heroes/companion/scripts/', import.meta.url);
+  const direct = [];
+  for (const name of readdirSync(scripts).filter((file) => file.endsWith('.mjs') && file !== 'heroes-spawn.mjs')) {
+    const source = readFileSync(new URL(name, scripts), 'utf8');
+    if (!/from 'node:child_process'/u.test(source)) continue;
+    direct.push(name);
+    const commands = [...source.matchAll(/\bspawn(?:Sync)?\(\s*([^,]+),/gu)].map(([, command]) => command.trim());
+    assert.ok(commands.length > 0, name);
+    assert.deepEqual([...new Set(commands)], ["'git'"], `${name} must use heroes-spawn.mjs for non-git commands`);
+  }
+  assert.deepEqual(direct.sort(), ['heroes-gh-host.mjs', 'update-badges.mjs']);
+});
