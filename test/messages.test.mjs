@@ -16,6 +16,15 @@ test('language priority is CLI then project config then locale', () => {
   assert.equal(resolveLanguage('de', 'invalid', 'fr_FR').language, 'de');
 });
 
+test('C/POSIX and unset locales fall back to English', () => {
+  for (const locale of ['C', 'POSIX', 'C.UTF-8', 'C.utf8', { LANG: 'C.UTF-8' }, { LC_ALL: 'C', LANG: 'de_DE.UTF-8' }, {}, '', null]) {
+    assert.deepEqual(resolveLanguage(null, null, locale), { language: 'en', source: 'locale' }, JSON.stringify(locale));
+  }
+  assert.equal(resolveLanguage('de', null, 'C.UTF-8').language, 'de');
+  assert.equal(resolveLanguage(null, 'de', 'C.UTF-8').language, 'de');
+  assert.throws(() => resolveLanguage(null, null, 'Ca_ES.UTF-8'), /Unsupported installer language/);
+});
+
 test('single-message fallback is explicit', () => {
   const result = translate('de', 'install_complete', { count: 2 });
   assert.equal(result.language, 'de');

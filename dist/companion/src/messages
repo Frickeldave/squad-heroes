@@ -12,6 +12,12 @@ export function supportedLanguage(value) {
   return normalized === 'de' || normalized === 'en' ? normalized : null;
 }
 
+// The C/POSIX locale (e.g. the C.UTF-8 default on CI runners) expresses no
+// language preference; its messages are English by definition.
+function isNeutralLocale(value) {
+  return /^(c|posix)([._@].*)?$/iu.test(String(value));
+}
+
 function localeValue(locale) {
   if (locale && typeof locale === 'object') {
     const candidate = ['LC_ALL', 'LC_MESSAGES', 'LANG', 'LANGUAGE']
@@ -30,6 +36,7 @@ export function resolveLanguage(cli, config, locale = process.env) {
     ['locale', localeValue(locale)],
   ]) {
     if (candidate === undefined || candidate === null || candidate === '') continue;
+    if (source === 'locale' && isNeutralLocale(candidate)) return { language: 'en', source };
     const candidates = String(candidate).split(':').filter(Boolean);
     const normalized = candidates.map(supportedLanguage);
     if (normalized.some((value) => value === null)) {
@@ -50,7 +57,7 @@ export function resolveLanguage(cli, config, locale = process.env) {
     }
     return { language: value, source };
   }
-  throw new Error('Installer language could not be determined. Pass --language de or --language en.');
+  return { language: 'en', source: 'locale' };
 }
 
 export function translate(language, id, values = {}) {

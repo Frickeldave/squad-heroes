@@ -34,7 +34,7 @@ Without any of these sources and with a github.com remote nothing changes. On En
 
 ## Installer language
 
-The exact priority is explicit `--language de|en` > the language in an existing `.squad/heroes.json` > normalized system locale (`LC_ALL`, then `LC_MESSAGES`, then `LANG`, then `LANGUAGE`). Only `de` and `en` are supported; locale forms such as `en_US.UTF-8` normalize only to `en`. Explicit and stored values must be exactly `de` or `en`. Unsupported or ambiguous values fail clearly. There is no silent language mix, partial translation, or English fallback. If no usable source exists, rerun with `--language de` or `--language en`. External Squad/GitHub CLI language is outside this product contract.
+The exact priority is explicit `--language de|en` > the language in an existing `.squad/heroes.json` > normalized system locale (`LC_ALL`, then `LC_MESSAGES`, then `LANG`, then `LANGUAGE`). Only `de` and `en` are supported; locale forms such as `en_US.UTF-8` normalize only to `en`. Explicit and stored values must be exactly `de` or `en`. The neutral `C`/`POSIX` locale (including `C.UTF-8`, the default on many CI runners) and a missing locale select English. Other unsupported or ambiguous values fail clearly. There is no silent language mix and no partial translation. If the locale is unsupported, rerun with `--language de` or `--language en`. External Squad/GitHub CLI language is outside this product contract.
 
 Help is not a special case: `--language de --help` and `--help --language de` produce German Companion help; the equivalent applies to `en`. Companion help never adopts the language of external `ls --help`, `gh help`, or similar output.
 
