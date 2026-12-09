@@ -214,6 +214,7 @@
   "labels_unreadable": "Labels in {repository} could not be checked ({reason}). Run the workflow once: gh workflow run heroes-configure.yml --repo {repository} (needs the push to main first), or use --no-labels to skip this step.",
   "model_family_resolved": "Model for {flow}: {spec} -> {model} (source: {source}).",
   "model_family_unresolved": "Warning: {spec} for {flow} cannot be resolved right now ({error}). The flows resolve it again at every start.",
+  "pr_template_duplicate": "Warning: GitHub uses only one pull request template. Heroes manages {managed}; also found: {paths}. Delete the duplicate in the project (the installer does not delete it).",
   "verify_complete": "Verification complete: the plan applies without conflicts; nothing was written.",
   "error_category_unexpected": "unexpected"
 }

@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   assertSquadCompatibility,
@@ -302,6 +302,38 @@ function addProfileOperations(config, baselines = {}) {
     });
   }
   return operations;
+}
+
+const PR_TEMPLATE = '.github/PULL_REQUEST_TEMPLATE.md';
+
+// GitHub picks one pull request template from the root, .github/ or docs/, matching the name
+// case-insensitively. Heroes manages the uppercase file; any other spelling is a duplicate the
+// project has to delete. The same file seen through a case-insensitive file system is skipped.
+export function prTemplateDuplicates(repoRoot) {
+  const managed = lstatSync(path.join(repoRoot, PR_TEMPLATE), { throwIfNoEntry: false });
+  const found = [];
+  for (const directory of ['', '.github', 'docs']) {
+    let entries;
+    try {
+      entries = readdirSync(path.join(repoRoot, directory));
+    } catch {
+      continue;
+    }
+    for (const name of entries) {
+      const relative = directory ? `${directory}/${name}` : name;
+      if (relative === PR_TEMPLATE || !/^pull_request_template(?:\.md)?$/iu.test(name)) continue;
+      const stat = lstatSync(path.join(repoRoot, relative));
+      if (managed && stat.ino === managed.ino && stat.dev === managed.dev) continue;
+      found.push(stat.isDirectory() ? `${relative}/` : relative);
+    }
+  }
+  return found.sort();
+}
+
+export function prTemplateWarningLines(plan, language) {
+  const duplicates = plan.prTemplateDuplicates ?? [];
+  if (duplicates.length === 0) return [];
+  return [translate(language, 'pr_template_duplicate', { managed: PR_TEMPLATE, paths: duplicates.join(', ') }).text];
 }
 
 export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
@@ -654,6 +686,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
     projectSchema,
     projectAdapt: projectAdapt && options.adaptProject === true,
     projectAdaptRequired: projectAdapt,
+    prTemplateDuplicates: prTemplateDuplicates(repoRoot),
   };
 }
 
@@ -1096,6 +1129,7 @@ export function printPlan(plan, language = 'en', { dryRun = false } = {}) {
     lines.push(translate(language, 'plan_seed_update', { paths: seedUpdates.join(', ') }).text);
   }
   lines.push(...obsoletePlanLines(plan, language, dryRun));
+  lines.push(...prTemplateWarningLines(plan, language));
   if (dryRun) {
     lines.push(translate(language, 'plan_dry_run_short', {
       add: additions.length,

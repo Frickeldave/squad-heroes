@@ -277,3 +277,25 @@ test('--verify without --dry-run after an install checks the plan and writes not
     assert.equal(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'), before);
   } finally { cleanup(root); }
 });
+
+test('a lowercase PR template next to the managed one is reported in plan and apply output, not deleted', () => {
+  const { root, run } = workspace();
+  try {
+    const fresh = run('--no-board-sync', '--conflict-policy', 'merge', '--yes');
+    assert.equal(fresh.status, 0, fresh.stderr);
+    assert.doesNotMatch(fresh.stdout, /only one pull request template/u);
+    const duplicate = path.join(root, '.github/pull_request_template.md');
+    writeFileSync(duplicate, '# Old template\n');
+    mkdirSync(path.join(root, 'docs/PULL_REQUEST_TEMPLATE'), { recursive: true });
+
+    const dry = run('--no-board-sync', '--dry-run');
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /Warning: GitHub uses only one pull request template\. Heroes manages \.github\/PULL_REQUEST_TEMPLATE\.md; also found: \.github\/pull_request_template\.md, docs\/PULL_REQUEST_TEMPLATE\//u);
+
+    const rerun = run('--no-board-sync', '--conflict-policy', 'merge', '--yes', '--language', 'de');
+    assert.equal(rerun.status, 0, rerun.stderr);
+    assert.equal(rerun.stdout.match(/Warnung: GitHub verwendet nur eine Pull-Request-Vorlage\.[^\n]*\.github\/pull_request_template\.md/gu)?.length, 2);
+    assert.equal(readFileSync(duplicate, 'utf8'), '# Old template\n');
+    assert.ok(existsSync(path.join(root, '.github/PULL_REQUEST_TEMPLATE.md')));
+  } finally { cleanup(root); }
+});

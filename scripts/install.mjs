@@ -12,6 +12,7 @@ import {
   manualTodo,
   describeSchemaChanges,
   POLICY_CHOICE,
+  prTemplateWarningLines,
   removedWorkflowLines,
 } from '../src/installer.mjs';
 import { HeroesError, INCOMPATIBLE_SQUAD_EXIT } from '../src/errors.mjs';
@@ -761,7 +762,10 @@ export async function main() {
       process.stdout.write(`${translate(plan.config.language, 'verify_complete').text}\n`);
     }
     if (!options.jsonPlan && writes) {
-      const removedLines = removedWorkflowLines(result.removed, plan.config.language);
+      const removedLines = [
+        ...removedWorkflowLines(result.removed, plan.config.language),
+        ...prTemplateWarningLines(plan, plan.config.language),
+      ];
       if (removedLines.length) process.stdout.write(`${removedLines.join('\n')}\n`);
       const message = translate(plan.config.language, 'apply_complete_result', { count: result.changed }).text;
       process.stdout.write(`${message}\n`);
