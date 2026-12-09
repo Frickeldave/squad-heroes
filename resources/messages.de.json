@@ -213,5 +213,7 @@
   "labels_partial": "Labels in {repository}: {created} angelegt, {existing} vorhanden; nicht anlegbar: {failed}. Workflow starten: gh workflow run heroes-configure.yml --repo {repository} (oder manuell anlegen).",
   "labels_unreadable": "Labels in {repository} konnten nicht geprüft werden ({reason}). Workflow einmal starten: gh workflow run heroes-configure.yml --repo {repository} (setzt den Push auf main voraus) oder diesen Schritt mit --no-labels überspringen.",
   "model_family_resolved": "Modell für {flow}: {spec} -> {model} (Quelle: {source}).",
-  "model_family_unresolved": "Warnung: {spec} für {flow} ist derzeit nicht auflösbar ({error}). Die Flows lösen es bei jedem Start neu auf."
+  "model_family_unresolved": "Warnung: {spec} für {flow} ist derzeit nicht auflösbar ({error}). Die Flows lösen es bei jedem Start neu auf.",
+  "verify_complete": "Prüfung abgeschlossen: Der Plan lässt sich ohne Konflikte anwenden; es wurde nichts geschrieben.",
+  "error_category_unexpected": "unerwartet"
 }

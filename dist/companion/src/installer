@@ -66,7 +66,7 @@ function safeTechnicalError(language, error) {
     return error.message;
   }
   return translate(language, 'technical_error_summary', {
-    category: error instanceof HeroesError ? error.code : 'unexpected',
+    category: error instanceof HeroesError ? error.code : translate(language, 'error_category_unexpected').text,
   }).text;
 }
 
@@ -676,7 +676,7 @@ export function applyPlan(
       }).text
     );
   }
-  if (verify || dryRun) return { changed: 0, plan: summarizePlan(plan.operations) };
+  if (verify || dryRun) return { changed: 0, removed: [], plan: summarizePlan(plan.operations) };
   if (plan.projectCreate && plan.projectCreate.approved !== true) {
     fail('project_create_approval', 'Project creation is visible and irreversible-ish. Review and explicitly approve the rendered plan before apply.');
   }

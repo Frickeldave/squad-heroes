@@ -213,5 +213,7 @@
   "labels_partial": "Labels in {repository}: {created} created, {existing} existed; could not create: {failed}. Run the workflow: gh workflow run heroes-configure.yml --repo {repository} (or create them manually).",
   "labels_unreadable": "Labels in {repository} could not be checked ({reason}). Run the workflow once: gh workflow run heroes-configure.yml --repo {repository} (needs the push to main first), or use --no-labels to skip this step.",
   "model_family_resolved": "Model for {flow}: {spec} -> {model} (source: {source}).",
-  "model_family_unresolved": "Warning: {spec} for {flow} cannot be resolved right now ({error}). The flows resolve it again at every start."
+  "model_family_unresolved": "Warning: {spec} for {flow} cannot be resolved right now ({error}). The flows resolve it again at every start.",
+  "verify_complete": "Verification complete: the plan applies without conflicts; nothing was written.",
+  "error_category_unexpected": "unexpected"
 }

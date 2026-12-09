@@ -698,6 +698,7 @@ export async function main() {
       });
     }
     if (options.jsonPlan) return;
+    const writes = !options.dryRun && !options.verify;
     let resolvedConflicts = false;
     if (plan.conflicts.length > 0 && !options.conflictPolicy && !supportsArrowKeyPicker()) {
       throw localizedFailure(translate(plan.config.language, 'conflict_policy_required', {
@@ -728,7 +729,7 @@ export async function main() {
         count: plan.conflicts.length,
       }).text);
     }
-    if (resolvedConflicts && !options.dryRun && !options.yes && supportsArrowKeyPicker()) {
+    if (resolvedConflicts && writes && !options.yes && supportsArrowKeyPicker()) {
       terminal.setLanguage(plan.config.language);
       const approval = (await question(
         terminal,
@@ -738,7 +739,7 @@ export async function main() {
         throw localizedFailure(wizardText(plan.config.language, 'resolved_plan_not_approved'));
       }
     }
-    if (plan.projectCreate && options.renderedProjectApprovalRequired && !options.dryRun) {
+    if (plan.projectCreate && options.renderedProjectApprovalRequired && writes) {
       terminal.setLanguage(plan.config.language);
       if (!options.yes) {
         const approval = (await question(
@@ -754,9 +755,12 @@ export async function main() {
       plan.projectCreate.approved = true;
     }
     assertNotInterrupted(terminal);
-    if (!options.dryRun) showInstallerSection(terminal, plan.config.language, 'apply');
+    if (writes) showInstallerSection(terminal, plan.config.language, 'apply');
     const result = applyPlan(repoRoot, plan, options, { terminalSession: terminal });
-    if (!options.jsonPlan && !options.dryRun) {
+    if (options.verify && !options.dryRun) {
+      process.stdout.write(`${translate(plan.config.language, 'verify_complete').text}\n`);
+    }
+    if (!options.jsonPlan && writes) {
       const removedLines = removedWorkflowLines(result.removed, plan.config.language);
       if (removedLines.length) process.stdout.write(`${removedLines.join('\n')}\n`);
       const message = translate(plan.config.language, 'apply_complete_result', { count: result.changed }).text;
@@ -816,7 +820,7 @@ export async function main() {
       !/^Unsupported installer language|^Ambiguous installer language|^Installer language/u.test(message)
     ) {
       message = translate(language, 'install_failed', {
-        category: error instanceof HeroesError ? error.code : 'unerwartet',
+        category: error instanceof HeroesError ? error.code : translate(language, 'error_category_unexpected').text,
       }).text;
     }
     process.stderr.write(`${message}\n`);

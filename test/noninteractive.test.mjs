@@ -263,3 +263,17 @@ test('CLI end to end: fresh install, consumer edits to README, addon and layers 
     assert.equal(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'), before);
   } finally { cleanup(root); }
 });
+
+test('--verify without --dry-run after an install checks the plan and writes nothing', () => {
+  const { root, run } = workspace();
+  try {
+    const fresh = run('--no-board-sync', '--conflict-policy', 'merge', '--yes');
+    assert.equal(fresh.status, 0, fresh.stderr);
+    const before = readFileSync(path.join(root, '.squad/heroes.json'), 'utf8');
+    const verify = run('--no-board-sync', '--verify');
+    assert.equal(verify.status, 0, verify.stderr);
+    assert.match(verify.stdout, /Verification complete: the plan applies without conflicts; nothing was written\./u);
+    assert.doesNotMatch(verify.stdout, /Installation complete/u);
+    assert.equal(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'), before);
+  } finally { cleanup(root); }
+});
