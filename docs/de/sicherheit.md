@@ -5,7 +5,7 @@
 - Squad besitzt nur `.squad/plugins/*`.
 - Das Plugin besitzt die Distribution unter `.squad/templates/squad-heroes/companion/`.
 - Der Companion besitzt nur explizit katalogisierte aktive Ziele.
-- Profilquellen gehören zu `.squad/001/`; aktive Agenten werden nach `.squad/agents/` materialisiert.
+- Profilquellen liegen nur im installierten Plugin (`.squad/templates/squad-heroes/`); aktive Agenten werden in der konfigurierten Sprache nach `.squad/agents/` materialisiert.
 - Prompt-Layer stammen ausschließlich aus `.github/prompts/addon.config.json`.
 
 Plugin-Befehle ändern keine aktiven Companion-Dateien. Der Companion ändert sein Plugin-Bundle nicht. Dieselbe Datei gehört nie zwei Ownern gleichzeitig.

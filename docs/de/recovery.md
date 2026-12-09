@@ -22,11 +22,11 @@ squad plugin verify
 
 Das stellt nur `.squad/templates/squad-heroes/companion/` wieder her. Root-`scripts/`, `.github/prompts/` und `.github/workflows/` werden davon nicht repariert; dafür den lokalen Companion getrennt im Dry-run und Apply ausführen.
 
-Konflikte in Profilquellen `.squad/001/` werden wie aktive Companion-Ziele behandelt. Wiederhergestellte Agenten müssen aus diesen Quellen erneut materialisiert werden; Skills sind gemeinsame Companion-Ziele unter `.github/skills/` und werden wie andere Heroes-Ganzdateien wiederhergestellt.
+Profilquellen liegen nur im installierten Plugin unter `.squad/templates/squad-heroes/companion/.squad/heroes/001/`. Wiederhergestellte Agenten-Charters entstehen durch einen erneuten Companion-Lauf; Skills sind gemeinsame Companion-Ziele unter `.github/skills/` und werden wie andere Heroes-Ganzdateien wiederhergestellt.
 
 ## Companion nicht aktiviert
 
-Symptom: Nach `squad plugin install` fehlen `.squad/agents/<name>/customizing.md`, `.github/instructions/customizing.instructions.md`, `.squad/heroes.json` und `.squad/001/`; `git status` zeigt nur Änderungen unter `.squad/plugins/` und `.squad/templates/squad-heroes/companion/`. Ursache: Der Plugin-Lifecycle kopiert nur die Distribution, der Companion wurde nicht ausgeführt. Kein Fehler im Installer.
+Symptom: Nach `squad plugin install` fehlen `.squad/agents/<name>/customizing.md`, `.github/instructions/customizing.instructions.md` und `.squad/heroes.json`; `git status` zeigt nur Änderungen unter `.squad/plugins/` und `.squad/templates/squad-heroes/companion/`. Ursache: Der Plugin-Lifecycle kopiert nur die Distribution, der Companion wurde nicht ausgeführt. Kein Fehler im Installer.
 
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" --dry-run

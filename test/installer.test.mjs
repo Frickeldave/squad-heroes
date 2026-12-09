@@ -1044,12 +1044,9 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     assert.ok(plan.operations.some((entry) => entry.target === 'scripts/start-work.mjs'));
     assert.ok(plan.operations.some((entry) => entry.target === 'scripts/check-release-label.mjs'));
     assert.ok(plan.operations.some((entry) => entry.target === '.squad/agents/clint/charter.md'));
-    assert.ok(plan.operations.some((entry) => entry.target === '.squad/001/profile.json'));
-    assert.ok(plan.operations.some((entry) => entry.target === '.squad/001/agents/tony.en.md'));
     assert.ok(plan.operations.some((entry) => entry.target === '.github/skills/humanizer/en-US.md'));
-    assert.equal(plan.operations.filter((entry) => entry.target.startsWith('.squad/001/skills/')).length, 0);
+    assert.equal(plan.operations.filter((entry) => entry.target.startsWith('.squad/001/')).length, 0);
     assert.equal(plan.operations.filter((entry) => entry.target === 'scripts/start-work.mjs').length, 1);
-    assert.equal(plan.operations.filter((entry) => entry.target.startsWith('.squad/001/scripts/')).length, 0);
     assert.ok(!plan.operations.some((entry) => entry.target.endsWith('heroes-sync-project-board.yml')));
     const result = applyPlan(root, plan, { dryRun: true }, injected);
     assert.equal(result.changed, 0);
@@ -1072,7 +1069,7 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     const output = writes.join('');
     assert.match(output, /scripts\/start-work\.mjs/u);
     assert.match(output, /\.github\/workflows\/heroes-ci\.yml/u);
-    assert.match(output, /Plan: 111 add/u);
+    assert.match(output, /Plan: 76 add/u);
     assert.match(output, /Dry run: .+; no changes/u);
     assert.equal((output.match(/^  - /gmu) ?? []).length, 0);
     assert.doesNotMatch(output, /\[\s*\n\s*\{/u);
@@ -1084,17 +1081,17 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
   }
 });
 
-test('installation materializes both languages and an identical second run is a no-op', () => {
+test('installation materializes only the configured language and an identical second run is a no-op', () => {
   const root = fixture();
   try {
     const first = buildInstallPlan(root, options, injected);
     const installed = applyPlan(root, first, {}, injected);
     assert.ok(installed.changed > 20);
-    assert.ok(existsSync(path.join(root, '.squad/agents/tony/charter.de.md')));
-    assert.ok(existsSync(path.join(root, '.squad/agents/tony/charter.en.md')));
-    assert.ok(existsSync(path.join(root, '.squad/001/profile.json')));
-    assert.ok(existsSync(path.join(root, '.squad/001/agents/tony/charter.en.md')) === false);
-    assert.ok(existsSync(path.join(root, '.squad/001/agents/tony.en.md')));
+    assert.equal(readFileSync(path.join(root, '.squad/agents/tony/charter.md'), 'utf8'),
+      readFileSync(path.join(productRoot, `.squad/heroes/001/agents/tony.${options.language}.md`), 'utf8'));
+    assert.equal(existsSync(path.join(root, '.squad/001')), false);
+    const pinned = first.operations.filter(({ target }) => /\.(?:de|en)\.md$/u.test(target));
+    assert.deepEqual(pinned.map(({ target }) => target), []);
     assert.ok(existsSync(path.join(root, '.github/skills/humanizer/en-US.md')));
     const installedScriptTargets = parseJsonFile(
       path.join(productRoot, '.squad/heroes/companion-targets.json')
@@ -1108,6 +1105,42 @@ test('installation materializes both languages and an identical second run is a 
     assert.equal(state.profile, '001');
     const rerun = applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
     assert.equal(rerun.changed, 0);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('upgrade from the side-by-side layout removes stock language copies and keeps edited ones', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+    const source = (relative) => readFileSync(path.join(productRoot, '.squad/heroes', relative), 'utf8');
+    const stock = {
+      '.squad/001/profile.json': source('001/profile.json'),
+      '.squad/001/agents/tony.de.md': source('001/agents/tony.de.md'),
+      '.squad/agents/tony/charter.de.md': source('001/agents/tony.de.md'),
+      '.squad/agents/tony/charter.en.md': source('001/agents/tony.en.md'),
+      '.github/prompts/startwork.de.md': source('prompts/startwork.de.md'),
+      '.github/prompts/startreview.en.md': source('prompts/startreview.en.md'),
+    };
+    for (const [target, content] of Object.entries(stock)) write(root, target, content);
+    write(root, '.squad/agents/pepper/charter.de.md', `${source('001/agents/pepper.de.md')}local note\n`);
+
+    const upgrade = buildInstallPlan(root, options, injected);
+    assert.equal(upgrade.conflicts.length, 0);
+    const retired = Object.fromEntries(upgrade.operations
+      .filter(({ obsolete }) => obsolete?.kind === 'retired')
+      .map(({ target, action }) => [target, action]));
+    assert.deepEqual(retired, {
+      ...Object.fromEntries(Object.keys(stock).map((target) => [target, 'remove'])),
+      '.squad/agents/pepper/charter.de.md': 'noop',
+    });
+    const applied = applyPlan(root, upgrade, {}, injected);
+    assert.equal(applied.removed.length, Object.keys(stock).length);
+    for (const target of Object.keys(stock)) assert.equal(existsSync(path.join(root, target)), false, target);
+    assert.equal(existsSync(path.join(root, '.squad/001')), false);
+    assert.equal(existsSync(path.join(root, '.squad/agents/pepper/charter.de.md')), true);
+    assert.equal(applyPlan(root, buildInstallPlan(root, options, injected), {}, injected).changed, 0);
   } finally {
     cleanup(root);
   }
@@ -1684,6 +1717,10 @@ test('switching the language updates Heroes-owned text but never a seeded consum
     assert.match(read('.squad/routing.md'), /^\| Architektur und Reviews \| Tony \|$/mu);
     assert.match(read('.github/ISSUE_TEMPLATE/standard.yaml'), /^ {6}label: Akzeptanzkriterien$/mu);
     assert.match(read('.github/PR_REQUIREMENTS.md'), /^# Anforderungen an Pull Requests$/mu);
+    const source = (relative) => readFileSync(path.join(productRoot, '.squad/heroes', relative), 'utf8');
+    assert.equal(read('.squad/agents/tony/charter.md'), source('001/agents/tony.de.md'));
+    assert.equal(read('.github/prompts/startwork.prompt.md'), source('prompts/startwork.de.md'));
+    assert.equal(existsSync(path.join(root, '.squad/agents/tony/charter.en.md')), false);
   } finally {
     cleanup(root);
   }

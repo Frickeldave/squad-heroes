@@ -54,7 +54,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-  Profil 001 liegt in der installierten Quelle `.squad/001/`: Profil, Agenten und Humanizer. Aktive Agent-Charters werden daraus nach `.squad/agents/` materialisiert; projektspezifische Anpassungen gehören in den einmalig angelegten Layer `.squad/agents/<name>/customizing.md`, projektweite Copilot-Anweisungen in `.github/instructions/customizing.instructions.md`. ReqEng, Work und Review bleiben eine gemeinsame Flow-Basis und werden nicht pro Typ dupliziert.
+  Profil 001 (Profil und Agenten) liegt nur in der installierten Plugin-Quelle `.squad/templates/squad-heroes/companion/.squad/heroes/001/` und wird nicht ins Projekt kopiert, ein Projektordner `.squad/001/` entsteht nicht. Der Installer schreibt daraus je Agent genau eine Charter in der konfigurierten Sprache nach `.squad/agents/<name>/charter.md`; projektspezifische Anpassungen gehören in den einmalig angelegten Layer `.squad/agents/<name>/customizing.md`, projektweite Copilot-Anweisungen in `.github/instructions/customizing.instructions.md`. ReqEng, Work und Review bleiben eine gemeinsame Flow-Basis und werden nicht pro Typ dupliziert.
 
 ## Verhalten
 

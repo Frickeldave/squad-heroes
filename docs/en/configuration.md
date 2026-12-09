@@ -10,7 +10,7 @@
 
 ## Profiles
 
-Profile 001 is displayed exactly as `001 Typescript developer project`. Its versioned local source is under `.squad/001/`; active agents are under `.squad/agents/`.
+Profile 001 is displayed exactly as `001 Typescript developer project`. Its source is in the installed plugin under `.squad/templates/squad-heroes/companion/.squad/heroes/001/`; active agents are under `.squad/agents/`.
 
 | Role | Agent |
 | --- | --- |
@@ -22,7 +22,7 @@ Profile 001 is displayed exactly as `001 Typescript developer project`. Its vers
 | Frontend engineer | Natasha |
 | DevOps specialist | Nick |
 
-Agents and type-specific overrides come from 001. Skills (including Humanizer) are shared across project types: they live in `.squad/heroes/skills/` and are installed through the companion catalog under `.github/skills/`. The three flows remain shared as well and are not duplicated below `.squad/001/`.
+Agents and type-specific overrides come from 001. Skills (including Humanizer) are shared across project types: they live in `.squad/heroes/skills/` and are installed through the companion catalog under `.github/skills/`. The three flows remain shared as well and are not duplicated per project type.
 
 ## Models
 

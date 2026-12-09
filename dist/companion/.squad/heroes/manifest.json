@@ -113,7 +113,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "5f72df731287e95b93e4f9b3ff1d7eabb7677f50c294700efde2dfa5e8bce029"
+      "sha256": "977b2083d9639a803bb7ce822883cba35b8f18d784cbd0c28924e3cf53ff629c"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.de.md",
@@ -701,7 +701,7 @@
       "source": ".squad/heroes/retired-files.json",
       "target": ".squad/heroes/retired-files.json",
       "owner": "plugin",
-      "sha256": "dfaac9c477272b7baf7100d402a97faacc577275912eb0eba8706dac02fe12dd"
+      "sha256": "30104962659c7b905fa20f407fc9fd4e899f7abba1c800bd1010923a86e896e0"
     },
     {
       "id": ".squad:heroes:skills:humanizer:SKILL.md",

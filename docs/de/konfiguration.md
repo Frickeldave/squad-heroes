@@ -10,7 +10,7 @@
 
 ## Profile
 
-Die Menüanzeige für Profil 001 ist exakt `001 Typescript developer project`. Die versionierte lokale Quelle liegt unter `.squad/001/`; aktive Agenten liegen unter `.squad/agents/`.
+Die Menüanzeige für Profil 001 ist exakt `001 Typescript developer project`. Die Quelle liegt im installierten Plugin unter `.squad/templates/squad-heroes/companion/.squad/heroes/001/`; aktive Agenten liegen unter `.squad/agents/`.
 
 | Rolle | Agent |
 | --- | --- |
@@ -22,7 +22,7 @@ Die Menüanzeige für Profil 001 ist exakt `001 Typescript developer project`. D
 | Frontend Engineer | Natasha |
 | DevOps Specialist | Nick |
 
-Agenten und typabhängige Overrides kommen aus 001. Skills (auch Humanizer) gelten projekttypübergreifend: Sie liegen in `.squad/heroes/skills/` und werden über den Companion-Katalog unter `.github/skills/` installiert. Auch die drei Flows bleiben gemeinsam und werden nicht unter `.squad/001/` dupliziert.
+Agenten und typabhängige Overrides kommen aus 001. Skills (auch Humanizer) gelten projekttypübergreifend: Sie liegen in `.squad/heroes/skills/` und werden über den Companion-Katalog unter `.github/skills/` installiert. Auch die drei Flows bleiben gemeinsam und werden nicht pro Projekttyp dupliziert.
 
 ## Modelle
 

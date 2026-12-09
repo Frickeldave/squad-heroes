@@ -7,7 +7,14 @@ import { sha256 } from './plan.mjs';
 export const OBSOLETE_MODE = 'remove-obsolete';
 export const OBSOLETE_CATALOG = '.squad/heroes/obsolete-workflows.json';
 export const RETIRED_CATALOG = '.squad/heroes/retired-files.json';
-const RETIRED_ROOTS = ['.squad/001/'];
+// Paths Heroes wrote in earlier layouts: the .squad/001 profile copy, the side-by-side de/en
+// charters and start prompts, and removed prompts. Nothing else may ever be retired.
+const RETIRED_PATTERNS = [
+  /^\.squad\/001\//u,
+  /^\.squad\/agents\/[a-z0-9-]+\/charter\.(?:de|en)\.md$/u,
+  /^\.github\/prompts\/start(?:reqeng|work|review)\.(?:de|en)\.md$/u,
+  /^\.github\/prompts\/(?:BLUEPRINT\.md|fixreviewcomments\.prompt\.md)$/u,
+];
 
 const FILE_NAME = /^[a-z0-9][a-z0-9-]*\.yml$/u;
 
@@ -33,7 +40,7 @@ export function loadRetiredCatalog(productRoot) {
   }
   for (const entry of catalog.files) {
     if (typeof entry.target !== 'string' || !safeRelativePath(entry.target) ||
-        !RETIRED_ROOTS.some((prefix) => entry.target.startsWith(prefix)) ||
+        !RETIRED_PATTERNS.some((pattern) => pattern.test(entry.target)) ||
         !Array.isArray(entry.stock) || entry.stock.length === 0 ||
         !entry.stock.every((hash) => /^[0-9a-f]{64}$/u.test(hash))) {
       fail('obsolete_catalog', `Invalid retired file entry: ${entry.target}`);

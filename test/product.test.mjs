@@ -147,8 +147,8 @@ test('documentation has parallel chapters and concise localized README entry poi
   assert.match(englishReadme, /001 Typescript developer project/u);
   assert.match(germanReadme, /--project-type 001/u);
   assert.match(englishReadme, /--project-type 001/u);
-  assert.match(germanReadme, /\.squad\/001\//u);
-  assert.match(englishReadme, /\.squad\/001\//u);
+  assert.match(germanReadme, /\.squad\/templates\/squad-heroes\/companion\/\.squad\/heroes\/001\//u);
+  assert.match(englishReadme, /\.squad\/templates\/squad-heroes\/companion\/\.squad\/heroes\/001\//u);
 });
 
 test('installation docs and test plans distinguish plugin and Companion dry-runs', () => {
@@ -213,7 +213,7 @@ test('Snake runbooks stay executable and use supplied issue bodies', () => {
     assert.doesNotMatch(plan, /evidence\/snake-issue\.md/u);
     assert.match(plan, /001 Typescript developer project/u);
     assert.match(plan, /--project-type 001/u);
-    assert.match(plan, /\.squad\/001\/profile\.json/u);
+    assert.match(plan, /\.github\/prompts\/startwork\.prompt\.md/u);
     assert.equal((plan.match(/scripts\/start-work\.mjs/gu) ?? []).length > 0, true);
     assert.ok(plan.length < 16000, `${planFile} must remain a short runbook`);
     const headings = [...issue.matchAll(/^### (.+)$/gmu)].map((match) => match[1].trim());

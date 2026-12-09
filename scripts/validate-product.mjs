@@ -73,11 +73,14 @@ if ('skills' in profile || existsSync(path.join(root, '.squad/heroes/001/skills'
 }
 const activeTargets = new Set([
   ...catalog.targets.map(({ target }) => target),
-  '.squad/001/profile.json',
-  ...profile.agents.flatMap(({ id }) => [`.squad/001/agents/${id}.de.md`, `.squad/001/agents/${id}.en.md`]),
+  ...profile.agents.flatMap(({ id }) => [`.squad/agents/${id}/charter.md`, `.squad/agents/${id}/history.md`]),
 ]);
 for (const { target } of loadRetiredCatalog(root).files) {
   if (activeTargets.has(target)) throw new Error(`retired file ${target} is still installed`);
+}
+// The installer writes one variant per artifact in the configured language, never side-by-side .de/.en copies.
+for (const target of activeTargets) {
+  if (/\.(?:de|en)\.[a-z]+$/u.test(target)) throw new Error(`target ${target} is a pinned language variant`);
 }
 const INSTRUCTIONS_LAYER = '.github/instructions/customizing.instructions.md';
 const instructionsLayer = catalog.targets.find(({ target }) => target === INSTRUCTIONS_LAYER);

@@ -77,11 +77,7 @@ test('clean installation places all Humanizer files under .github/skills', () =>
       assert.equal(existsSync(installed), true, file);
       assert.equal(readFileSync(installed, 'utf8'), readFileSync(path.join(skillRoot, file), 'utf8'));
     }
-    const german = readFileSync(path.join(repo, '.squad/agents/maria/charter.de.md'), 'utf8');
-    const english = readFileSync(path.join(repo, '.squad/agents/maria/charter.en.md'), 'utf8');
     const selected = readFileSync(path.join(repo, '.squad/agents/maria/charter.md'), 'utf8');
-    assert.match(german, /humanizer\/de-DE\.md/u);
-    assert.match(english, /humanizer\/en-US\.md/u);
     assert.match(selected, /humanizer\/en-US\.md/u);
     assert.doesNotMatch(selected, /humanizer\/de-DE\.md/u);
   } finally {
@@ -108,7 +104,6 @@ test('upgrade from the project-type layout removes stock copies, keeps edited on
     const applied = applyPlan(repo, upgrade, {}, injected);
     assert.equal(applied.removed.length, 3);
     assert.equal(existsSync(path.join(repo, '.squad/001/skills')), false);
-    assert.equal(existsSync(path.join(repo, '.squad/001/profile.json')), true);
     assert.equal(buildInstallPlan(repo, options, injected).operations
       .filter(({ mode }) => mode === 'remove-obsolete').length, 0);
 

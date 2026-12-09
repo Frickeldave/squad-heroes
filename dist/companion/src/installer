@@ -272,49 +272,21 @@ function operationsFromCatalog(repoRoot, config, baselines = {}) {
   assertNotInterrupted();
 }
 
+// Profile and charter sources are read from the installed payload (ROOT), never copied into
+// the consumer; only the charter in the configured language is materialized.
 function addProfileOperations(config, baselines = {}) {
   const profileRoot = '.squad/heroes/001';
   const profile = parseJsonFile(path.join(ROOT, profileRoot, 'profile.json'));
+  const language = config.selectedLanguage ?? config.language;
   const operations = [];
-  const typeAssets = [
-    'profile.json',
-    ...profile.agents.flatMap((agent) => [`agents/${agent.id}.de.md`, `agents/${agent.id}.en.md`]),
-  ];
-  for (const relative of typeAssets) {
-    const target = `.squad/001/${relative}`;
-    operations.push({
-      id: `profile-001-${relative}`,
-      target,
-      source: `${profileRoot}/${relative}`,
-      rendered: readUtf8(path.join(ROOT, profileRoot, relative)),
-      owner: 'companion',
-      mode: 'whole-file',
-      baselineHash: baselines[target],
-    });
-    assertNotInterrupted();
-  }
   for (const agent of profile.agents) {
-    for (const language of ['de', 'en']) {
-      const content = readUtf8(path.join(ROOT, profileRoot, `agents/${agent.id}.${language}.md`));
-      operations.push({
-        id: `agent-${agent.id}-${language}`,
-        target: `.squad/agents/${agent.id}/charter.${language}.md`,
-        source: `${profileRoot}/agents/${agent.id}.${language}.md`,
-        rendered: content,
-        owner: 'companion',
-        mode: 'managed-section',
-        section: `charter:${agent.id}`,
-        baselineHash: baselines[`.squad/agents/${agent.id}/charter.${language}.md`],
-      });
-    }
-    const selected = readUtf8(
-      path.join(ROOT, profileRoot, `agents/${agent.id}.${config.selectedLanguage ?? config.language}.md`)
-    );
+    assertNotInterrupted();
+    const source = `${profileRoot}/agents/${agent.id}.${language}.md`;
     operations.push({
       id: `agent-${agent.id}`,
       target: `.squad/agents/${agent.id}/charter.md`,
-      source: `${profileRoot}/agents/${agent.id}.${config.language}.md`,
-      rendered: selected,
+      source,
+      rendered: readUtf8(path.join(ROOT, source)),
       owner: 'companion',
       mode: 'managed-section',
       section: `charter:${agent.id}`,
@@ -1021,7 +993,6 @@ function boundedPaths(operations, limit = 3) {
     /^\.squad\/agents\/tony\/charter\.md$/u,
     /^\.squad\/team\.md$/u,
     /^\.squad\/routing\.md$/u,
-    /^\.squad\/001\/profile\.json$/u,
   ];
   const selected = [];
   for (const pattern of representatives) {

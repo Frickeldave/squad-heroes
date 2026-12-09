@@ -132,7 +132,7 @@ exit 0
     assert.match(companionDryRun.stdout, /\.github\/prompts\/startwork\.prompt\.md/u);
     assert.match(companionDryRun.stdout, /\.github\/workflows\/heroes-ci\.yml/u);
     assert.doesNotMatch(companionDryRun.stdout, /\.squad\/agents\/tony\/charter\.md/u);
-    assert.match(companionDryRun.stdout, /Plan: 111 add, 1 merge/u);
+    assert.match(companionDryRun.stdout, /Plan: 76 add, 1 merge/u);
     assert.equal((companionDryRun.stdout.match(/Examples: [^\n]+\n/u)?.[0].match(/,/gu) ?? []).length, 2);
     assert.doesNotMatch(companionDryRun.stdout, /actionDetails|owner|"preview"/u);
     assert.equal(existsSync(activeScript), false);
@@ -143,18 +143,21 @@ exit 0
 
     const planFile = path.join(root, 'heroes-plan.json');
     const fileJsonDryRun = mustRunCompanion(root, ['--dry-run', '--plan-json', planFile]);
-    assert.match(fileJsonDryRun.stdout, /Plan: 111 add/u);
+    assert.match(fileJsonDryRun.stdout, /Plan: 76 add/u);
     assert.ok(JSON.parse(readFileSync(planFile, 'utf8')).length > 0);
 
     const applied = mustRunCompanion(root);
     assert.match(applied.stdout, /Installation complete: [1-9]\d* files written/u);
     assert.equal(existsSync(activeScript), true);
     assert.equal(existsSync(activeWorkflow), true);
+    assert.equal(existsSync(path.join(root, '.squad/001')), false);
+    assert.equal(existsSync(path.join(root, '.squad/agents/tony/charter.en.md')), false);
+    assert.equal(existsSync(path.join(root, '.github/prompts/startwork.en.md')), false);
     mustRun(root, ['verify']);
     const noOp = mustRunCompanion(root);
     assert.match(noOp.stdout, /Installation complete: 0 files written/u);
 
-    const activeBeforeUpdate = readFileSync(path.join(root, '.squad/agents/tony/charter.en.md'), 'utf8');
+    const activeBeforeUpdate = readFileSync(path.join(root, '.squad/agents/tony/charter.md'), 'utf8');
     const firstLock = state(root, 'lock.json').plugins['squad-heroes'];
     mustRun(root, ['install', productV2]);
     mustRun(root, ['verify']);
@@ -166,13 +169,13 @@ exit 0
       sha(readFileSync(path.join(productV2, 'dist/companion/.squad/heroes/001/agents/tony.en.md')))
     );
     assert.equal(
-      readFileSync(path.join(root, '.squad/agents/tony/charter.en.md'), 'utf8'),
+      readFileSync(path.join(root, '.squad/agents/tony/charter.md'), 'utf8'),
       activeBeforeUpdate,
       'plugin update must not mutate active Companion targets'
     );
     assert.match(readFileSync(installedCharter, 'utf8'), new RegExp(`fixture update 0\\.2\\.${fixtureId}`));
     mustRunCompanion(root);
-    assert.match(readFileSync(path.join(root, '.squad/agents/tony/charter.en.md'), 'utf8'),
+    assert.match(readFileSync(path.join(root, '.squad/agents/tony/charter.md'), 'utf8'),
       new RegExp(`fixture update 0\\.2\\.${fixtureId}`));
 
     mustRun(root, ['disable', 'squad-heroes']);
@@ -180,7 +183,7 @@ exit 0
     assert.equal(existsSync(installedEntry), false);
     assert.equal(existsSync(activeScript), true);
     assert.equal(existsSync(activeWorkflow), true);
-    assert.equal(existsSync(path.join(root, '.squad/agents/tony/charter.en.md')), true);
+    assert.equal(existsSync(path.join(root, '.squad/agents/tony/charter.md')), true);
     assert.equal(state(root, 'installed.json').plugins.some(({ id }) => id === 'squad-heroes'), false);
 
     mustRun(root, ['install', productV2]);
