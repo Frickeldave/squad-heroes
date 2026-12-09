@@ -28,3 +28,23 @@ export function heroesLabels(slugs) {
     ...FIXED_LABELS.map((label) => ({ ...label })),
   ];
 }
+
+// Compares the Heroes definitions with the repository's labels (`gh label list --json name,color,description`).
+// Only labels Heroes defines are considered: missing ones are created, existing ones whose colour (case-insensitive) or
+// description differs are updated; every other repository label is ignored.
+export function planLabelChanges(definitions, current) {
+  const byName = new Map((current ?? []).map((label) => [label?.name, label]));
+  const plan = { create: [], update: [], unchanged: [] };
+  for (const label of definitions) {
+    const found = byName.get(label.name);
+    if (!found) { plan.create.push({ ...label }); continue; }
+    const color = String(found.color ?? '').toLowerCase();
+    const description = String(found.description ?? '');
+    if (color === label.color.toLowerCase() && description === label.description) {
+      plan.unchanged.push(label.name);
+      continue;
+    }
+    plan.update.push({ ...label, from: { color, description } });
+  }
+  return plan;
+}

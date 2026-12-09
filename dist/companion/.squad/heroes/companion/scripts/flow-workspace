@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { isWindows, spawnCommandSync } from './heroes-spawn.mjs';
+import { currentGhHost, ghOptions } from './heroes-gh-host.mjs';
 
 // Branch, worktree, tmux and draft-PR handling shared by the Heroes flows. Everything that touches
 // git or gh goes through an injectable `run(command, args, { cwd })` so it can be tested without a repository.
@@ -11,7 +12,10 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const GENERIC_SLUGS = new Set(['fix', 'feature', 'update', 'issue', 'work', 'task', 'bug', 'change']);
 
 export function defaultRun(command, args, options = {}) {
-  const result = spawnSync(command, args, { encoding: 'utf8', cwd: options.cwd });
+  const spawnOptions = { encoding: 'utf8', cwd: options.cwd };
+  const result = spawnCommandSync(command, args, command === 'gh'
+    ? ghOptions(currentGhHost({ cwd: options.cwd ?? process.cwd() }), spawnOptions)
+    : spawnOptions);
   return { status: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '', error: result.error };
 }
 
@@ -271,7 +275,9 @@ export function readTeamReviewers(mainPath, read = readFileSync) {
   }
 }
 
-export function tmuxAvailable(run = defaultRun) {
+// Native Windows has no tmux: the flows always launch in the foreground there (as with --notmux).
+export function tmuxAvailable(run = defaultRun, platform = process.platform) {
+  if (isWindows(platform)) return false;
   return run('tmux', ['-V']).status === 0;
 }
 
@@ -283,7 +289,7 @@ export function ensureTmuxSessionAvailable(session, { notmux = false, available 
   }
 }
 
-export function launchInTmux(session, path, shellCommand, { run = defaultRun, spawn = spawnSync } = {}) {
+export function launchInTmux(session, path, shellCommand, { run = defaultRun, spawn = spawnCommandSync } = {}) {
   const create = run('tmux', ['new-session', '-d', '-s', session, '-n', 'copilot', '-c', path, shellCommand]);
   if (create.status !== 0) throw new Error(`tmux session "${session}" could not be created: ${create.stderr.trim()}`);
   run('tmux', ['set-option', '-t', session, 'mouse', 'off']);

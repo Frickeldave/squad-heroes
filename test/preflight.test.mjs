@@ -176,16 +176,16 @@ test('GitHub preflight uses one permissions check and returns booleans only', ()
 
 test('GitHub preflight accepts enterprise-managed logins with underscores', () => {
   const fixture = ghFixture({ status: 0, stdout: '{"pull":true,"push":true}' }, {
-    account: { status: 0, stdout: 'david-koenig_adessose\n', stderr: '' },
+    account: { status: 0, stdout: 'example-user\n', stderr: '' },
     auth: {
       status: 0,
-      stdout: "Logged in to github.com account david-koenig_adessose\n- Token scopes: 'repo', 'project'\n",
+      stdout: "Logged in to github.com account example-user\n- Token scopes: 'repo', 'project'\n",
       stderr: '',
     },
   });
 
   const authentication = assertGithubAuthentication({ spawn: fixture.spawn });
-  assert.equal(authentication.account, 'david-koenig_adessose');
+  assert.equal(authentication.account, 'example-user');
   assert.deepEqual(authentication.scopes, ['repo', 'project']);
 });
 
@@ -244,109 +244,6 @@ test('GitHub Project scope and access failures are actionable and localized', ()
     return true;
   });
 
-  const projectAuthentication = {
-    account: 'frickeldave-test',
-    projectScope: true,
-    scopes: ['project'],
-    scopeStatus: 'project granted',
-  };
-
-  test('Project write verification accepts only matching partial GraphQL NOT_FOUND data', () => {
-    const cases = [
-      {
-        ownerType: 'User',
-        branch: 'user',
-        opposite: 'organization',
-        oppositeName: 'Organization',
-      },
-      {
-        ownerType: 'Organization',
-        branch: 'organization',
-        opposite: 'user',
-        oppositeName: 'User',
-      },
-    ];
-    for (const item of cases) {
-      const payload = {
-        data: {
-          [item.opposite]: null,
-          [item.branch]: { projectV2: {
-            id: 'PVT_fixture',
-            number: 3,
-            viewerCanUpdate: true,
-          } },
-        },
-        errors: [{
-          type: 'NOT_FOUND',
-          path: [item.opposite],
-          message: `Could not resolve to a ${item.oppositeName} with the login of 'frickeldave-test'.`,
-        }],
-      };
-      const result = assertProjectWriteAccess('frickeldave-test/repository', {
-        number: 3,
-        ownerType: item.ownerType,
-      }, {
-        authentication: projectAuthentication,
-        projectCatalog: [{ number: 3, owner: { type: item.ownerType } }],
-        spawn: () => ({
-          status: 1,
-          stdout: JSON.stringify(payload),
-          stderr: `gh: ${payload.errors[0].message}\n`,
-        }),
-      });
-      assert.equal(result.id, 'PVT_fixture');
-      assert.equal(result.number, 3);
-      assert.equal(result.ownerType, item.ownerType);
-      assert.equal(result.viewerCanUpdate, true);
-    }
-  });
-
-  test('Project write verification rejects partial status without a valid writable node', () => {
-    const deniedPayloads = [
-      {
-        status: 1,
-        stdout: JSON.stringify({
-          data: { user: { projectV2: null } },
-          errors: [{
-            type: 'NOT_FOUND',
-            path: ['organization'],
-            message: "Could not resolve to an Organization with the login of 'frickeldave-test'.",
-          }],
-        }),
-        stderr: "gh: Could not resolve to an Organization with the login of 'frickeldave-test'.",
-      },
-      {
-        status: 1,
-        stdout: JSON.stringify({
-          data: { user: { projectV2: {
-            id: 'PVT_fixture', number: 3, viewerCanUpdate: true,
-          } } },
-          errors: [{ type: 'UNAUTHORIZED', path: ['user'], message: 'Bad credentials' }],
-        }),
-        stderr: 'Bad credentials',
-      },
-      {
-        status: 1,
-        stdout: JSON.stringify({
-          data: { user: { projectV2: {
-            id: 'PVT_fixture', number: 3, viewerCanUpdate: true,
-          } } },
-          errors: [{ type: 'RATE_LIMITED', message: 'API rate limit exceeded' }],
-        }),
-        stderr: 'API rate limit exceeded',
-      },
-    ];
-    for (const denied of deniedPayloads) {
-      assert.throws(() => assertProjectWriteAccess('frickeldave-test/repository', {
-        number: 3,
-        ownerType: 'User',
-      }, {
-        authentication: projectAuthentication,
-        projectCatalog: [{ number: 3, owner: { type: 'User' } }],
-        spawn: () => denied,
-      }), /Project access failed|Project write access|non-owner error/iu);
-    }
-  });
   assert.throws(() => listBoardProjects('owner/repository', {
     account: 'octocat',
     language: 'de',
@@ -358,6 +255,110 @@ test('GitHub Project scope and access failures are actionable and localized', ()
     assert.doesNotMatch(error.message, /ghp_secret/u);
     return true;
   });
+});
+
+const projectAuthentication = {
+  account: 'example-test',
+  projectScope: true,
+  scopes: ['project'],
+  scopeStatus: 'project granted',
+};
+
+test('Project write verification accepts only matching partial GraphQL NOT_FOUND data', () => {
+  const cases = [
+    {
+      ownerType: 'User',
+      branch: 'user',
+      opposite: 'organization',
+      oppositeName: 'Organization',
+    },
+    {
+      ownerType: 'Organization',
+      branch: 'organization',
+      opposite: 'user',
+      oppositeName: 'User',
+    },
+  ];
+  for (const item of cases) {
+    const payload = {
+      data: {
+        [item.opposite]: null,
+        [item.branch]: { projectV2: {
+          id: 'PVT_fixture',
+          number: 3,
+          viewerCanUpdate: true,
+        } },
+      },
+      errors: [{
+        type: 'NOT_FOUND',
+        path: [item.opposite],
+        message: `Could not resolve to a ${item.oppositeName} with the login of 'example-test'.`,
+      }],
+    };
+    const result = assertProjectWriteAccess('example-test/repository', {
+      number: 3,
+      ownerType: item.ownerType,
+    }, {
+      authentication: projectAuthentication,
+      projectCatalog: [{ number: 3, owner: { type: item.ownerType } }],
+      spawn: () => ({
+        status: 1,
+        stdout: JSON.stringify(payload),
+        stderr: `gh: ${payload.errors[0].message}\n`,
+      }),
+    });
+    assert.equal(result.id, 'PVT_fixture');
+    assert.equal(result.number, 3);
+    assert.equal(result.ownerType, item.ownerType);
+    assert.equal(result.viewerCanUpdate, true);
+  }
+});
+
+test('Project write verification rejects partial status without a valid writable node', () => {
+  const deniedPayloads = [
+    {
+      status: 1,
+      stdout: JSON.stringify({
+        data: { user: { projectV2: null } },
+        errors: [{
+          type: 'NOT_FOUND',
+          path: ['organization'],
+          message: "Could not resolve to an Organization with the login of 'example-test'.",
+        }],
+      }),
+      stderr: "gh: Could not resolve to an Organization with the login of 'example-test'.",
+    },
+    {
+      status: 1,
+      stdout: JSON.stringify({
+        data: { user: { projectV2: {
+          id: 'PVT_fixture', number: 3, viewerCanUpdate: true,
+        } } },
+        errors: [{ type: 'UNAUTHORIZED', path: ['user'], message: 'Bad credentials' }],
+      }),
+      stderr: 'Bad credentials',
+    },
+    {
+      status: 1,
+      stdout: JSON.stringify({
+        data: { user: { projectV2: {
+          id: 'PVT_fixture', number: 3, viewerCanUpdate: true,
+        } } },
+        errors: [{ type: 'RATE_LIMITED', message: 'API rate limit exceeded' }],
+      }),
+      stderr: 'API rate limit exceeded',
+    },
+  ];
+  for (const denied of deniedPayloads) {
+    assert.throws(() => assertProjectWriteAccess('example-test/repository', {
+      number: 3,
+      ownerType: 'User',
+    }, {
+      authentication: projectAuthentication,
+      projectCatalog: [{ number: 3, owner: { type: 'User' } }],
+      spawn: () => denied,
+    }), /Project access failed|Project write access|non-owner error/iu);
+  }
 });
 
 for (const [label, source, detected] of [
@@ -451,24 +452,67 @@ test('startup checks collect Node, target and Squad problems in one error', () =
     /target directory does not exist/u.test(error.message));
 });
 
-test('installer label step lists once, creates only the missing Heroes labels without --force and reports failures', () => {
+test('installer label step lists once, creates only the missing Heroes labels without --force and reports failures', async () => {
+  const { heroesLabels } = await import('../.squad/heroes/companion/scripts/heroes-labels.mjs');
+  const definitions = new Map(heroesLabels(['nick']).map((label) => [label.name, label]));
   const team = ['| Name | Role |', '| --- | --- |', '| Nick | DevOps |', ''].join('\n');
   const calls = [];
   const spawn = (_command, args) => {
     calls.push(args.join(' '));
-    if (args[1] === 'list') return { status: 0, stdout: '[{"name":"squad"},{"name":"go:no"}]', stderr: '' };
+    if (args[1] === 'list') {
+      return { status: 0, stdout: JSON.stringify([definitions.get('squad'), definitions.get('go:no')]), stderr: '' };
+    }
     if (args[2] === 'release:no') return { status: 1, stdout: '', stderr: 'denied' };
     return { status: 0, stdout: '', stderr: '' };
   };
   const result = ensureRepositoryLabels('o/r', team, { spawn });
   assert.deepEqual(result.existing, ['squad', 'go:no']);
+  assert.deepEqual(result.updated, []);
   assert.deepEqual(result.failed, ['release:no']);
   assert.deepEqual(result.created.sort(), ['go:needs-research', 'go:yes', 'release:yes', 'squad:nick']);
   assert.equal(calls.filter((call) => call.startsWith('label list')).length, 1);
-  assert.ok(calls.every((call) => !call.includes('--force')));
+  assert.ok(calls[0].endsWith('--json name,color,description'), calls[0]);
+  assert.ok(calls.every((call) => !call.includes('--force') && !call.startsWith('label edit')));
   assert.ok(calls.some((call) => /^label create release:yes --repo o\/r --color \w{6} --description /u.test(call)));
 
   const unreadable = ensureRepositoryLabels('o/r', team, { spawn: () => ({ status: 1, stdout: '', stderr: 'no access' }) });
   assert.ok(unreadable.error);
   assert.deepEqual(unreadable.created, []);
+});
+
+test('installer label step aligns drifted Heroes labels, never touches foreign labels and only reports in dry-run', async () => {
+  const { heroesLabels } = await import('../.squad/heroes/companion/scripts/heroes-labels.mjs');
+  const team = ['| Name | Role |', '| --- | --- |', '| Nick | DevOps |', ''].join('\n');
+  const repository = [
+    ...heroesLabels(['nick']).filter(({ name }) => !['go:yes', 'go:no', 'squad:nick'].includes(name)),
+    { name: 'go:yes', color: 'FBCA04', description: 'Ready to implement' },
+    { name: 'go:no', color: 'B60205', description: 'Not approved yet (default for new issues); ReqEng replaces it' },
+    { name: 'squad:nick', color: '0366d6', description: 'Old text' },
+    { name: 'go:done', color: '8b949e', description: 'Done' },
+    { name: 'priority:p1', color: 'd93f0b', description: 'This sprint' },
+  ];
+  const calls = [];
+  const spawn = (_command, args) => {
+    calls.push(args);
+    return args[1] === 'list'
+      ? { status: 0, stdout: JSON.stringify(repository), stderr: '' }
+      : { status: 0, stdout: '', stderr: '' };
+  };
+
+  const preview = ensureRepositoryLabels('o/r', team, { spawn, dryRun: true });
+  assert.deepEqual(preview.updated.sort(), ['go:yes', 'squad:nick']);
+  assert.deepEqual(preview.created, []);
+  assert.ok(preview.existing.includes('go:no'), 'colour comparison is case-insensitive');
+  assert.deepEqual(calls.map((args) => args[1]), ['list']);
+
+  calls.length = 0;
+  const applied = ensureRepositoryLabels('o/r', team, { spawn });
+  assert.deepEqual(applied.updated.sort(), ['go:yes', 'squad:nick']);
+  const edits = calls.filter((args) => args[1] === 'edit');
+  assert.deepEqual(edits.map((args) => args[2]).sort(), ['go:yes', 'squad:nick']);
+  const yes = edits.find((args) => args[2] === 'go:yes');
+  assert.equal(yes[yes.indexOf('--color') + 1], '0e8a16');
+  assert.match(yes[yes.indexOf('--description') + 1], /Set by Tony/u);
+  assert.ok(calls.every((args) => !['go:done', 'priority:p1'].includes(args[2])));
+  assert.ok(calls.every((args) => args[1] !== 'create' && args[1] !== 'delete'));
 });

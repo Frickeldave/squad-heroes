@@ -22,7 +22,18 @@ squad plugin verify
 
 Das stellt nur `.squad/templates/squad-heroes/companion/` wieder her. Root-`scripts/`, `.github/prompts/` und `.github/workflows/` werden davon nicht repariert; dafür den lokalen Companion getrennt im Dry-run und Apply ausführen.
 
-Konflikte in Profilquellen `.squad/001/` werden wie aktive Companion-Ziele behandelt. Wiederhergestellte Agenten und Skills müssen aus diesen Quellen erneut materialisiert werden.
+Profilquellen liegen nur im installierten Plugin unter `.squad/templates/squad-heroes/companion/.squad/heroes/001/`. Wiederhergestellte Agenten-Charters entstehen durch einen erneuten Companion-Lauf; Skills sind gemeinsame Companion-Ziele unter `.github/skills/` und werden wie andere Heroes-Ganzdateien wiederhergestellt.
+
+## Companion nicht aktiviert
+
+Symptom: Nach `squad plugin install` fehlen `.squad/agents/<name>/customizing.md`, `.github/copilot-instructions.custom.md`, `.github/prompts/*.custom.md` und `.squad/heroes.json`; `git status` zeigt nur Änderungen unter `.squad/plugins/` und `.squad/templates/squad-heroes/companion/`. Ursache: Der Plugin-Lifecycle kopiert nur die Distribution, der Companion wurde nicht ausgeführt. Kein Fehler im Installer.
+
+```bash
+node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" --dry-run
+node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD"
+```
+
+Bei der Erstaktivierung fragt der Wizard Profil, Repository, Branches und Modelle ab; ohne TTY die Schalter aus [Installation](installation.md#vollautomatische-läufe-ci-ohne-tty) übergeben. Vorhandene Charters ohne Heroes-Marker erscheinen als Konflikt; `Zusammenführen` ergänzt nur den Heroes-Block, der Projektinhalt bleibt. Die Customizing-Layer (Agenten und Copilot) werden dabei neu angelegt.
 
 ## Companion-Konflikte
 

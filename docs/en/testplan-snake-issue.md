@@ -20,7 +20,9 @@ Single-player Snake in the browser: board, steering, food, score, game over. No 
 
 ### Affected components
 
-- [x] Application code
+- [x] Frontend
+- [ ] Backend
+- [ ] Security
 - [ ] Infrastructure
 - [ ] CICD workflow
 - [ ] Dev automation

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { applyPlan, buildInstallPlan } from '../src/installer.mjs';
+import { RUNNER_WORKFLOWS } from '../src/config.mjs';
 import { cleanup, commandResult, fixture, write } from './helpers.mjs';
 
 const injected = {
@@ -118,6 +119,65 @@ test('issue template installs as Heroes Ticket, stays idempotent and respects lo
   }
 });
 
+test('defaultIssueLabels extend the issue form, survive a re-apply without the switch and can be removed', () => {
+  const root = fixture();
+  try {
+    const target = path.join(root, '.github/ISSUE_TEMPLATE/standard.yaml');
+    const heroes = () => JSON.parse(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'));
+    applyPlan(root, buildInstallPlan(root, options({ defaultIssueLabels: ['priority:p1', 'type:feature'] }), injected), {}, injected);
+    assert.match(readFileSync(target, 'utf8'), /^labels: \['go:no', 'squad', 'priority:p1', 'type:feature'\]$/mu);
+    assert.deepEqual(heroes().defaultIssueLabels, ['priority:p1', 'type:feature']);
+
+    assert.equal(applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected).changed, 0);
+    assert.deepEqual(heroes().defaultIssueLabels, ['priority:p1', 'type:feature']);
+
+    applyPlan(root, buildInstallPlan(root, options({ defaultIssueLabels: [], decisions: { '.squad/heroes.json': 'use' } }), injected), {}, injected);
+    assert.match(readFileSync(target, 'utf8'), /^labels: \['go:no', 'squad'\]$/mu);
+    assert.equal('defaultIssueLabels' in heroes(), false);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('PULL_REQUEST_TEMPLATE.custom.md is seeded once and rendered into the end of the Heroes PR section', () => {
+  const root = fixture();
+  try {
+    const layer = '.github/PULL_REQUEST_TEMPLATE.custom.md';
+    const template = path.join(root, '.github/PULL_REQUEST_TEMPLATE.md');
+    const end = '<!-- squad-heroes:pr-template:end -->';
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    const seed = readFileSync(path.join(root, layer), 'utf8');
+    assert.match(seed, /^<!--[\s\S]*-->\n$/u, 'the seed is only the guidance comment');
+    const plain = readFileSync(template, 'utf8');
+    assert.ok(plain.endsWith(`## Screenshots\n\n<!-- Only for visible changes; otherwise write "not applicable". -->\n${end}\n`));
+
+    writeFileSync(path.join(root, layer), `${seed}\n## Release\n\n- [ ] Release notes updated\n\n`);
+    writeFileSync(template, `${plain}\nLocal footer\n`);
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    const rendered = readFileSync(template, 'utf8');
+    assert.ok(rendered.includes(`"not applicable". -->\n\n## Release\n\n- [ ] Release notes updated\n${end}\n\nLocal footer\n`), rendered);
+    assert.doesNotMatch(rendered, /Project-specific sections/u);
+    assert.equal(readFileSync(path.join(root, layer), 'utf8'), `${seed}\n## Release\n\n- [ ] Release notes updated\n\n`);
+    assert.equal(applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected).changed, 0);
+
+    writeFileSync(path.join(root, layer), '## Release v2\n');
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    assert.ok(readFileSync(template, 'utf8').includes(`\n## Release v2\n${end}\n\nLocal footer\n`));
+
+    writeFileSync(path.join(root, layer), '');
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    assert.equal(readFileSync(template, 'utf8'), `${plain}\nLocal footer\n`);
+
+    writeFileSync(path.join(root, layer), `## Release\n${end}\n`);
+    assert.throws(() => buildInstallPlan(root, options(), injected), /must not contain squad-heroes markers/u);
+    rmSync(path.join(root, layer));
+    symlinkSync('PULL_REQUEST_TEMPLATE.md', path.join(root, layer));
+    assert.throws(() => buildInstallPlan(root, options(), injected), /symlink/iu);
+  } finally {
+    cleanup(root);
+  }
+});
+
 test('all five rendered workflow contracts keep separation and least privilege', () => {
   const root = fixture();
   try {
@@ -140,6 +200,146 @@ test('all five rendered workflow contracts keep separation and least privilege',
   }
 });
 
+function renderedWorkflows(root, extra = {}) {
+  const plan = buildInstallPlan(root, options({
+    adaptProject: true,
+    boardSync: true,
+    board: { owner: 'owner', number: '7' },
+    ...extra,
+  }), injected);
+  return Object.fromEntries(plan.operations
+    .filter(({ target }) => /^\.github\/workflows\/heroes-[a-z-]+\.yml$/u.test(target))
+    .map(({ target, rendered }) => [path.basename(target, '.yml'), rendered]));
+}
+
+const runsOnLines = (text) => text.split('\n').filter((line) => /^\s*runs-on:/u.test(line)).map((line) => line.trim());
+
+test('workflow sources contain no fixed runs-on, only their own runner placeholder', () => {
+  const directory = path.resolve('.squad/heroes/companion/workflows');
+  const files = readdirSync(directory).filter((file) => file.endsWith('.yml'));
+  assert.deepEqual(files.map((file) => path.basename(file, '.yml')).sort(), [...RUNNER_WORKFLOWS].sort());
+  let jobs = 0;
+  for (const file of files) {
+    const lines = runsOnLines(readFileSync(path.join(directory, file), 'utf8'));
+    assert.ok(lines.length > 0, file);
+    for (const line of lines) assert.equal(line, `runs-on: {{runner:${path.basename(file, '.yml')}}}`, file);
+    jobs += lines.length;
+  }
+  assert.equal(jobs, 10);
+});
+
+test('runner labels render default and per-workflow override; no config stays ubuntu-latest', () => {
+  const root = fixture();
+  try {
+    const plain = renderedWorkflows(root);
+    assert.equal(Object.keys(plain).length, RUNNER_WORKFLOWS.length);
+    for (const [workflow, text] of Object.entries(plain)) {
+      assert.doesNotMatch(text, /\{\{runner:/u, workflow);
+      for (const line of runsOnLines(text)) assert.equal(line, 'runs-on: ubuntu-latest', workflow);
+    }
+    assert.equal(Object.values(plain).flatMap(runsOnLines).length, 10);
+    assert.match(plain['heroes-ci'], /\$\{\{ github\./u);
+
+    const configured = renderedWorkflows(root, {
+      runners: { default: ['self-hosted', 'linux'], workflows: { 'heroes-ci': ['self-hosted', 'large'] } },
+    });
+    for (const [workflow, text] of Object.entries(configured)) {
+      const expected = workflow === 'heroes-ci' ? 'runs-on: [self-hosted, large]' : 'runs-on: [self-hosted, linux]';
+      for (const line of runsOnLines(text)) assert.equal(line, expected, workflow);
+      // Only the runs-on lines may differ from the unconfigured rendering.
+      assert.equal(text.replaceAll(/runs-on: .*$/gmu, 'runs-on: ubuntu-latest'), plain[workflow], workflow);
+    }
+    assert.equal(runsOnLines(configured['heroes-ci']).length, 2);
+
+    const single = renderedWorkflows(root, { runners: { default: ['ubuntu-latest'] } });
+    assert.deepEqual(single, plain);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('runner mapping persists in heroes.json and later runs reuse it without flags', () => {
+  const root = fixture();
+  try {
+    const runners = { default: ['self-hosted', 'linux'] };
+    applyPlan(root, buildInstallPlan(root, options({ runners }), injected), {}, injected);
+    const stored = JSON.parse(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'));
+    assert.deepEqual(stored.runners, runners);
+    const again = buildInstallPlan(root, options(), injected);
+    assert.ok(again.operations.every(({ action }) => action === 'noop'));
+    const ci = again.operations.find(({ target }) => target === '.github/workflows/heroes-ci.yml');
+    assert.match(ci.rendered, /runs-on: \[self-hosted, linux\]/u);
+
+    const override = buildInstallPlan(root, options({ runners: { workflows: { 'heroes-ci': ['large'] } } }), injected);
+    assert.deepEqual(override.config.runners, { default: ['self-hosted', 'linux'], workflows: { 'heroes-ci': ['large'] } });
+    assert.match(override.operations.find(({ target }) => target === '.github/workflows/heroes-ci.yml').rendered, /runs-on: large$/mu);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('heroes-label-enforce runs issue defaults first, write-scoped and only on issues: opened', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    const workflow = readFileSync(path.join(root, '.github/workflows/heroes-label-enforce.yml'), 'utf8');
+    const [head, jobs] = workflow.split('\njobs:\n');
+    assert.match(head, /^ {2}pull_request_target:$/mu);
+    assert.match(head, /\npermissions:\n {2}contents: read\n$/u);
+    const [defaults, exclusive] = jobs.split(/\n(?= {2}exclusive:\n)/u);
+    assert.match(defaults, /if: \$\{\{ github\.event_name == 'issues' && github\.event\.action == 'opened' \}\}/u);
+    assert.match(defaults, /permissions:\n {6}contents: read\n {6}issues: write\n/u);
+    assert.match(defaults, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}\n {10}persist-credentials: false/u);
+    assert.match(defaults, /run: node scripts\/heroes-issue-defaults\.mjs/u);
+    assert.match(exclusive, /needs: defaults\n {4}if: \$\{\{ always\(\) \}\}/u);
+    assert.doesNotMatch(exclusive, /checkout|permissions:|scripts\//u);
+    assert.ok(existsSync(path.join(root, 'scripts/heroes-issue-defaults.mjs')));
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('upgrade removes the stock heroes-issue-defaults workflow, keeps an edited one and drops its runner entry', () => {
+  const retired = '.github/workflows/heroes-issue-defaults.yml';
+  // Byte-identical copy of what the separate workflow installed before it became a job of heroes-label-enforce.
+  const stock = [
+    '# <!-- squad-heroes:workflow:heroes-issue-defaults:begin -->', 'name: Heroes issue defaults', '',
+    '# An issue without any go:* label gets go:no ("not approved yet"). The issue form\'s `labels:` list only applies to issues',
+    '# created through the web form; issues from `gh issue create`, the API or other tools arrive without it. ReqEng later',
+    '# replaces go:no with go:needs-research, Tony (Lead) sets go:yes. Issues opened with the repository GITHUB_TOKEN (for example by',
+    '# another workflow) do not trigger this workflow; create such issues with `--label go:no` yourself.',
+    '# The optional `defaultIssueLabels` from .squad/heroes.json are added as well when missing; a scoped default such as',
+    '# priority:p1 is skipped when the issue already has a label of the same scope (for example priority:p2).',
+    'on:', '  issues:', '    types: [opened]', '', 'permissions:', '  contents: read', '  issues: write', '',
+    'jobs:', '  default-go-label:', '    runs-on: ubuntu-latest', '    steps:', '      - uses: actions/checkout@v4',
+    '      - name: Add go:no and the configured default labels when missing', '        env:',
+    '          GH_REPOSITORY_TOKEN: ${{ github.token }}', '          GH_REPO: ${{ github.repository }}',
+    '          ISSUE_NUMBER: ${{ github.event.issue.number }}',
+    '          ISSUE_LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}',
+    '        run: node scripts/heroes-issue-defaults.mjs', '# <!-- squad-heroes:workflow:heroes-issue-defaults:end -->', '',
+  ].join('\n');
+  for (const edited of [false, true]) {
+    const root = fixture();
+    try {
+      applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+      write(root, retired, edited ? stock.replace('ubuntu-latest', 'self-hosted') : stock);
+      const configPath = path.join(root, '.squad/heroes.json');
+      const config = JSON.parse(readFileSync(configPath, 'utf8'));
+      writeFileSync(configPath, `${JSON.stringify({ ...config, runners: { workflows: { 'heroes-issue-defaults': ['self-hosted'] } } }, null, 2)}\n`);
+      const decisionFile = path.join(root, 'decisions.json');
+      writeFileSync(decisionFile, JSON.stringify({ '.squad/heroes.json': 'use' }));
+      const upgrade = buildInstallPlan(root, options({ decisionFile }), injected);
+      assert.equal(upgrade.config.runners, undefined);
+      assert.equal(upgrade.operations.find(({ target }) => target === retired).action, edited ? 'noop' : 'remove');
+      applyPlan(root, upgrade, {}, injected);
+      assert.equal(existsSync(path.join(root, retired)), edited);
+      assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).runners, undefined);
+    } finally {
+      cleanup(root);
+    }
+  }
+});
+
 test('board workflow and script are absent without opt-in and complete when enabled', () => {
   const root = fixture();
   try {
@@ -157,39 +357,6 @@ test('board workflow and script are absent without opt-in and complete when enab
       },
     });
 
-    test('prompt resolver rejects traversal, duplicates, symlinks and credential-shaped content', () => {
-      const root = fixture();
-      try {
-        applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
-        const invoke = () => spawnSync(process.execPath, ['-e', [
-          "import { resolvePrompt } from './scripts/resolve-heroes-prompt.mjs';",
-          "console.log(resolvePrompt('reqeng', 'en'));",
-        ].join(' ')], { cwd: root, encoding: 'utf8' });
-        assert.equal(invoke().status, 0);
-
-        const config = path.join(root, '.github/prompts/addon.config.json');
-        const parsed = JSON.parse(readFileSync(config, 'utf8'));
-        parsed.flows.reqeng.push(parsed.flows.reqeng[0]);
-        process.getBuiltinModule('node:fs').writeFileSync(config, `${JSON.stringify(parsed)}\n`);
-        assert.notEqual(invoke().status, 0);
-
-        parsed.flows.reqeng = ['.github/prompts/../outside.md'];
-        process.getBuiltinModule('node:fs').writeFileSync(config, `${JSON.stringify(parsed)}\n`);
-        assert.notEqual(invoke().status, 0);
-
-        process.getBuiltinModule('node:fs').writeFileSync(
-          path.join(root, '.github/prompts/addon.config.json'),
-          readFileSync(path.resolve('.squad/heroes/companion/addon.config.json'), 'utf8')
-        );
-        process.getBuiltinModule('node:fs').appendFileSync(
-          path.join(root, '.github/prompts/addon-layers/common.md'),
-          '\nghp_abcdefghijklmnopqrstuvwxyz1234567890\n'
-        );
-        assert.notEqual(invoke().status, 0);
-      } finally {
-        cleanup(root);
-      }
-    });
     const planned = buildInstallPlan(root, enabled, injected);
     assert.ok(planned.conflicts.some(({ target }) => target === '.squad/heroes.json'));
     const decisionFile = path.join(root, 'board-decisions.json');
@@ -247,6 +414,72 @@ test('board workflow and script are absent without opt-in and complete when enab
 function awaitImport() {
   return process.getBuiltinModule('node:fs');
 }
+
+test('prompt resolver appends the custom layers by convention, skips missing ones and rejects unsafe ones', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    const invoke = (flow = 'work') => spawnSync(process.execPath, ['--input-type=module', '-e', [
+      "import { resolvePrompt } from './scripts/resolve-heroes-prompt.mjs';",
+      `process.stdout.write(resolvePrompt('${flow}', 'en'));`,
+    ].join(' ')], { cwd: root, encoding: 'utf8' });
+    const read = (target) => readFileSync(path.join(root, target), 'utf8');
+    const separator = '\n\n---\n\n';
+    const common = '.github/prompts/common.custom.md';
+    const work = '.github/prompts/startwork.custom.md';
+
+    const resolved = invoke();
+    assert.equal(resolved.status, 0, resolved.stderr);
+    assert.equal(resolved.stdout, [
+      read('.github/prompts/startwork.prompt.md'),
+      'LANGUAGE=en',
+      `PROJECT_LAYER: ${common}\n\n${read(common).replace(/^<!--[^]*?-->\n/u, '')}`,
+      `PROJECT_LAYER: ${work}\n\n${read(work)}`,
+    ].join(separator));
+    assert.ok(read('.github/prompts/startwork.prompt.md').includes(`\`${work}\``));
+    const review = invoke('review');
+    assert.ok(review.stdout.includes('PROJECT_LAYER: .github/prompts/startreview.custom.md'));
+    assert.ok(!review.stdout.includes(work));
+    // The installer guidance of the seed is a leading comment and never reaches the prompt.
+    assert.match(read(common), /^<!--\n/u);
+    assert.ok(!resolved.stdout.includes('Owned by the project'));
+
+    writeFileSync(path.join(root, common), '<!--\nInstaller note.\n-->\n\n# Rules\nUse the glossary.\n<!-- keep this -->\nMore.\n');
+    const stripped = invoke();
+    assert.equal(stripped.status, 0, stripped.stderr);
+    assert.ok(stripped.stdout.includes(`PROJECT_LAYER: ${common}\n\n# Rules\nUse the glossary.\n<!-- keep this -->\nMore.\n${separator}`));
+    assert.ok(!stripped.stdout.includes('Installer note.'));
+    writeFileSync(path.join(root, common), '# Rules\n<!-- Installer note. -->\n');
+    assert.ok(invoke().stdout.includes(`PROJECT_LAYER: ${common}\n\n# Rules\n<!-- Installer note. -->\n`));
+    for (const empty of ['', '\n  \n', '<!--\nOnly the installer note.\n-->\n']) {
+      writeFileSync(path.join(root, common), empty);
+      const off = invoke();
+      assert.equal(off.status, 0, off.stderr);
+      assert.ok(!off.stdout.includes(`PROJECT_LAYER: ${common}`), JSON.stringify(empty));
+      assert.ok(off.stdout.includes(`PROJECT_LAYER: ${work}`));
+    }
+    writeFileSync(path.join(root, common), `<!-- ${['ghp', '_'].join('')}abcdefghijklmnopqrstuvwxyz1234567890 -->\n`);
+    assert.match(invoke().stderr, /credential-shaped value/u);
+
+    rmSync(path.join(root, common));
+    rmSync(path.join(root, work));
+    const bare = invoke();
+    assert.equal(bare.status, 0, bare.stderr);
+    assert.equal(bare.stdout, `${read('.github/prompts/startwork.prompt.md')}${separator}LANGUAGE=en`);
+
+    symlinkSync(path.join(root, 'README.md'), path.join(root, work));
+    assert.match(invoke().stderr, /invalid prompt file: \.github\/prompts\/startwork\.custom\.md/u);
+    rmSync(path.join(root, work));
+    writeFileSync(path.join(root, common), Buffer.from([0x23, 0x20, 0xff, 0x0a]));
+    assert.notEqual(invoke().status, 0, 'invalid UTF-8');
+    writeFileSync(path.join(root, common), 'x'.repeat(262_145));
+    assert.match(invoke().stderr, /invalid prompt file/u);
+    writeFileSync(path.join(root, common), `# Rules\n${['ghp', '_'].join('')}abcdefghijklmnopqrstuvwxyz1234567890\n`);
+    assert.match(invoke().stderr, /credential-shaped value/u);
+  } finally {
+    cleanup(root);
+  }
+});
 
 test('installer creates package.json for a fresh repository, plans it in dry-run and is idempotent', () => {
   const root = fixture();

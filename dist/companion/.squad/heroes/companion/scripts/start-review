@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {
-  baselineOverride, composeFlowPrompt, fetchIssueForPrompt, launchFlow, loadConfig, parseFlowOptions, printHelp,
+  baselineOverride, composeFlowPrompt, fetchIssueForPrompt, flowPreflight, launchFlow, loadConfig, parseFlowOptions, printHelp,
   requireSquad2, resolveModel, resolveReviewPr, runFlow, verifyAuth,
 } from './heroes-flow-shared.mjs';
 import { defaultGh, validateReviewStartGate } from './heroes-flow-gates.mjs';
@@ -12,6 +12,7 @@ await runFlow(async () => {
   if (options.help) return printHelp('Usage: npm run start-review IS<n> | PR<n>   (flags need "--": npm run start-review -- --model ID IS<n>)');
   requireSquad2();
   const config = loadConfig();
+  flowPreflight(config, options);
   verifyAuth(config.repository);
   const model = await resolveModel('review', options);
   const pr = resolveReviewPr(config, options.refs);

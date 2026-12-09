@@ -6,11 +6,13 @@ import {
   buildInstallPlan,
   machinePlan,
   parseInstallArguments,
+  parseRunnerLabels,
   printPlan,
   projectManualInstructions,
   manualTodo,
   describeSchemaChanges,
   POLICY_CHOICE,
+  prTemplateWarningLines,
   removedWorkflowLines,
 } from '../src/installer';
 import { HeroesError, INCOMPATIBLE_SQUAD_EXIT } from '../src/errors';
@@ -20,14 +22,18 @@ import {
   ensureRepositoryLabels,
   assertReviewBaseline,
   discoverModels,
+  resolveModelFamilies,
   detectBoardProjects,
   inspectBoardProjectSchema,
   schemaNeedsAdapt,
+  pinGithubHost,
   preflightGithubAccess,
   resolveBoardProject,
 } from '../src/preflight';
 import { resolveLanguage, translate } from '../src/messages';
-import { PROFILE_ID, PROFILE_NAME } from '../src/config';
+import {
+  DEFAULT_RUNNER, PROFILE_ID, PROFILE_NAME, RUNNER_WORKFLOWS, validateRunners,
+} from '../src/config';
 import { emitKeypressEvents } from 'node:readline';
 import {
   TerminalSession,
@@ -55,6 +61,14 @@ function readRoster(repoRoot) {
 
 function wizardText(language, id) {
   return translate(language, id).text;
+}
+
+// Informational only: flows resolve family:<prefix> again at every start.
+export function printModelFamilies(config, repoRoot, { output = process.stdout, ...injected } = {}) {
+  for (const entry of resolveModelFamilies(config.modelDefaults, { ...injected, cwd: repoRoot, language: config.language })) {
+    const id = entry.error ? 'model_family_unresolved' : 'model_family_resolved';
+    output.write(`${translate(config.language, id, { ...entry, source: entry.source ?? '' }).text}\n`);
+  }
 }
 
 function localizedFailure(message) {
@@ -131,6 +145,12 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
     }
   }
   options.reviewBaseline = assertReviewBaseline(resolve(options.target ?? process.cwd()), options.reviewBaseline, injected);
+
+  // Asked once: a stored runner mapping or any --runner switch skips the question.
+  if (!options.runners && !existing?.runners) {
+    showInstallerSection(terminal, language, 'runners');
+    options.runners = await askRunners(language, ask, terminal);
+  }
 
   if (!options.boardSync && !options.boardSyncExplicit) {
     const current = existing?.extensions?.['board-sync'];
@@ -289,6 +309,34 @@ export async function completeInteractiveOptions(options, existing, ask, choose,
     // installer plan, so no token expression or value enters local state.
   }
   return options;
+}
+
+async function askRunners(language, ask, terminal) {
+  const labels = async (label, fallback) => {
+    const answer = await ask(label, fallback.join(','));
+    assertNotInterrupted(terminal);
+    try {
+      return parseRunnerLabels(answer || fallback.join(','));
+    } catch {
+      throw localizedFailure(translate(language, 'runner_invalid', { value: answer }).text);
+    }
+  };
+  const runners = { default: await labels(wizardText(language, 'runner_default_prompt'), [DEFAULT_RUNNER]) };
+  const override = (await ask(wizardText(language, 'runner_override_prompt'), 'N')).toLowerCase();
+  assertNotInterrupted(terminal);
+  if (['y', 'yes', 'j', 'ja'].includes(override)) {
+    const workflows = {};
+    for (const workflow of RUNNER_WORKFLOWS) {
+      const selected = await labels(translate(language, 'runner_workflow_prompt', { workflow }).text, runners.default);
+      if (selected.join(',') !== runners.default.join(',')) workflows[workflow] = selected;
+    }
+    if (Object.keys(workflows).length > 0) runners.workflows = workflows;
+  }
+  try {
+    return validateRunners(runners);
+  } catch (error) {
+    throw localizedFailure(translate(language, 'runner_invalid', { value: error.message }).text);
+  }
 }
 
 export function supportsArrowKeyPicker({ input = process.stdin, output = process.stdout } = {}) {
@@ -566,6 +614,7 @@ async function wizard(options) {
 // Messages of these errors name the switch to fix, so they stay visible.
 const FLAG_ERROR_CODES = new Set([
   'argument', 'branch_count', 'decisions', 'profile_missing', 'branches_missing', 'project_create_flags', 'project_ambiguous',
+  'runners',
 ]);
 
 export async function main() {
@@ -578,6 +627,7 @@ export async function main() {
       process.stdout.write(`${translate(language, 'help_text').text}\n`);
       return;
     }
+    pinGithubHost(resolve(options.target ?? process.cwd()));
     if (supportsArrowKeyPicker()) {
       const existing = existingOptions(options.target);
       const language = resolveLanguage(options.language, existing?.language, process.env).language;
@@ -639,6 +689,7 @@ export async function main() {
       process.stdout.write(`${JSON.stringify(machinePlan(plan), null, 2)}\n`);
     } else {
       printPlan(plan, plan.config.language, { dryRun: options.dryRun });
+      printModelFamilies(plan.config, repoRoot);
     }
     if (options.planJsonPath) {
       assertNotInterrupted(terminal);
@@ -648,7 +699,9 @@ export async function main() {
       });
     }
     if (options.jsonPlan) return;
+    const writes = !options.dryRun && !options.verify;
     let resolvedConflicts = false;
+    const conflictCount = plan.conflicts.length;
     if (plan.conflicts.length > 0 && !options.conflictPolicy && !supportsArrowKeyPicker()) {
       throw localizedFailure(translate(plan.config.language, 'conflict_policy_required', {
         count: plan.conflicts.length,
@@ -656,7 +709,7 @@ export async function main() {
       }).text);
     }
     if (plan.conflicts.length > 0) {
-      showInstallerSection(terminal, plan.config.language, 'conflict');
+      showInstallerSection(terminal, plan.config.language, 'conflict', { readOnly: !writes });
       const record = {};
       const decisions = await resolveConflictDecisions(plan, (label, choices, current) =>
         selectWithArrowKeys(label, choices, current, {
@@ -678,7 +731,7 @@ export async function main() {
         count: plan.conflicts.length,
       }).text);
     }
-    if (resolvedConflicts && !options.dryRun && !options.yes && supportsArrowKeyPicker()) {
+    if (resolvedConflicts && writes && !options.yes && supportsArrowKeyPicker()) {
       terminal.setLanguage(plan.config.language);
       const approval = (await question(
         terminal,
@@ -688,7 +741,7 @@ export async function main() {
         throw localizedFailure(wizardText(plan.config.language, 'resolved_plan_not_approved'));
       }
     }
-    if (plan.projectCreate && options.renderedProjectApprovalRequired && !options.dryRun) {
+    if (plan.projectCreate && options.renderedProjectApprovalRequired && writes) {
       terminal.setLanguage(plan.config.language);
       if (!options.yes) {
         const approval = (await question(
@@ -704,19 +757,48 @@ export async function main() {
       plan.projectCreate.approved = true;
     }
     assertNotInterrupted(terminal);
-    if (!options.dryRun) showInstallerSection(terminal, plan.config.language, 'apply');
+    if (writes) showInstallerSection(terminal, plan.config.language, 'apply');
     const result = applyPlan(repoRoot, plan, options, { terminalSession: terminal });
-    if (!options.jsonPlan && !options.dryRun) {
-      const removedLines = removedWorkflowLines(result.removed, plan.config.language);
+    if (options.verify) {
+      const message = resolvedConflicts
+        ? translate(plan.config.language, 'verify_complete_resolved', { count: conflictCount })
+        : translate(plan.config.language, 'verify_complete');
+      process.stdout.write(`${message.text}\n`);
+    }
+    if (!options.jsonPlan && options.dryRun && options.labels !== false && plan.config.repository) {
+      // Preview only: unreadable labels stay silent here; the apply run reports them with the fallback.
+      const labels = ensureRepositoryLabels(plan.config.repository, readRoster(repoRoot), { terminalSession: terminal, dryRun: true });
+      if (!labels.error && (labels.created.length || labels.updated.length)) {
+        const none = translate(plan.config.language, 'labels_dry_run_none').text;
+        process.stdout.write(`${translate(plan.config.language, 'labels_dry_run', {
+          repository: plan.config.repository,
+          create: labels.created.join(', ') || none,
+          update: labels.updated.join(', ') || none,
+        }).text}\n`);
+      }
+    }
+    if (!options.jsonPlan && writes) {
+      const removedLines = [
+        ...removedWorkflowLines(result.removed, plan.config.language),
+        ...prTemplateWarningLines(plan, plan.config.language),
+      ];
       if (removedLines.length) process.stdout.write(`${removedLines.join('\n')}\n`);
       const message = translate(plan.config.language, 'apply_complete_result', { count: result.changed }).text;
       process.stdout.write(`${message}\n`);
       if (options.labels !== false && plan.config.repository) {
         const labels = ensureRepositoryLabels(plan.config.repository, readRoster(repoRoot), { terminalSession: terminal });
         const language = plan.config.language;
-        const values = { repository: plan.config.repository, created: labels.created.length, existing: labels.existing.length, failed: labels.failed.join(', '), reason: labels.error ?? '' };
+        const values = { repository: plan.config.repository, created: labels.created.length, updated: labels.updated.length, existing: labels.existing.length, failed: labels.failed.join(', '), reason: labels.error ?? '' };
         const key = labels.error ? 'labels_unreadable' : labels.failed.length ? 'labels_partial' : 'labels_ready';
         process.stdout.write(`${translate(language, key, values).text}\n`);
+      }
+      if (result.projectVariables?.failed.length) {
+        process.stdout.write(`${translate(plan.config.language, 'project_variables_failed', {
+          repository: plan.config.repository,
+          owner: result.projectVariables.owner,
+          number: result.projectVariables.number,
+          reason: result.projectVariables.reason,
+        }).text}\n`);
       }
       const todo = manualTodo(plan, plan.config.language, {
         language: plan.config.language,
@@ -766,7 +848,7 @@ export async function main() {
       !/^Unsupported installer language|^Ambiguous installer language|^Installer language/u.test(message)
     ) {
       message = translate(language, 'install_failed', {
-        category: error instanceof HeroesError ? error.code : 'unerwartet',
+        category: error instanceof HeroesError ? error.code : translate(language, 'error_category_unexpected').text,
       }).text;
     }
     process.stderr.write(`${message}\n`);

@@ -29,9 +29,9 @@ test('manifest is static, checksummed and plugin files never target outside .squ
   assert.ok(marketplace.files.some(({ target }) =>
     target === 'templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-ci.yml'));
   assert.ok(marketplace.files.some(({ target }) =>
-    target === 'templates/squad-heroes/companion/.squad/heroes/001/skills/humanizer/de-DE.md'));
+    target === 'templates/squad-heroes/companion/.squad/heroes/skills/humanizer/de-DE.md'));
   assert.ok(marketplace.files.some(({ target }) =>
-    target === 'templates/squad-heroes/companion/.squad/heroes/001/skills/humanizer/en-US.md'));
+    target === 'templates/squad-heroes/companion/.squad/heroes/skills/humanizer/en-US.md'));
   assert.ok(marketplace.files.some(({ target }) =>
     target === 'templates/squad-heroes/companion/resources/messages.en.json'));
   assert.ok(marketplace.files.some(({ target }) =>
@@ -63,7 +63,6 @@ test('distributed companion launchers keep resolvable .mjs imports', () => {
 
 test('obsolete passive skill is absent from source, distribution and generated metadata', () => {
   const removedSkill = ['squad-heroes', 'flow', 'safety'].join('-');
-  const profile = parseJsonFile(path.join(root, '.squad/heroes/001/profile.json'));
   const removedSource = path.join(root, '.squad/heroes/skills', removedSkill, 'SKILL.md');
   const sources = [
     readFileSync(path.join(root, 'plugin.manifest.json'), 'utf8'),
@@ -71,14 +70,13 @@ test('obsolete passive skill is absent from source, distribution and generated m
     readFileSync(path.join(root, '.squad/heroes/manifest.json'), 'utf8'),
     readFileSync(path.join(root, '.squad/heroes/companion-targets.json'), 'utf8'),
   ];
-  assert.ok(!profile.skills.includes(removedSkill));
   assert.equal(existsSync(removedSource), false);
   assert.ok(sources.every((source) => !source.includes(removedSkill)));
 });
 
-test('distributed source contains no CRAFT, SupplierPulse or credential literals', () => {
+test('distributed source contains no CRAFT, reference-project or credential literals', () => {
   const manifest = parseJsonFile(path.join(root, '.squad/heroes/manifest.json'));
-  const forbidden = /adesso-dzadjhac|supplierpulse|no_sync|ghp_[A-Za-z0-9]+|github_pat_/iu;
+  const forbidden = new RegExp(['adesso-dzadjhac', ['supplier', 'pulse'].join(''), 'no_sync', 'ghp_[A-Za-z0-9]+', 'github_pat_'].join('|'), 'iu');
   for (const { source } of manifest.files) {
     assert.doesNotMatch(readFileSync(path.join(root, source), 'utf8'), forbidden, source);
   }
@@ -98,12 +96,12 @@ test('launchers never extract or pass authentication tokens', () => {
 test('consumer workflow set is separate and least-privileged', () => {
   const catalog = parseJsonFile(path.join(root, '.squad/heroes/companion-targets.json'));
   const workflows = catalog.targets.filter(({ target }) => target.endsWith('.yml'));
-  assert.equal(workflows.length, 9);
+  assert.equal(workflows.length, 8);
   assert.ok(workflows.find(({ target }) => target.endsWith('heroes-sync-project-board.yml')).extension);
   assert.equal(workflows.find(({ target }) => target.endsWith('heroes-go-label-sync.yml')).extension, 'board-sync');
   const sources = workflows.map(({ source }) => readFileSync(path.join(root, source), 'utf8'));
-  assert.ok(sources.every((source) => source.includes('ubuntu-latest')));
-  assert.ok(!sources.some((source) => source.includes('[self-hosted, craft]')));
+  assert.ok(sources.every((source) => /runs-on: \{\{runner:heroes-[a-z-]+\}\}/u.test(source)));
+  assert.ok(!sources.some((source) => /runs-on: (?!\{\{runner:)/u.test(source)));
 });
 
 test('documentation has parallel chapters and concise localized README entry points', () => {
@@ -149,8 +147,8 @@ test('documentation has parallel chapters and concise localized README entry poi
   assert.match(englishReadme, /001 Typescript developer project/u);
   assert.match(germanReadme, /--project-type 001/u);
   assert.match(englishReadme, /--project-type 001/u);
-  assert.match(germanReadme, /\.squad\/001\//u);
-  assert.match(englishReadme, /\.squad\/001\//u);
+  assert.match(germanReadme, /\.squad\/templates\/squad-heroes\/companion\/\.squad\/heroes\/001\//u);
+  assert.match(englishReadme, /\.squad\/templates\/squad-heroes\/companion\/\.squad\/heroes\/001\//u);
 });
 
 test('installation docs and test plans distinguish plugin and Companion dry-runs', () => {
@@ -201,8 +199,8 @@ test('Snake runbooks stay executable and use supplied issue bodies', () => {
     ['docs/de/testplan-snake-manuell.md', 'docs/de/testplan-snake-issue.md'],
     ['docs/en/testplan-snake-manual.md', 'docs/en/testplan-snake-issue.md'],
   ];
-  const template = readFileSync(path.join(root, '.squad/heroes/companion/issue-template-standard.yaml'), 'utf8');
-  const fieldLabels = [...template.matchAll(/^      label: (.+)$/gmu)].map((match) => match[1].trim());
+  const fieldLabels = (language) => [...readFileSync(path.join(root, `.squad/heroes/companion/issue-template-standard.${language}.yaml`), 'utf8')
+    .matchAll(/^      label: (.+)$/gmu)].map((match) => match[1].trim());
   for (const [planFile, issueFile] of pairs) {
     const plan = readFileSync(path.join(root, planFile), 'utf8');
     const issue = readFileSync(path.join(root, issueFile), 'utf8');
@@ -215,12 +213,11 @@ test('Snake runbooks stay executable and use supplied issue bodies', () => {
     assert.doesNotMatch(plan, /evidence\/snake-issue\.md/u);
     assert.match(plan, /001 Typescript developer project/u);
     assert.match(plan, /--project-type 001/u);
-    assert.match(plan, /\.squad\/001\/profile\.json/u);
+    assert.match(plan, /\.github\/prompts\/startwork\.prompt\.md/u);
     assert.equal((plan.match(/scripts\/start-work\.mjs/gu) ?? []).length > 0, true);
     assert.ok(plan.length < 16000, `${planFile} must remain a short runbook`);
     const headings = [...issue.matchAll(/^### (.+)$/gmu)].map((match) => match[1].trim());
-    assert.equal(headings.length, fieldLabels.length);
-    if (language === 'en') assert.deepEqual(headings, fieldLabels);
+    assert.deepEqual(headings, fieldLabels(language));
     assert.doesNotMatch(issue, /^## /mu);
     assert.match(plan, /npm run start-reqeng IS\{snake-issue\}/u);
     assert.match(plan, /npm run start-work IS\{snake-issue\}/u);
@@ -248,4 +245,48 @@ test('plugin preflight points directly to the Companion dry-run', () => {
   } finally {
     cleanup(target);
   }
+});
+
+test('no tracked file names the reference project or its customer', () => {
+  const files = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
+  const forbidden = new RegExp([['supplier', 'pulse'].join(''), 'b' + 'mw'].join('|'), 'iu');
+  assert.ok(files.some((file) => file.startsWith('dist/')));
+  for (const file of files) {
+    const fullPath = path.join(root, file);
+    if (existsSync(fullPath)) assert.doesNotMatch(readFileSync(fullPath, 'latin1'), forbidden, file);
+  }
+});
+
+test('agent charters are generic, model-free and point to a seed-once project layer', () => {
+  const profile = parseJsonFile(path.join(root, '.squad/heroes/001/profile.json'));
+  const { targets } = parseJsonFile(path.join(root, '.squad/heroes/companion-targets.json'));
+  const projectNames = new RegExp(['craft', ['supplier', 'pulse'].join(''), 'b' + 'mw', 'ka' + 'di', 'no_' + 'sync'].join('|'), 'iu');
+  for (const { id } of profile.agents) {
+    const layer = targets.find(({ target }) => target === `.squad/agents/${id}/customizing.md`);
+    assert.equal(layer?.mode, 'seed-once', id);
+    for (const language of ['de', 'en']) {
+      for (const base of ['', 'dist/companion/']) {
+        const charter = readFileSync(path.join(root, base, `.squad/heroes/001/agents/${id}.${language}.md`), 'utf8');
+        const seed = readFileSync(path.join(root, base, layer.source.replace('{{language}}', language)), 'utf8');
+        assert.doesNotMatch(charter, /^## Model/mu, `${base}${id}.${language}`);
+        assert.doesNotMatch(charter, /\b(?:sonnet|opus|haiku|gpt-\d)/iu, `${base}${id}.${language}`);
+        assert.ok(charter.includes(`.squad/agents/${id}/customizing.md`), `${base}${id}.${language}`);
+        assert.doesNotMatch(charter + seed, projectNames, `${base}${id}.${language}`);
+        assert.doesNotMatch(seed, /\{\{/u, `${base}${id}.${language}`);
+      }
+    }
+  }
+});
+
+test('issue-simplification skill ships in both languages with matching structure', () => {
+  const { targets } = parseJsonFile(path.join(root, '.squad/heroes/companion-targets.json'));
+  const skill = targets.find(({ id }) => id === 'skill-issue-simplification');
+  assert.deepEqual([skill.target, skill.mode], ['.github/skills/issue-simplification/SKILL.md', 'whole-file']);
+  const [de, en] = ['de', 'en'].map((language) => readFileSync(path.join(root, skill.source.replace('{{language}}', language)), 'utf8'));
+  for (const text of [de, en]) {
+    assert.match(text, /^---\nname: issue-simplification\ndescription: \S/u);
+    assert.match(text, /2[.,]000 Unicode/u);
+    assert.match(text, /`C1`/u);
+  }
+  assert.equal(de.match(/^## /gmu).length, en.match(/^## /gmu).length);
 });

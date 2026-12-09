@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
-import { classifyOperation, defaultPackageName, mergeManagedSection } from '../src/plan.mjs';
+import { classifyOperation, defaultPackageName, mergeManagedSection, recoveryBaselines, sha256 } from '../src/plan.mjs';
 import { cleanup, fixture, write } from './helpers.mjs';
 
 test('managed sections preserve bytes outside the approved marker range', () => {
@@ -55,7 +55,8 @@ test('markerless managed-section decisions preserve fresh Squad bytes according 
     assert.equal(kept.content, local);
 
     const used = classifyOperation(root, base, { '.squad/team.md': 'use' });
-    assert.equal(used.content, incoming);
+    assert.equal(used.content, merged.content);
+    assert.equal(used.content, `${local}${incoming}`);
     assert.throws(
       () => classifyOperation(root, base, { '.squad/team.md': 'abort' }),
       /Conflict aborted/u
@@ -177,6 +178,102 @@ test('keep leaves package.json without name and version untouched', () => {
     assert.equal(kept.action, 'noop');
     assert.equal(kept.content, local);
     assert.throws(() => classifyOperation(root, packageItem(), { 'package.json': 'abort' }), /Conflict aborted/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('seed-once targets are created once and local content survives every decision', () => {
+  const root = fixture();
+  try {
+    const seed = '# Project overlay\n';
+    const item = { id: 'prompt-custom-common', target: '.github/prompts/common.custom.md', rendered: seed, mode: 'seed-once' };
+    const created = classifyOperation(root, item);
+    assert.equal(created.action, 'create');
+    assert.equal(created.content, seed);
+    assert.deepEqual(recoveryBaselines([created]), { [item.target]: sha256(seed) });
+
+    write(root, item.target, seed);
+    assert.equal(classifyOperation(root, { ...item, baselineHash: sha256(seed) }).action, 'noop');
+
+    const local = '# Project overlay\nLocal consumer rule.\n';
+    write(root, item.target, local);
+    for (const decision of [undefined, 'use', 'merge', 'keep', 'abort']) {
+      const operation = classifyOperation(root, { ...item, baselineHash: sha256(seed) }, decision ? { [item.target]: decision } : {});
+      assert.equal(operation.action, 'noop');
+      assert.equal(operation.content, local);
+      assert.equal(operation.seedUpdate, undefined);
+    }
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('seed-once reports a changed seed and migrates former whole-file baselines without overwriting', () => {
+  const root = fixture();
+  try {
+    const oldSeed = '# Project overlay v1\n';
+    const newSeed = '# Project overlay v2\n';
+    const local = '# Project overlay\nLocal consumer rule.\n';
+    const item = { id: 'prompt-custom-work', target: '.github/prompts/startwork.custom.md', rendered: newSeed, mode: 'seed-once' };
+    write(root, item.target, local);
+    // A whole-file baseline is the hash of the file as written by the former install.
+    const migrated = classifyOperation(root, { ...item, baselineHash: sha256(oldSeed) }, { [item.target]: 'use' });
+    assert.equal(migrated.action, 'noop');
+    assert.equal(migrated.content, local);
+    assert.equal(migrated.seedUpdate, true);
+    assert.deepEqual(recoveryBaselines([migrated]), { [item.target]: sha256(newSeed) });
+
+    const acknowledged = classifyOperation(root, { ...item, baselineHash: sha256(newSeed) });
+    assert.equal(acknowledged.seedUpdate, undefined);
+    assert.equal(acknowledged.content, local);
+  } finally {
+    cleanup(root);
+  }
+});
+
+const badgeBlock = '<!-- BEGIN GENERATED BADGES -->\n<!-- squad-heroes:readme-badges:begin -->\nmanaged\n<!-- squad-heroes:readme-badges:end -->\n<!-- END GENERATED BADGES -->';
+
+test('a markerless README gets the block after its first heading and keeps every other byte', () => {
+  const incoming = `${badgeBlock}\n`;
+  const head = '<p align="center">logo</p>\r\n# Project\r\n';
+  const rest = '\r\nDescription line.\r\n\r\n## Status\r\nStable.\r\n';
+  for (const decision of ['use', 'merge']) {
+    assert.equal(
+      mergeManagedSection(`${head}${rest}`, incoming, 'readme-badges', decision, { insert: 'after-heading' }),
+      `${head}\n${badgeBlock}\n${rest}`
+    );
+  }
+  assert.equal(
+    mergeManagedSection('# Project\nText.\n', incoming, 'readme-badges', 'use', { insert: 'after-heading' }),
+    `# Project\n\n${badgeBlock}\n\nText.\n`
+  );
+  assert.equal(
+    mergeManagedSection('Intro only.\n', incoming, 'readme-badges', 'use', { insert: 'after-heading' }),
+    `${badgeBlock}\n\nIntro only.\n`
+  );
+});
+
+test('a README whose generator dropped the Heroes markers keeps one badge block', () => {
+  const local = '# Project\n\n<!-- BEGIN GENERATED BADGES -->\n[![Version](v)](package.json)\n<!-- END GENERATED BADGES -->\n\nText.\n';
+  const merged = mergeManagedSection(local, `${badgeBlock}\n`, 'readme-badges', 'use', { insert: 'after-heading' });
+  assert.equal(merged, `# Project\n\n${badgeBlock}\n\nText.\n`);
+});
+
+test('a markerless file matching its recorded baseline still needs a decision', () => {
+  const root = fixture();
+  try {
+    const local = '# Local team\nKept on purpose.\n';
+    write(root, '.squad/team.md', local);
+    const operation = classifyOperation(root, {
+      id: 'team',
+      target: '.squad/team.md',
+      rendered: '<!-- squad-heroes:team:begin -->\nmanaged\n<!-- squad-heroes:team:end -->\n',
+      mode: 'managed-section',
+      section: 'team',
+      baselineHash: sha256(local),
+    });
+    assert.equal(operation.action, 'conflict');
   } finally {
     cleanup(root);
   }

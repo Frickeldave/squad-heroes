@@ -14,7 +14,7 @@ import { STUB_REQENG_COMMENT } from '../scripts/e2e-snake-stub.mjs';
 const ok = (stdout = '') => ({ status: 0, stdout, stderr: '' });
 const fail = (stderr = '') => ({ status: 1, stdout: '', stderr });
 
-function fakeRun({ login = 'Frickeldave', scopes = "'repo', 'project', 'delete_repo', 'workflow'", squad = '2.0.1', repoExists = false, calls = [] } = {}) {
+function fakeRun({ login = 'example-account', scopes = "'repo', 'project', 'delete_repo', 'workflow'", squad = '2.0.1', repoExists = false, calls = [] } = {}) {
   return Object.assign((command, args) => {
     const text = [command, ...args].join(' ');
     calls.push(text);
@@ -30,13 +30,16 @@ function fakeRun({ login = 'Frickeldave', scopes = "'repo', 'project', 'delete_r
     return ok('{}');
   }, { calls });
 }
-const base = { options: { stage: 'stubs', account: 'Frickeldave', reviewerAccount: null }, repoName: 'x' };
+const base = { options: { stage: 'stubs', account: 'example-account', reviewerAccount: null }, repoName: 'x' };
 
 test('parseArgs accepts the documented switches and rejects unknown or incomplete ones', () => {
   const options = parseArgs(['--stage', 'all', '--keep', '--yes-manual', '--reviewer-account', 'bob', '--timeout-minutes', '5']);
   assert.deepEqual([options.stage, options.keep, options.assumeManual, options.reviewerAccount, options.timeoutMinutes], ['all', true, true, 'bob', 5]);
   assert.equal(parseArgs(['--assume-manual-done']).assumeManual, true);
   assert.equal(parseArgs([]).language, 'de');
+  assert.equal(parseArgs([], {}).account, null);
+  assert.equal(parseArgs([], { HEROES_E2E_ACCOUNT: 'example-account' }).account, 'example-account');
+  assert.equal(parseArgs(['--account', 'other-account'], { HEROES_E2E_ACCOUNT: 'example-account' }).account, 'other-account');
   assert.equal(parseArgs(['--language', 'en']).language, 'en');
   assert.throws(() => parseArgs(['--language', 'fr']), UsageError);
   assert.throws(() => parseArgs(['--stage', 'x']), UsageError);
@@ -67,7 +70,7 @@ test('preflight collects all failures with exact fix commands and creates nothin
   const red = checks.filter(({ level }) => level === 'fail').map(({ id }) => id);
   for (const id of ['squad', 'account', 'scopes', 'workflow-run', 'repo-create', 'collision']) assert.ok(red.includes(id), id);
   const text = renderPreflight(checks);
-  assert.match(text, /gh auth switch -u Frickeldave/u);
+  assert.match(text, /gh auth switch -u example-account/u);
   assert.match(text, /gh auth refresh -h github\.com -s project,delete_repo,workflow/u);
   assert.equal(preflightPassed(checks), false);
   assert.ok(run.calls.every((call) => !/repo create|project create|auth switch|auth refresh/u.test(call)));
@@ -149,9 +152,14 @@ test('--preflight-only with the fake gh reports problems in one report and calls
     chmodSync(path.join(dir, 'bin/gh'), 0o755);
     const log = path.join(dir, 'gh.log');
     writeFileSync(log, '');
+    const env = { ...process.env, PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, FAKE_GH_STATE: path.join(dir, 's.json'), FAKE_GH_LOG: log };
+    delete env.HEROES_E2E_ACCOUNT;
+    const missing = spawnSync(process.execPath, [path.join(productRoot, 'scripts/e2e-snake.mjs'), '--preflight-only'], { cwd: dir, encoding: 'utf8', env });
+    assert.equal(missing.status, 64);
+    assert.match(missing.stderr, /--account NAME angeben oder die Umgebungsvariable HEROES_E2E_ACCOUNT setzen/u);
+    assert.equal(readFileSync(log, 'utf8'), '');
     const result = spawnSync(process.execPath, [path.join(productRoot, 'scripts/e2e-snake.mjs'), '--preflight-only'], {
-      cwd: dir, encoding: 'utf8',
-      env: { ...process.env, PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, FAKE_GH_STATE: path.join(dir, 's.json'), FAKE_GH_LOG: log },
+      cwd: dir, encoding: 'utf8', env: { ...env, HEROES_E2E_ACCOUNT: 'example-account' },
     });
     assert.equal(result.status, 2, result.stderr);
     assert.match(result.stdout, /Voraussetzungen:/u);

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { retryTransient } from '../.squad/heroes/companion/scripts/flow-gates.mjs';
 import { heroesLabels, rosterSlugs } from '../.squad/heroes/companion/scripts/heroes-labels.mjs';
 import {
-  BUILTIN_WORKFLOWS, E2E_RELEASE_LABEL, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, PROJECT_SETTINGS_QUERY, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
+  BUILTIN_WORKFLOWS, E2E_RELEASE_LABEL, HELP, MISSING_ACCOUNT, ISSUE_STATUS_QUERY, MODEL, PHASES, PROJECT_SETTINGS_QUERY, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
   parseArgs, preflightPassed, projectSettingsProblems, redact, removeLock, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
   configureRunProblem, missingLabels, packageProblem, teamMemberSlug, timestampName, updateMainCheckout, waitForFreshReleaseRun, verifyGoLabelAfterMove, reqengGoLabelProblem, writeLock,
 } from './e2e-helpers.mjs';
@@ -234,10 +234,10 @@ async function verifyConfigureRun(ctx) {
   say(`  ✔ heroes-configure.yml erfolgreich (Lauf ${runs[0].databaseId}).`);
 }
 
-// heroes-issue-defaults.yml: an issue opened without any label (like `gh issue create` or the API do) must get go:no.
+// heroes-label-enforce.yml (job defaults): an issue opened without any label (like `gh issue create` or the API do) must get go:no.
 async function verifyIssueDefaults(ctx) {
   if (ctx.state.defaultsIssue) return say(`  Prüf-Issue #${ctx.state.defaultsIssue} existiert bereits.`);
-  const url = must(ctx, 'gh', ['issue', 'create', '--repo', slug(ctx), '--title', 'E2E: Standard-Label go:no', '--body', 'Ohne Label angelegt; heroes-issue-defaults.yml muss go:no ergänzen. Wird automatisch geschlossen.']).stdout.trim();
+  const url = must(ctx, 'gh', ['issue', 'create', '--repo', slug(ctx), '--title', 'E2E: Standard-Label go:no', '--body', 'Ohne Label angelegt; heroes-label-enforce.yml (Job defaults) muss go:no ergänzen. Wird automatisch geschlossen.']).stdout.trim();
   const number = Number(url.match(/\/issues\/(\d+)/u)?.[1]);
   if (!number) throw new PhaseError(`Issue-Nummer nicht lesbar: ${url}`);
   ctx.state.defaultsIssue = number;
@@ -248,8 +248,8 @@ async function verifyIssueDefaults(ctx) {
     labels = (ghTry(ctx, ['issue', 'view', String(number), '--repo', slug(ctx), '--json', 'labels'])?.labels ?? []).map(({ name }) => name);
   }
   main_run(ctx, 'gh', ['issue', 'close', String(number), '--repo', slug(ctx), '--reason', 'not planned']);
-  if (!labels.includes('go:no')) throw new PhaseError(`Ein Issue ohne Label bekam kein go:no (Issue #${number}). Prüfe den Lauf von heroes-issue-defaults.yml: gh run list --workflow heroes-issue-defaults.yml`);
-  say(`  ✔ heroes-issue-defaults.yml hat dem Issue #${number} ohne Label go:no gegeben (danach geschlossen).`);
+  if (!labels.includes('go:no')) throw new PhaseError(`Ein Issue ohne Label bekam kein go:no (Issue #${number}). Prüfe den Job defaults von heroes-label-enforce.yml: gh run list --workflow heroes-label-enforce.yml`);
+  say(`  ✔ heroes-label-enforce.yml (Job defaults) hat dem Issue #${number} ohne Label go:no gegeben (danach geschlossen).`);
 }
 
 // The ticket only demands a minimal contract (npm run dev, npm test); the model chooses the file layout, so package.json is checked.
@@ -760,6 +760,7 @@ async function main() {
   if (options.help) { console.log(HELP); return 0; }
   const unusable = interactiveProblem(options, process.stdin.isTTY);
   if (unusable) { console.error(unusable); return 64; }
+  if (!options.account) { console.error(MISSING_ACCOUNT); return 64; }
   if (options.resume && !existsSync(statePath(options.resume))) {
     console.error(`Kein Lauf ${options.resume}: ${statePath(options.resume)} fehlt.`);
     return 64;

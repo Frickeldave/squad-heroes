@@ -8,182 +8,294 @@
       "source": ".squad/heroes/001/agents/bruce.de.md",
       "target": ".squad/heroes/001/agents/bruce.de.md",
       "owner": "plugin",
-      "sha256": "7d3b6bf3c64e64b66d782d1bfb16c7df583ba8cf9427fedaf5f1036d133517fb"
+      "sha256": "fdbbb6b20b1e59f1828e02b35ec46d63f879b07a326103221ec3f4f5c1016310"
     },
     {
       "id": ".squad:heroes:001:agents:bruce.en.md",
       "source": ".squad/heroes/001/agents/bruce.en.md",
       "target": ".squad/heroes/001/agents/bruce.en.md",
       "owner": "plugin",
-      "sha256": "e9f72c1ac6b4eaf344b0f072b0de9781714a3b74146f5c2d4378f6a6496db9c2"
+      "sha256": "60e12d44ad5015e6e7d7aca12624fd65dee5e28cd052357a604fa0b1d45c219f"
     },
     {
       "id": ".squad:heroes:001:agents:clint.de.md",
       "source": ".squad/heroes/001/agents/clint.de.md",
       "target": ".squad/heroes/001/agents/clint.de.md",
       "owner": "plugin",
-      "sha256": "22779dade1a96f58c4c2f9f486a0c5d1be716cb3c5f9d4b59a5045ac9fcf6c38"
+      "sha256": "a5f36d50622e7bdacc16192509f78ec08826516efdc540e19adb34d150d8cad7"
     },
     {
       "id": ".squad:heroes:001:agents:clint.en.md",
       "source": ".squad/heroes/001/agents/clint.en.md",
       "target": ".squad/heroes/001/agents/clint.en.md",
       "owner": "plugin",
-      "sha256": "e4f17364b1de56639e45633ca50916d0974cfa2e3be6f1f0d2891caffe48636b"
+      "sha256": "3130c4034a61cf6c4239f62dde63b5841dd2c9c8d16012885756c64bddb8c412"
     },
     {
       "id": ".squad:heroes:001:agents:maria.de.md",
       "source": ".squad/heroes/001/agents/maria.de.md",
       "target": ".squad/heroes/001/agents/maria.de.md",
       "owner": "plugin",
-      "sha256": "6fc6c476cab1bcb10600c1d674e1f98d6cf828cebe20820337707252c725d7cf"
+      "sha256": "fc42b1d7306c18251bba437ce65e7522801bea3185c262c428e6c72b67a7f106"
     },
     {
       "id": ".squad:heroes:001:agents:maria.en.md",
       "source": ".squad/heroes/001/agents/maria.en.md",
       "target": ".squad/heroes/001/agents/maria.en.md",
       "owner": "plugin",
-      "sha256": "2bac0fbed8c9341282afb2d58b1373e519db7f2f2713ab014f7ed39b205470f3"
+      "sha256": "e484bd96c100621323b94edc156249e8abdbf32cf62b7bbc13c8b67cef22e9e5"
     },
     {
       "id": ".squad:heroes:001:agents:natasha.de.md",
       "source": ".squad/heroes/001/agents/natasha.de.md",
       "target": ".squad/heroes/001/agents/natasha.de.md",
       "owner": "plugin",
-      "sha256": "2c0655527c66970e43f8f25cb806ae218057b81c41fbe09a400860b6c75ae3b7"
+      "sha256": "dc30799782733d823e8662ff8edd331c8c70506d5281391ffd5d30b1234b447d"
     },
     {
       "id": ".squad:heroes:001:agents:natasha.en.md",
       "source": ".squad/heroes/001/agents/natasha.en.md",
       "target": ".squad/heroes/001/agents/natasha.en.md",
       "owner": "plugin",
-      "sha256": "922d85df22a103936a16be011e861fdce09307b16b272897a78ef8b4f8acd14d"
+      "sha256": "a8807cc9696c42286cb862bda25e6af4d364b23a8468c9d619091fd4d84d8268"
     },
     {
       "id": ".squad:heroes:001:agents:nick.de.md",
       "source": ".squad/heroes/001/agents/nick.de.md",
       "target": ".squad/heroes/001/agents/nick.de.md",
       "owner": "plugin",
-      "sha256": "c7e27c986c67e6260149de1b9026e9b05978f809840afeae45a209d30c4330fe"
+      "sha256": "6d864893be888331eb016e9c6104b93749250354fb186a0df6ea0b22393da5d2"
     },
     {
       "id": ".squad:heroes:001:agents:nick.en.md",
       "source": ".squad/heroes/001/agents/nick.en.md",
       "target": ".squad/heroes/001/agents/nick.en.md",
       "owner": "plugin",
-      "sha256": "88940edbaaab65a645c817984c38bd25e88c23cc1d4ba3b01e1381db288de1c9"
+      "sha256": "b92bee383ed56d46f42ca99eb285ed68b2ef9547df6ea2437a2c78ff30ae432a"
     },
     {
       "id": ".squad:heroes:001:agents:pepper.de.md",
       "source": ".squad/heroes/001/agents/pepper.de.md",
       "target": ".squad/heroes/001/agents/pepper.de.md",
       "owner": "plugin",
-      "sha256": "b7539c0f7eb520285aa59df4885c3d9aab059bb2a0775b0795739c581baed508"
+      "sha256": "7bdf9a34a8f5d3dee415c688f176f70777e9f5f1e260b0700d75af57681b8105"
     },
     {
       "id": ".squad:heroes:001:agents:pepper.en.md",
       "source": ".squad/heroes/001/agents/pepper.en.md",
       "target": ".squad/heroes/001/agents/pepper.en.md",
       "owner": "plugin",
-      "sha256": "4355e1bb304171c4d273f1b609dd59a014c9de611270c005710d309b634539d0"
+      "sha256": "080398be25ec059826da99394fa5a9ab36f306f2f19251e30d035b3049c7b195"
     },
     {
       "id": ".squad:heroes:001:agents:tony.de.md",
       "source": ".squad/heroes/001/agents/tony.de.md",
       "target": ".squad/heroes/001/agents/tony.de.md",
       "owner": "plugin",
-      "sha256": "d7608f20fbd2bdedb3dbfe8af07051e2bcfcb4d24ca0e82215fc314173f7409d"
+      "sha256": "d5d39f3f205eba85c83a8c299c097938b2fbf44d17230f55d44798febd045049"
     },
     {
       "id": ".squad:heroes:001:agents:tony.en.md",
       "source": ".squad/heroes/001/agents/tony.en.md",
       "target": ".squad/heroes/001/agents/tony.en.md",
       "owner": "plugin",
-      "sha256": "ffcf1b4cefd28f7124c5ff43487380a18aeb4dbb38e178d8ea3e73107c60c41a"
+      "sha256": "32f5b71f63f1b35da9c72a1b1cef3e7f8e7847d831c2c4f85b43c41535348f87"
     },
     {
       "id": ".squad:heroes:001:profile.json",
       "source": ".squad/heroes/001/profile.json",
       "target": ".squad/heroes/001/profile.json",
       "owner": "plugin",
-      "sha256": "c6dc25eddb33f3be6545666fc207fecfe5c076a4de0f8755cc9867fe7055d29b"
-    },
-    {
-      "id": ".squad:heroes:001:skills:humanizer:SKILL.md",
-      "source": ".squad/heroes/001/skills/humanizer/SKILL.md",
-      "target": ".squad/heroes/001/skills/humanizer/SKILL.md",
-      "owner": "plugin",
-      "sha256": "f14931749dec2596b20cc8aa32462a197cc9b54c2ba42448126361c74832a8f3"
-    },
-    {
-      "id": ".squad:heroes:001:skills:humanizer:de-DE.md",
-      "source": ".squad/heroes/001/skills/humanizer/de-DE.md",
-      "target": ".squad/heroes/001/skills/humanizer/de-DE.md",
-      "owner": "plugin",
-      "sha256": "9314169577eccbab2429e3440c9660093e316df0a41e04772c2b0cdafeba7743"
-    },
-    {
-      "id": ".squad:heroes:001:skills:humanizer:en-US.md",
-      "source": ".squad/heroes/001/skills/humanizer/en-US.md",
-      "target": ".squad/heroes/001/skills/humanizer/en-US.md",
-      "owner": "plugin",
-      "sha256": "6b8adec2f6a96640b2e26bb270d762863541d32b663938d760ab9e5dc47d5bf4"
+      "sha256": "357db7f1ec521e2981d636a31318acb4df3b073d0cf1d8a0f71bab9f983df0a6"
     },
     {
       "id": ".squad:heroes:companion-targets.json",
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "dbd3e692185cde36ab0a7fdbef9af28ec4e9df8959a6e5e334c4ec8db1abb7cd"
+      "sha256": "2bf65f8d6d86785620485964a680e11dfd1d915bf39f1a99457a852ae269a149"
     },
     {
-      "id": ".squad:heroes:companion:addon-layers:common.md",
-      "source": ".squad/heroes/companion/addon-layers/common.md",
-      "target": ".squad/heroes/companion/addon-layers/common.md",
+      "id": ".squad:heroes:companion:agent-layers:bruce.de.md",
+      "source": ".squad/heroes/companion/agent-layers/bruce.de.md",
+      "target": ".squad/heroes/companion/agent-layers/bruce.de.md",
       "owner": "companion",
-      "sha256": "fa1477dfcf89f1ebf33187598b959ef39705a3bd87ba0ffce514c609efc06b83"
+      "sha256": "c333f15c45c14419a2a4521f05a41227cf680438d965f119ae1d7dc68a3b64ee"
     },
     {
-      "id": ".squad:heroes:companion:addon-layers:startreqeng.md",
-      "source": ".squad/heroes/companion/addon-layers/startreqeng.md",
-      "target": ".squad/heroes/companion/addon-layers/startreqeng.md",
+      "id": ".squad:heroes:companion:agent-layers:bruce.en.md",
+      "source": ".squad/heroes/companion/agent-layers/bruce.en.md",
+      "target": ".squad/heroes/companion/agent-layers/bruce.en.md",
       "owner": "companion",
-      "sha256": "b94511a4150d6bb0791383bc3b2a4e99bd8c3ff84d41aea8735703582284a433"
+      "sha256": "86546b5842e039e19f84b260091ec4e25e9933ce016502a7320e8ec8d6fa3c00"
     },
     {
-      "id": ".squad:heroes:companion:addon-layers:startreview.md",
-      "source": ".squad/heroes/companion/addon-layers/startreview.md",
-      "target": ".squad/heroes/companion/addon-layers/startreview.md",
+      "id": ".squad:heroes:companion:agent-layers:clint.de.md",
+      "source": ".squad/heroes/companion/agent-layers/clint.de.md",
+      "target": ".squad/heroes/companion/agent-layers/clint.de.md",
       "owner": "companion",
-      "sha256": "6d7dc8128315719a5b75494c7e72d96e8cd4a94596ee3cb458717763d123227d"
+      "sha256": "16f48cb5bb37e994a7910ec57694f593962d4aac591a188e2782be313eebd075"
     },
     {
-      "id": ".squad:heroes:companion:addon-layers:startwork.md",
-      "source": ".squad/heroes/companion/addon-layers/startwork.md",
-      "target": ".squad/heroes/companion/addon-layers/startwork.md",
+      "id": ".squad:heroes:companion:agent-layers:clint.en.md",
+      "source": ".squad/heroes/companion/agent-layers/clint.en.md",
+      "target": ".squad/heroes/companion/agent-layers/clint.en.md",
       "owner": "companion",
-      "sha256": "7d0cab7cbfaa44683ee27bd62c4b7377e7f4ef4b9d7e3477a757d7d6fbeee11d"
+      "sha256": "bd93a48f236c0ec70eee248b9f2544fb51a09841eb1e3c7d17429d1815a2e97b"
     },
     {
-      "id": ".squad:heroes:companion:addon.config.json",
-      "source": ".squad/heroes/companion/addon.config.json",
-      "target": ".squad/heroes/companion/addon.config.json",
+      "id": ".squad:heroes:companion:agent-layers:maria.de.md",
+      "source": ".squad/heroes/companion/agent-layers/maria.de.md",
+      "target": ".squad/heroes/companion/agent-layers/maria.de.md",
       "owner": "companion",
-      "sha256": "411b0972792f2b6bbec7cc91d0863f35887ff2a405c97b9a3654fd09c42158b6"
+      "sha256": "028c018db4ac49bae8b6cda5331703aac056bf282bd6f00195da7a8fa27f2e1e"
+    },
+    {
+      "id": ".squad:heroes:companion:agent-layers:maria.en.md",
+      "source": ".squad/heroes/companion/agent-layers/maria.en.md",
+      "target": ".squad/heroes/companion/agent-layers/maria.en.md",
+      "owner": "companion",
+      "sha256": "9a4a365a71bdc56b481db0d21d9cf683292c006d2d0c86f2026b7c49526e5e67"
+    },
+    {
+      "id": ".squad:heroes:companion:agent-layers:natasha.de.md",
+      "source": ".squad/heroes/companion/agent-layers/natasha.de.md",
+      "target": ".squad/heroes/companion/agent-layers/natasha.de.md",
+      "owner": "companion",
+      "sha256": "a0fd83fce489fe2cc7b9bd4eeeff7a431d7f5729e7defc78823941bcabc182cd"
+    },
+    {
+      "id": ".squad:heroes:companion:agent-layers:natasha.en.md",
+      "source": ".squad/heroes/companion/agent-layers/natasha.en.md",
+      "target": ".squad/heroes/companion/agent-layers/natasha.en.md",
+      "owner": "companion",
+      "sha256": "204f72cbc365d02b3ea80a48231079b8493e16fde2e76928d782d1a1dbd9d784"
+    },
+    {
+      "id": ".squad:heroes:companion:agent-layers:nick.de.md",
+      "source": ".squad/heroes/companion/agent-layers/nick.de.md",
+      "target": ".squad/heroes/companion/agent-layers/nick.de.md",
+      "owner": "companion",
+      "sha256": "0200fd51ba0483c91c8b8641dbfbddd5842209d9bf60f7b0f1ef3b7f4af466a8"
+    },
+    {
+      "id": ".squad:heroes:companion:agent-layers:nick.en.md",
+      "source": ".squad/heroes/companion/agent-layers/nick.en.md",
+      "target": ".squad/heroes/companion/agent-layers/nick.en.md",
+      "owner": "companion",
+      "sha256": "4b87925b54a63a4a8c06380b186fa3c07294d594972883c33b6ed4c099d56152"
+    },
+    {
+      "id": ".squad:heroes:companion:agent-layers:pepper.de.md",
+      "source": ".squad/heroes/companion/agent-layers/pepper.de.md",
+      "target": ".squad/heroes/companion/agent-layers/pepper.de.md",
+      "owner": "companion",
+      "sha256": "a90f9ee86d97c59b575f1428badd1a65abf13851c6a7353fd143aaa292395b2b"
+    },
+    {
+      "id": ".squad:heroes:companion:agent-layers:pepper.en.md",
+      "source": ".squad/heroes/companion/agent-layers/pepper.en.md",
+      "target": ".squad/heroes/companion/agent-layers/pepper.en.md",
+      "owner": "companion",
+      "sha256": "43ee26bcdefbdcb68101c111c5e9d69e26a3cbf555cf8a33efb5436ed468e47f"
+    },
+    {
+      "id": ".squad:heroes:companion:agent-layers:tony.de.md",
+      "source": ".squad/heroes/companion/agent-layers/tony.de.md",
+      "target": ".squad/heroes/companion/agent-layers/tony.de.md",
+      "owner": "companion",
+      "sha256": "8f8562d3a265cc4c0c5ea3526628c5a96f7d5fbf1ef533d7bc6df9b15f2ce029"
+    },
+    {
+      "id": ".squad:heroes:companion:agent-layers:tony.en.md",
+      "source": ".squad/heroes/companion/agent-layers/tony.en.md",
+      "target": ".squad/heroes/companion/agent-layers/tony.en.md",
+      "owner": "companion",
+      "sha256": "b6e3244abd28e65c266b307f2f0a26fed66a724b204329843998c40bf8e703d9"
+    },
+    {
+      "id": ".squad:heroes:companion:copilot-instructions.custom.de.md",
+      "source": ".squad/heroes/companion/copilot-instructions.custom.de.md",
+      "target": ".squad/heroes/companion/copilot-instructions.custom.de.md",
+      "owner": "companion",
+      "sha256": "ee66d64cc147af03cdd842479d06c97ba1c853c2de57c91dc87cffac807cf8b4"
+    },
+    {
+      "id": ".squad:heroes:companion:copilot-instructions.custom.en.md",
+      "source": ".squad/heroes/companion/copilot-instructions.custom.en.md",
+      "target": ".squad/heroes/companion/copilot-instructions.custom.en.md",
+      "owner": "companion",
+      "sha256": "f96af1b085ff65e54a69ae8b5e8b044d81e06cac094df1b323ce82c44a4e28a7"
     },
     {
       "id": ".squad:heroes:companion:copilot-instructions.de.md",
       "source": ".squad/heroes/companion/copilot-instructions.de.md",
       "target": ".squad/heroes/companion/copilot-instructions.de.md",
       "owner": "companion",
-      "sha256": "8000e77369632fe0230ca2f57efa7d943171229aa7f4c1343b265276935e96d8"
+      "sha256": "43910a5b996a30c9e78ad64eaccbc64b3fc8746713899eb97acca8cc6da3794f"
     },
     {
       "id": ".squad:heroes:companion:copilot-instructions.en.md",
       "source": ".squad/heroes/companion/copilot-instructions.en.md",
       "target": ".squad/heroes/companion/copilot-instructions.en.md",
       "owner": "companion",
-      "sha256": "ff85c183ff1fd52ecfac6f170211254538d0d11b33edcad4cd4b9596a3614277"
+      "sha256": "b6023a57e87f3edf48cd3486d04386d30fb018e0a740c911204b3727a06dfd34"
+    },
+    {
+      "id": ".squad:heroes:companion:custom-prompts:common.de.md",
+      "source": ".squad/heroes/companion/custom-prompts/common.de.md",
+      "target": ".squad/heroes/companion/custom-prompts/common.de.md",
+      "owner": "companion",
+      "sha256": "fa3e90dda947a802f963a28e3a86168f2ca58a05de1362ecf0fc498440a3e932"
+    },
+    {
+      "id": ".squad:heroes:companion:custom-prompts:common.en.md",
+      "source": ".squad/heroes/companion/custom-prompts/common.en.md",
+      "target": ".squad/heroes/companion/custom-prompts/common.en.md",
+      "owner": "companion",
+      "sha256": "c6f957eaf597f2a882ace18f4803155366321787a222ab59aa09ef7accfbd843"
+    },
+    {
+      "id": ".squad:heroes:companion:custom-prompts:startreqeng.de.md",
+      "source": ".squad/heroes/companion/custom-prompts/startreqeng.de.md",
+      "target": ".squad/heroes/companion/custom-prompts/startreqeng.de.md",
+      "owner": "companion",
+      "sha256": "3b33f972f78178884f5c6f836fcb71c3650ac4ff2ab950b5eab130ebdfe558b8"
+    },
+    {
+      "id": ".squad:heroes:companion:custom-prompts:startreqeng.en.md",
+      "source": ".squad/heroes/companion/custom-prompts/startreqeng.en.md",
+      "target": ".squad/heroes/companion/custom-prompts/startreqeng.en.md",
+      "owner": "companion",
+      "sha256": "616a89f404afaa7121143853725c81654dfaf0cb4f67733c569c2dd6029cd381"
+    },
+    {
+      "id": ".squad:heroes:companion:custom-prompts:startreview.de.md",
+      "source": ".squad/heroes/companion/custom-prompts/startreview.de.md",
+      "target": ".squad/heroes/companion/custom-prompts/startreview.de.md",
+      "owner": "companion",
+      "sha256": "e51cefc9971b13bc303ed0aedd258f98870822dfc08b209e582e1028201bc517"
+    },
+    {
+      "id": ".squad:heroes:companion:custom-prompts:startreview.en.md",
+      "source": ".squad/heroes/companion/custom-prompts/startreview.en.md",
+      "target": ".squad/heroes/companion/custom-prompts/startreview.en.md",
+      "owner": "companion",
+      "sha256": "8f2aec636b7ba334ceeee3b298be1a96db624e6e701e894d721e983175fd56a4"
+    },
+    {
+      "id": ".squad:heroes:companion:custom-prompts:startwork.de.md",
+      "source": ".squad/heroes/companion/custom-prompts/startwork.de.md",
+      "target": ".squad/heroes/companion/custom-prompts/startwork.de.md",
+      "owner": "companion",
+      "sha256": "ab1d4b19b07f60e03e88b5d97877d1b1ddc9bbb874da41fc030b8830c018c68e"
+    },
+    {
+      "id": ".squad:heroes:companion:custom-prompts:startwork.en.md",
+      "source": ".squad/heroes/companion/custom-prompts/startwork.en.md",
+      "target": ".squad/heroes/companion/custom-prompts/startwork.en.md",
+      "owner": "companion",
+      "sha256": "b6a5f12f921dc4c58b381e169248f8e62a981a90aaa9aaf8d0ae985344442c56"
     },
     {
       "id": ".squad:heroes:companion:husky-pre-push",
@@ -193,11 +305,18 @@
       "sha256": "3126ce02fc0328676ab1fb93b1d087989fec6174319b77898aa3197b91549c2c"
     },
     {
-      "id": ".squad:heroes:companion:issue-template-standard.yaml",
-      "source": ".squad/heroes/companion/issue-template-standard.yaml",
-      "target": ".squad/heroes/companion/issue-template-standard.yaml",
+      "id": ".squad:heroes:companion:issue-template-standard.de.yaml",
+      "source": ".squad/heroes/companion/issue-template-standard.de.yaml",
+      "target": ".squad/heroes/companion/issue-template-standard.de.yaml",
       "owner": "companion",
-      "sha256": "c7f48640551c96cf1028ece2364e688917c6a1521ab45235ec94809bd20c85d7"
+      "sha256": "ca7247632bcbc3b1372e3f89a8b2eaf4b8b0b22aabf5dfc4f7b39f7a038f4987"
+    },
+    {
+      "id": ".squad:heroes:companion:issue-template-standard.en.yaml",
+      "source": ".squad/heroes/companion/issue-template-standard.en.yaml",
+      "target": ".squad/heroes/companion/issue-template-standard.en.yaml",
+      "owner": "companion",
+      "sha256": "102c2b21d1535310a47db2093425f5fd8354825eb5f612713d852b86bd8a1f8f"
     },
     {
       "id": ".squad:heroes:companion:pr-requirements.de.md",
@@ -214,6 +333,20 @@
       "sha256": "975fa12ff5e05b86064fcdf696ac4834b6223a23d67bc9bcc92ab4edb650e75e"
     },
     {
+      "id": ".squad:heroes:companion:pr-template.custom.de.md",
+      "source": ".squad/heroes/companion/pr-template.custom.de.md",
+      "target": ".squad/heroes/companion/pr-template.custom.de.md",
+      "owner": "companion",
+      "sha256": "3cc4aa0552f88e4b274c1b8fe909ded0775789424b9556adbe68206d0e4c592f"
+    },
+    {
+      "id": ".squad:heroes:companion:pr-template.custom.en.md",
+      "source": ".squad/heroes/companion/pr-template.custom.en.md",
+      "target": ".squad/heroes/companion/pr-template.custom.en.md",
+      "owner": "companion",
+      "sha256": "b50e171df8adf87bcb4d07936abc75873a2781e86da7d6c7a67e757420cfd07f"
+    },
+    {
       "id": ".squad:heroes:companion:pr-template.de.md",
       "source": ".squad/heroes/companion/pr-template.de.md",
       "target": ".squad/heroes/companion/pr-template.de.md",
@@ -228,67 +361,116 @@
       "sha256": "d0d3cf6503d2cbd4a087d24807daea968178e387b5a3bb2f25ec1c45b7cc3aa5"
     },
     {
-      "id": ".squad:heroes:companion:readme-badges.md",
-      "source": ".squad/heroes/companion/readme-badges.md",
-      "target": ".squad/heroes/companion/readme-badges.md",
+      "id": ".squad:heroes:companion:readme-badges.de.md",
+      "source": ".squad/heroes/companion/readme-badges.de.md",
+      "target": ".squad/heroes/companion/readme-badges.de.md",
       "owner": "companion",
-      "sha256": "d495cda4a3c4557dfe1a0526eb88fc6c68b3df8412258586be1147820fb5d912"
+      "sha256": "3d3d937cf23ee5d164fc8824b5a37287bce04d283d15708b3a16f807fc634211"
     },
     {
-      "id": ".squad:heroes:companion:routing.md",
-      "source": ".squad/heroes/companion/routing.md",
-      "target": ".squad/heroes/companion/routing.md",
+      "id": ".squad:heroes:companion:readme-badges.en.md",
+      "source": ".squad/heroes/companion/readme-badges.en.md",
+      "target": ".squad/heroes/companion/readme-badges.en.md",
       "owner": "companion",
-      "sha256": "c9f8a32d9eee2ce51caa7fdb8b04197cdc82e8cd7dce4ba150b6b7b7f9067bb0"
+      "sha256": "f29781a71dc066848c509b7a72135da3f43789ee5ade4092e8c10ab7dbd703dc"
+    },
+    {
+      "id": ".squad:heroes:companion:routing.de.md",
+      "source": ".squad/heroes/companion/routing.de.md",
+      "target": ".squad/heroes/companion/routing.de.md",
+      "owner": "companion",
+      "sha256": "bf9fb08a3825bde533a261967b78101b5926dadf6559058d0c64021fc812fc72"
+    },
+    {
+      "id": ".squad:heroes:companion:routing.en.md",
+      "source": ".squad/heroes/companion/routing.en.md",
+      "target": ".squad/heroes/companion/routing.en.md",
+      "owner": "companion",
+      "sha256": "6ce88a601b1438683522400418cfd72a0348521e8d82f202ad7d678c5de980e6"
     },
     {
       "id": ".squad:heroes:companion:scripts:check-release-label",
       "source": ".squad/heroes/companion/scripts/check-release-label",
       "target": ".squad/heroes/companion/scripts/check-release-label",
       "owner": "companion",
-      "sha256": "da657488a26b09fe63801236912fd9012535d4ef8b0ddb75583398065f3ce02a"
+      "sha256": "10d45d5cafdb58f72d29b29c089d91f6940d68b85123d4efea888b9f486d2549"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-gates",
       "source": ".squad/heroes/companion/scripts/flow-gates",
       "target": ".squad/heroes/companion/scripts/flow-gates",
       "owner": "companion",
-      "sha256": "e18a6003ef9b11be516e274beebe2734a5b6a81b3e22be84eeeec5797f965e48"
+      "sha256": "fc3f7ebd8fad95cc5ae0e496570965c011d4018396f3f1a69bc15a290ebc41e1"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-shared",
       "source": ".squad/heroes/companion/scripts/flow-shared",
       "target": ".squad/heroes/companion/scripts/flow-shared",
       "owner": "companion",
-      "sha256": "c4d0e3731665b47e9bc28b212fd56c9bc33622520fe7f6e0032f15fa78838c0f"
+      "sha256": "a534b31c12b8e3cd4e6c307091389e4795820651dbaf0d0a4f456d326e4a0403"
     },
     {
       "id": ".squad:heroes:companion:scripts:flow-workspace",
       "source": ".squad/heroes/companion/scripts/flow-workspace",
       "target": ".squad/heroes/companion/scripts/flow-workspace",
       "owner": "companion",
-      "sha256": "ee398bced53f8e42910da97e60db46e36156c46ad5094edb4f06aef06203574a"
+      "sha256": "469a7c744f66fdbf4be7f9533305a55698ffd8566362975e0e0698aabdc4f9c6"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-configure",
       "source": ".squad/heroes/companion/scripts/heroes-configure",
       "target": ".squad/heroes/companion/scripts/heroes-configure",
       "owner": "companion",
-      "sha256": "1981c9a166b3533a0cab47be08940f565bdc62bbebd71679e1cb56505933e27e"
+      "sha256": "bb043d97a534c2e2eb8d5990c2bfaed4c552782fb92e1d533f1b45a4e1599e49"
+    },
+    {
+      "id": ".squad:heroes:companion:scripts:heroes-flow-preflight",
+      "source": ".squad/heroes/companion/scripts/heroes-flow-preflight",
+      "target": ".squad/heroes/companion/scripts/heroes-flow-preflight",
+      "owner": "companion",
+      "sha256": "a38549e345effe6b59e744d230a64b2d2ebabe5392a117d81a09c9df3a8f5887"
+    },
+    {
+      "id": ".squad:heroes:companion:scripts:heroes-gh-host",
+      "source": ".squad/heroes/companion/scripts/heroes-gh-host",
+      "target": ".squad/heroes/companion/scripts/heroes-gh-host",
+      "owner": "companion",
+      "sha256": "6bc3097b22777128bc6719dc2c9fe778d95ce0492b146caea2efa3687486a999"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-issue-defaults",
       "source": ".squad/heroes/companion/scripts/heroes-issue-defaults",
       "target": ".squad/heroes/companion/scripts/heroes-issue-defaults",
       "owner": "companion",
-      "sha256": "39fff971c9bb9e90c338df9cba0df16c0dd00e513813627023221c89003fffca"
+      "sha256": "14df765a479c6bc60caa8f3c91a20452f1e1cc68043611b9bc5dd71090d88cf4"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-labels",
       "source": ".squad/heroes/companion/scripts/heroes-labels",
       "target": ".squad/heroes/companion/scripts/heroes-labels",
       "owner": "companion",
-      "sha256": "871a52aa6bfdfbe515aa5a0e34d2960d5c326fbcd3a6726dd3163566fcd2b271"
+      "sha256": "496253d3fd2e4d917f14b03e3ae47994dd23f5d98a3b25cae0bf21c59654b257"
+    },
+    {
+      "id": ".squad:heroes:companion:scripts:heroes-models",
+      "source": ".squad/heroes/companion/scripts/heroes-models",
+      "target": ".squad/heroes/companion/scripts/heroes-models",
+      "owner": "companion",
+      "sha256": "c39c6ebdabe718910d5804b8627505b3988819551cbbcec99150f64123455994"
+    },
+    {
+      "id": ".squad:heroes:companion:scripts:heroes-spawn",
+      "source": ".squad/heroes/companion/scripts/heroes-spawn",
+      "target": ".squad/heroes/companion/scripts/heroes-spawn",
+      "owner": "companion",
+      "sha256": "cbadd252d1fef4dd1d78a3a3338bc3c4238243662273383a3630e5d214b0ec97"
+    },
+    {
+      "id": ".squad:heroes:companion:scripts:heroes-workspaces",
+      "source": ".squad/heroes/companion/scripts/heroes-workspaces",
+      "target": ".squad/heroes/companion/scripts/heroes-workspaces",
+      "owner": "companion",
+      "sha256": "a709c8501b51d7980b4f463e57cc1b07138b9d438938da68c26c0d3d15141a02"
     },
     {
       "id": ".squad:heroes:companion:scripts:reqeng-block",
@@ -302,126 +484,126 @@
       "source": ".squad/heroes/companion/scripts/resolve-prompt",
       "target": ".squad/heroes/companion/scripts/resolve-prompt",
       "owner": "companion",
-      "sha256": "c7c3b6cdb5926640337001d92410c2738ed31ab29cf0efa7fbd9f2d0f4e941cf"
+      "sha256": "0890398a04e0cd4e2bc1d621ff4c955d50736044a680d746fb57383f98de9506"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-reqeng",
       "source": ".squad/heroes/companion/scripts/start-reqeng",
       "target": ".squad/heroes/companion/scripts/start-reqeng",
       "owner": "companion",
-      "sha256": "a121876260604ba8cb599dc43cbafbae2dd4e4f841e31bc0a3a32bb0d78b5a12"
+      "sha256": "531203e0b2f0363f47b89f079a92e3298acf8adf8bff7a8bfa96342d977d8087"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-review",
       "source": ".squad/heroes/companion/scripts/start-review",
       "target": ".squad/heroes/companion/scripts/start-review",
       "owner": "companion",
-      "sha256": "43fb02e3bec5e01258933869a0465c87b2709b76f7bee8ea547b556724ccfb9f"
+      "sha256": "9a351fa89943b707148faa1ab3d2cb4b7a9bc12a5e9a3ee8e39e21af8b16b28f"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-work",
       "source": ".squad/heroes/companion/scripts/start-work",
       "target": ".squad/heroes/companion/scripts/start-work",
       "owner": "companion",
-      "sha256": "7e3ff9394923911be22986ba72c08fdd67d03e609532dd266a44bf324798b8c5"
+      "sha256": "cf73754e8f454a21316122a7ed5393b417421a982168fc3f1e4b1b0f2bf166ca"
     },
     {
       "id": ".squad:heroes:companion:scripts:sync-go-labels",
       "source": ".squad/heroes/companion/scripts/sync-go-labels",
       "target": ".squad/heroes/companion/scripts/sync-go-labels",
       "owner": "companion",
-      "sha256": "0a50535ae5f601d6085566724541c46decf906f306ff4f6c363038a34aec0062"
+      "sha256": "42df07642c3a4f93d343aa111be5c4ddb75b12e20f476f54c0225761e6429390"
     },
     {
       "id": ".squad:heroes:companion:scripts:sync-project-board",
       "source": ".squad/heroes/companion/scripts/sync-project-board",
       "target": ".squad/heroes/companion/scripts/sync-project-board",
       "owner": "companion",
-      "sha256": "a4c1ef4f68363be6980b35cb39a8aa7d54c269d38fb2a6d294c26b69bf056e2c"
+      "sha256": "2e2a1e177ed699f94275647ddc5cb9290372688a964a7a3bb2dcb86261086ab3"
     },
     {
       "id": ".squad:heroes:companion:scripts:update-badges",
       "source": ".squad/heroes/companion/scripts/update-badges",
       "target": ".squad/heroes/companion/scripts/update-badges",
       "owner": "companion",
-      "sha256": "6a22234fc4bb07310e0df0252db863069c2446276df3aecc015cda09bbc18250"
+      "sha256": "6f8ab83653f33d64d8078846c2c796856d407e67c0102cf9483e88e484c9a40c"
     },
     {
       "id": ".squad:heroes:companion:scripts:versionbump",
       "source": ".squad/heroes/companion/scripts/versionbump",
       "target": ".squad/heroes/companion/scripts/versionbump",
       "owner": "companion",
-      "sha256": "2c05293cfe0f560916baf9edb4e5a23cd26cad77e3dd781d62fbe39e867aee78"
+      "sha256": "dbfea51e6a8a3995e3bfc39260315fe4cadd8735b3b223fb12372b9912597ee0"
     },
     {
-      "id": ".squad:heroes:companion:team.md",
-      "source": ".squad/heroes/companion/team.md",
-      "target": ".squad/heroes/companion/team.md",
+      "id": ".squad:heroes:companion:team.de.md",
+      "source": ".squad/heroes/companion/team.de.md",
+      "target": ".squad/heroes/companion/team.de.md",
       "owner": "companion",
       "sha256": "2cc414666631982b3514ee044897f2c8b22f752022e75900fc9226c9e35084a1"
+    },
+    {
+      "id": ".squad:heroes:companion:team.en.md",
+      "source": ".squad/heroes/companion/team.en.md",
+      "target": ".squad/heroes/companion/team.en.md",
+      "owner": "companion",
+      "sha256": "6b00b988e20dda827c543d9067dff7ec84e2819952c4a9c08e8750b49c19814c"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-ci.yml",
       "source": ".squad/heroes/companion/workflows/heroes-ci.yml",
       "target": ".squad/heroes/companion/workflows/heroes-ci.yml",
       "owner": "companion",
-      "sha256": "8d7c9b4983b2ae07a7e4326a55dc10024721f9220b5211185fc4952bf02358fb"
+      "sha256": "13817e1fafba69451da6c38efcb14bc00d71098669cc7b56aa3bedc1d742c6df"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-configure.yml",
       "source": ".squad/heroes/companion/workflows/heroes-configure.yml",
       "target": ".squad/heroes/companion/workflows/heroes-configure.yml",
       "owner": "companion",
-      "sha256": "98a7569556157e94ba14b870cebc1b5c93f7c674b96b25ea1ca4b18c2ee9f120"
+      "sha256": "9a5cf73d82d175efda947561521227b42018fb3b629a0e600e4cd7d5bd6cf24b"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-go-label-sync.yml",
       "source": ".squad/heroes/companion/workflows/heroes-go-label-sync.yml",
       "target": ".squad/heroes/companion/workflows/heroes-go-label-sync.yml",
       "owner": "companion",
-      "sha256": "8357a1643f9fc3613b3dc75603da2a19a124dbce6886991e90e8d0a05b6e4071"
-    },
-    {
-      "id": ".squad:heroes:companion:workflows:heroes-issue-defaults.yml",
-      "source": ".squad/heroes/companion/workflows/heroes-issue-defaults.yml",
-      "target": ".squad/heroes/companion/workflows/heroes-issue-defaults.yml",
-      "owner": "companion",
-      "sha256": "f3c1a64f0a86bb7e5716a4d7b006a122db826a3d5a01569a22b28ce9a137b25e"
+      "sha256": "e37a5ff53e466180e3cc0196e92d2de655adf694852b4875d2dc4da06ebb9229"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-label-enforce.yml",
       "source": ".squad/heroes/companion/workflows/heroes-label-enforce.yml",
       "target": ".squad/heroes/companion/workflows/heroes-label-enforce.yml",
       "owner": "companion",
-      "sha256": "b5705179457dfceb30c2e4e860618032d4c3a993072df3df1efa01c77453ad15"
+      "sha256": "7da16090348274d51a1e23a33fc551ad318b882c68201115d798fe73a4d492ad"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-pr-target-guard.yml",
       "source": ".squad/heroes/companion/workflows/heroes-pr-target-guard.yml",
       "target": ".squad/heroes/companion/workflows/heroes-pr-target-guard.yml",
       "owner": "companion",
-      "sha256": "bc7468796002f581591383520a7bcf8642940e200a8e8005f8e594b93c592629"
+      "sha256": "631b373b22d0da97f12f3c4eaba6828ad77dd1346595b671e0ec5e3a9c33a0d1"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-release-label.yml",
       "source": ".squad/heroes/companion/workflows/heroes-release-label.yml",
       "target": ".squad/heroes/companion/workflows/heroes-release-label.yml",
       "owner": "companion",
-      "sha256": "ff930e9462c5696cdbb4a7e63c48d0c4a1dfff691e5880df87c88fb371260ff8"
+      "sha256": "be935021cb5fe0e18328d7939694bbb7471690d5496d2fb7713ded6a3c72bb14"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-sync-project-board.yml",
       "source": ".squad/heroes/companion/workflows/heroes-sync-project-board.yml",
       "target": ".squad/heroes/companion/workflows/heroes-sync-project-board.yml",
       "owner": "companion",
-      "sha256": "18cb0f8d327e624a6386d0c07035a2605ee7c4334068e0071f3b595d14338d73"
+      "sha256": "1e744c7ae99bb81edb72db91a637c54e7da54e679b43c54530434c76603a52ca"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-update-badges.yml",
       "source": ".squad/heroes/companion/workflows/heroes-update-badges.yml",
       "target": ".squad/heroes/companion/workflows/heroes-update-badges.yml",
       "owner": "companion",
-      "sha256": "762fb6b5dd27473739649c8b595a9a101556421ceb79b1d5da5be2ff60be4679"
+      "sha256": "414a2cb0f7badcfc679233855bf48a7870d5cc214b7e569cad87cfb60b1f70b1"
     },
     {
       "id": ".squad:heroes:obsolete-workflows.json",
@@ -429,34 +611,6 @@
       "target": ".squad/heroes/obsolete-workflows.json",
       "owner": "plugin",
       "sha256": "96cc6bb44f0624cfb8345458d4f2f1fc43eb3535c28bfc1dc13ca845547d10f8"
-    },
-    {
-      "id": ".squad:heroes:prompts:BLUEPRINT.de.md",
-      "source": ".squad/heroes/prompts/BLUEPRINT.de.md",
-      "target": ".squad/heroes/prompts/BLUEPRINT.de.md",
-      "owner": "plugin",
-      "sha256": "94860fe88efdb88e0e92f9f588f7a8fc07fb402df2336a366541cfb10ad0cb6b"
-    },
-    {
-      "id": ".squad:heroes:prompts:BLUEPRINT.en.md",
-      "source": ".squad/heroes/prompts/BLUEPRINT.en.md",
-      "target": ".squad/heroes/prompts/BLUEPRINT.en.md",
-      "owner": "plugin",
-      "sha256": "5da7453a49613efb71b8d81d8849d51d9f36736d0a84e10cac33cb3374ec0dce"
-    },
-    {
-      "id": ".squad:heroes:prompts:fixreviewcomments.de.md",
-      "source": ".squad/heroes/prompts/fixreviewcomments.de.md",
-      "target": ".squad/heroes/prompts/fixreviewcomments.de.md",
-      "owner": "plugin",
-      "sha256": "9612ad9c427ab2ad4f2ef30b29884c714f1f7326f40f05d21964b5cb0a1c3695"
-    },
-    {
-      "id": ".squad:heroes:prompts:fixreviewcomments.en.md",
-      "source": ".squad/heroes/prompts/fixreviewcomments.en.md",
-      "target": ".squad/heroes/prompts/fixreviewcomments.en.md",
-      "owner": "plugin",
-      "sha256": "a2e752cc8369444c34d19071fb0f639e67d7fd94405bcc93f3aa1145a8f00487"
     },
     {
       "id": ".squad:heroes:prompts:gettimes.de.md",
@@ -477,42 +631,70 @@
       "source": ".squad/heroes/prompts/startreqeng.de.md",
       "target": ".squad/heroes/prompts/startreqeng.de.md",
       "owner": "plugin",
-      "sha256": "82138a90bb4892b09b5c974d2d66d5009b8c6b536ad5b39a61701b74db7dcaf5"
+      "sha256": "037ce54848cd52e04decc8853f03090c57a441a8b4f3a5e9f6f69972a9b1129e"
     },
     {
       "id": ".squad:heroes:prompts:startreqeng.en.md",
       "source": ".squad/heroes/prompts/startreqeng.en.md",
       "target": ".squad/heroes/prompts/startreqeng.en.md",
       "owner": "plugin",
-      "sha256": "1f8e22d86ab7a85fd1c48225d5beff1b413556f132b54fcbc54eb5c0caf8caad"
+      "sha256": "a32745972953923db5ac55087dd5f68e9161da91458dd5eb9da356cc1b9431a1"
     },
     {
       "id": ".squad:heroes:prompts:startreview.de.md",
       "source": ".squad/heroes/prompts/startreview.de.md",
       "target": ".squad/heroes/prompts/startreview.de.md",
       "owner": "plugin",
-      "sha256": "bd8ae8d740ca61fe441541266f7f5bf10820d124f29980e407f8e5af60035ba5"
+      "sha256": "6e6c2a6fb1109b65a1a8809c311d9e962c31393ada1491ab4a6e345ebfa6b033"
     },
     {
       "id": ".squad:heroes:prompts:startreview.en.md",
       "source": ".squad/heroes/prompts/startreview.en.md",
       "target": ".squad/heroes/prompts/startreview.en.md",
       "owner": "plugin",
-      "sha256": "9d9050dd07bc67a3977299aa98bb45ac63e127a985ab14d77303a5bd38fd2d44"
+      "sha256": "183b8295c7577b3d990aa7c1fe06c30943db737e1c87e995bfdab3637abacf45"
     },
     {
       "id": ".squad:heroes:prompts:startwork.de.md",
       "source": ".squad/heroes/prompts/startwork.de.md",
       "target": ".squad/heroes/prompts/startwork.de.md",
       "owner": "plugin",
-      "sha256": "8bba2f953d2e58e97a013149d6a955e5e8534f38bcc25a34f91361065b2885fb"
+      "sha256": "9772cf72d39f7883cf846de8808171266441d763b994f645a3142cb481e09c5e"
     },
     {
       "id": ".squad:heroes:prompts:startwork.en.md",
       "source": ".squad/heroes/prompts/startwork.en.md",
       "target": ".squad/heroes/prompts/startwork.en.md",
       "owner": "plugin",
-      "sha256": "fe6f1155c1c0087dde37d11dcbb528fc5effa5f610278d76579bb04e7e9fb475"
+      "sha256": "b50b75c076ec16ef6509503de612de06c95f05046f20551854f1396e9948dd27"
+    },
+    {
+      "id": ".squad:heroes:retired-files.json",
+      "source": ".squad/heroes/retired-files.json",
+      "target": ".squad/heroes/retired-files.json",
+      "owner": "plugin",
+      "sha256": "a96bdfb15f6fc71770509ae68dc87e3244660ba30ad58ef40f1111d640729f86"
+    },
+    {
+      "id": ".squad:heroes:skills:humanizer:SKILL.md",
+      "source": ".squad/heroes/skills/humanizer/SKILL.md",
+      "target": ".squad/heroes/skills/humanizer/SKILL.md",
+      "owner": "plugin",
+      "sha256": "f14931749dec2596b20cc8aa32462a197cc9b54c2ba42448126361c74832a8f3"
+    },
+    {
+      "id": ".squad:heroes:skills:humanizer:de-DE.md",
+      "source": ".squad/heroes/skills/humanizer/de-DE.md",
+      "target": ".squad/heroes/skills/humanizer/de-DE.md",
+      "owner": "plugin",
+      "sha256": "37338932745e36930d7caff7da4f064be91c275e2cdc36f00f056849c87165d1"
+    },
+    {
+      "id": ".squad:heroes:skills:humanizer:en-US.md",
+      "source": ".squad/heroes/skills/humanizer/en-US.md",
+      "target": ".squad/heroes/skills/humanizer/en-US.md",
+      "owner": "plugin",
+      "sha256": "710ee15e862e923e5a4fa1ce8a3f7f26fa734a054c5acedbc817b7edcf6c1710"
     },
     {
       "id": ".squad:heroes:skills:intent-extraction-grilling.de.md",
@@ -527,6 +709,20 @@
       "target": ".squad/heroes/skills/intent-extraction-grilling.en.md",
       "owner": "plugin",
       "sha256": "737179af804fa88c49aa5c99528181b58e5a71469bad2f52b71e6328bb650de6"
+    },
+    {
+      "id": ".squad:heroes:skills:issue-simplification.de.md",
+      "source": ".squad/heroes/skills/issue-simplification.de.md",
+      "target": ".squad/heroes/skills/issue-simplification.de.md",
+      "owner": "plugin",
+      "sha256": "ae93f431f65b382db13374993368b052098d729f15722d2a9e898650243c7f2c"
+    },
+    {
+      "id": ".squad:heroes:skills:issue-simplification.en.md",
+      "source": ".squad/heroes/skills/issue-simplification.en.md",
+      "target": ".squad/heroes/skills/issue-simplification.en.md",
+      "owner": "plugin",
+      "sha256": "217d8355c52f9ef4407a1e884e7ee3070fb7abde96806dec8c8659f6e0b641f6"
     },
     {
       "id": ".squad:heroes:skills:pr-screenshots.de.md",

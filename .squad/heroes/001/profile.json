@@ -12,7 +12,6 @@
     { "id": "natasha", "role": "Frontend Engineer" },
     { "id": "nick", "role": "DevOps Specialist" }
   ],
-  "skills": ["humanizer"],
   "workflows": [
     "heroes-ci.yml",
     "heroes-configure.yml",

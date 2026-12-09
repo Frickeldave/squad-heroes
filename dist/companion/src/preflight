@@ -4,13 +4,35 @@ import path from 'node:path';
 import { HeroesError, INCOMPATIBLE_SQUAD_EXIT, fail } from './errors';
 import { STATUS_FIELD_NAME, STATUS_OPTION_NAMES } from './config';
 import { readUtf8 } from './io';
-import { heroesLabels, rosterSlugs } from '../.squad/heroes/companion/scripts/heroes-labels';
+import { heroesLabels, planLabelChanges, rosterSlugs } from '../.squad/heroes/companion/scripts/heroes-labels';
+import {
+  isFamilySpec, parseModelCatalog, resolveModelSpec,
+} from '../.squad/heroes/companion/scripts/heroes-models';
+import { DEFAULT_GH_HOST, currentGhHost, ghEnv, resolveGhHost } from '../.squad/heroes/companion/scripts/heroes-gh-host';
 import { resolveLanguage, translate } from './messages';
 import { InterruptedError, assertNotInterrupted, activeTerminalSession } from './terminal';
 
 export const SQUAD_MIN_VERSION = '2.0.0';
 export const SQUAD_AGENT_PATH = '.github/agents/squad.agent.md';
-export const GITHUB_HOST = 'github.com';
+export const GITHUB_HOST = DEFAULT_GH_HOST;
+
+/** GitHub host for the gh preflight: options.githubHost, else GITHUB_SERVER_URL -> GH_HOST -> origin remote -> github.com. */
+export function githubHost(options = {}) {
+  if (options.githubHost) return options.githubHost;
+  try {
+    return currentGhHost({ env: options.env ?? process.env, cwd: options.cwd ?? process.cwd() });
+  } catch (error) {
+    return fail('gh_host', diagnostic(options, 'gh_host_invalid', { reason: error.message }), { category: 'host', localized: true });
+  }
+}
+
+/** Pins GH_HOST to the host of the target repository's origin remote, so every later gh call of this run uses it. */
+export function pinGithubHost(repoRoot, env = process.env) {
+  if (env.GITHUB_SERVER_URL || env.GH_HOST) return githubHost({ env, cwd: repoRoot });
+  const { host, source } = resolveGhHost({ env, cwd: repoRoot });
+  if (source === 'remote') env.GH_HOST = host;
+  return host;
+}
 export const VERIFIED_MODEL_FALLBACK = Object.freeze([
   'mai-code-2',
   'claude-sonnet-5.5',
@@ -141,16 +163,19 @@ export function assertStartupChecks(repoRoot, options = {}) {
 }
 
 export const BOARD_SYNC_VARIABLE = 'HEROES_BOARD_SYNC';
+export const PROJECT_OWNER_VARIABLE = 'HEROES_PROJECT_OWNER';
+export const PROJECT_NUMBER_VARIABLE = 'HEROES_PROJECT_NUMBER';
 export const BOARD_SYNC_VALUE = 'enabled';
 
 function run(command, args, options = {}) {
   const terminal = options.terminalSession ?? activeTerminalSession();
   assertNotInterrupted(terminal);
   const runner = options.spawn ?? spawnSync;
+  const env = options.env ?? process.env;
   const result = runner(command, args, {
     cwd: options.cwd,
     encoding: 'utf8',
-    env: options.env ?? process.env,
+    env: command === 'gh' ? ghEnv(githubHost(options), env) : env,
     ...(options.input !== undefined ? { input: options.input } : {}),
   });
   if (result?.signal === 'SIGINT' && terminal && !terminal.interrupted) terminal.interrupt();
@@ -220,7 +245,7 @@ function safeStatusSummary(result) {
 function stop(category, options, id, values, details = {}) {
   fail(`gh_${category}`, diagnostic(options, id, values), {
     category,
-    host: GITHUB_HOST,
+    host: githubHost(options),
     localized: true,
     ...details,
   });
@@ -228,16 +253,16 @@ function stop(category, options, id, values, details = {}) {
 
 function assertGhInstalled(result, options) {
   if (result?.error?.code === 'ENOENT') {
-    stop('cli_missing', options, 'gh_cli_missing', { host: GITHUB_HOST });
+    stop('cli_missing', options, 'gh_cli_missing', { host: githubHost(options) });
   }
 }
 
 export function assertGithubAuthentication(options = {}) {
-  const auth = run('gh', ['auth', 'status', '--hostname', GITHUB_HOST], options);
+  const auth = run('gh', ['auth', 'status', '--hostname', githubHost(options)], options);
   assertGhInstalled(auth, options);
   if (auth.status !== 0) {
     stop('auth_failed', options, 'gh_auth_failed', {
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary: safeStatusSummary(auth),
       repository: options.repository ?? 'not selected yet',
     }, { summary: safeStatusSummary(auth), repository: options.repository });
@@ -247,7 +272,7 @@ export function assertGithubAuthentication(options = {}) {
   const login = safeGhAccount(account.stdout);
   if (account.status !== 0 || !login) {
     stop('auth_failed', options, 'gh_auth_failed', {
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary: safeStatusSummary(account),
       repository: options.repository ?? 'not selected yet',
     }, { summary: safeStatusSummary(account), repository: options.repository });
@@ -257,7 +282,7 @@ export function assertGithubAuthentication(options = {}) {
     fail(
       'gh_account_mismatch',
       diagnostic(options, 'gh_account_invalid', { active: login }),
-      { category: 'account_mismatch', host: GITHUB_HOST, activeAccount: login, localized: true }
+      { category: 'account_mismatch', host: githubHost(options), activeAccount: login, localized: true }
     );
   }
   if (expectedAccount && expectedAccount.toLowerCase() !== login.toLowerCase()) {
@@ -265,13 +290,13 @@ export function assertGithubAuthentication(options = {}) {
       active: login,
       expected: expectedAccount,
       repository: options.repository ?? 'not selected yet',
-      host: GITHUB_HOST,
-    }), { category: 'account_mismatch', host: GITHUB_HOST, activeAccount: login, expectedAccount, localized: true });
+      host: githubHost(options),
+    }), { category: 'account_mismatch', host: githubHost(options), activeAccount: login, expectedAccount, localized: true });
   }
   const scopes = parseAuthScopes(`${auth.stdout ?? ''}\n${auth.stderr ?? ''}`, login);
   return {
     account: login,
-    host: GITHUB_HOST,
+    host: githubHost(options),
     projectScope: scopes.includes('project'),
     scopes,
     scopeStatus: scopeStatus(scopes, options),
@@ -287,7 +312,7 @@ export function assertGithubProjectScope(authentication, options = {}) {
   stop('project_scope', options, 'gh_project_scope', {
     active,
     owner: options.owner ?? repositoryOwner(options.repository),
-    host: GITHUB_HOST,
+    host: githubHost(options),
     summary: status,
     scopeStatus: status,
     project: options.projectNumber ? ` #${options.projectNumber}` : '',
@@ -316,13 +341,13 @@ export function assertGithubRepositoryAccess(repository, options = {}) {
       stop('repository_not_found', options, 'gh_repository_not_found', {
         active: login,
         repository: slug,
-        host: GITHUB_HOST,
+        host: githubHost(options),
         summary,
       }, { summary, repository: slug, activeAccount: login });
     }
     if (summary === 'HTTP 401') {
       stop('auth_failed', options, 'gh_auth_failed', {
-        host: GITHUB_HOST,
+        host: githubHost(options),
         summary,
         repository: slug,
       }, { summary, repository: slug, activeAccount: login });
@@ -330,7 +355,7 @@ export function assertGithubRepositoryAccess(repository, options = {}) {
     stop('api_error', options, 'gh_api_error', {
       active: login,
       repository: slug,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary,
     }, { summary, repository: slug, activeAccount: login });
   }
@@ -345,7 +370,7 @@ export function assertGithubRepositoryAccess(repository, options = {}) {
     stop('api_error', options, 'gh_api_error', {
       active: login,
       repository: slug,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary: 'invalid permissions response',
     }, { summary: 'invalid permissions response', repository: slug, activeAccount: login });
   }
@@ -360,7 +385,7 @@ export function assertGithubRepositoryAccess(repository, options = {}) {
     stop('repository_read_denied', options, 'gh_repository_read_denied', {
       active: login,
       repository: slug,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       permissions: renderedPermissions,
     }, { repository: slug, activeAccount: login, permissions: safePermissions });
   }
@@ -368,7 +393,7 @@ export function assertGithubRepositoryAccess(repository, options = {}) {
     stop('repository_push_denied', options, 'gh_repository_push_denied', {
       active: login,
       repository: slug,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       permissions: renderedPermissions,
     }, { repository: slug, activeAccount: login, permissions: safePermissions });
   }
@@ -376,7 +401,7 @@ export function assertGithubRepositoryAccess(repository, options = {}) {
     repository: slug,
     owner: repositoryOwner(slug),
     account: login,
-    host: GITHUB_HOST,
+    host: githubHost(options),
     ...safePermissions,
   };
 }
@@ -387,15 +412,34 @@ export function assertGithubWriteAccess(repository, options = {}) {
 
 export function discoverModels(options = {}) {
   const result = run('copilot', ['help', 'config'], options);
-  let models = [];
-  if (result?.status === 0) {
-    const section = String(result.stdout).match(/^\s*`model`:[\s\S]*?(?=^\s*`[A-Za-z])/mu)?.[0] ?? '';
-    models = [...section.matchAll(/^\s*-\s+"([^"]+)"\s*$/gmu)]
-      .map((match) => match[1])
-      .filter((model) => model && model !== 'auto');
-  }
+  const models = result?.status === 0 ? parseModelCatalog(result.stdout) : [];
   if (!models.length) return { models: [...VERIFIED_MODEL_FALLBACK], fallback: true };
-  return { models: [...new Set(models)], fallback: false };
+  return { models, fallback: false };
+}
+
+/**
+ * Resolves family:<prefix> model defaults against the live model list (cache under .squad/ as fallback).
+ * Returns one entry per family spec: { flow, spec, model, source } or { flow, spec, error }.
+ * The static fallback list is never used to resolve a family.
+ */
+export function resolveModelFamilies(modelDefaults, options = {}) {
+  const specs = Object.entries(modelDefaults ?? {}).filter(([, spec]) => isFamilySpec(spec));
+  if (!specs.length) return [];
+  let live;
+  const listModels = () => {
+    if (live === undefined) {
+      const discovery = discoverModels(options);
+      live = discovery.fallback ? null : discovery.models;
+    }
+    return live;
+  };
+  return specs.map(([flow, spec]) => {
+    try {
+      return { flow, spec, ...resolveModelSpec(spec, { listModels, root: options.cwd ?? '.', writeCache: false }) };
+    } catch (error) {
+      return { flow, spec, error: error.message };
+    }
+  });
 }
 
 function parseProjects(result) {
@@ -530,7 +574,7 @@ function projectScopeFailure(owner, repository, options, result, number) {
     stop('project_scope', options, 'gh_project_scope', {
       active,
       owner,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary,
       scopeStatus: 'API reported missing or inadequate Project scope',
       project: number ? ` #${number}` : '',
@@ -539,7 +583,7 @@ function projectScopeFailure(owner, repository, options, result, number) {
   stop('project_access', options, 'gh_project_access', {
     active,
     owner,
-    host: GITHUB_HOST,
+    host: githubHost(options),
     summary,
     project: number ? ` #${number}` : '',
   }, { summary, repository, activeAccount: active, owner, projectNumber: number });
@@ -669,7 +713,7 @@ export function resolveProjectOwnerForCreate(repository, title, options = {}) {
     stop('project_create_denied', options, 'gh_project_create_access', {
       active: authentication.account,
       owner,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       kind: ownerType,
       summary: 'owner update capability is false (403)',
       manual,
@@ -1142,23 +1186,51 @@ export function setBoardSyncVariable(repository, options = {}) {
   return { name: BOARD_SYNC_VARIABLE, value: BOARD_SYNC_VALUE };
 }
 
-// Creates the Heroes labels that are missing in the repository (never overwrites existing ones). Not fatal: a repository
-// without admin/triage rights is told to run the heroes-configure workflow instead.
+// heroes-configure needs owner and number of the board; a missing right only skips with a manual hint.
+export function setProjectVariables(repository, { owner, number }, options = {}) {
+  const set = [];
+  const failed = [];
+  let reason = '';
+  for (const [name, value] of [[PROJECT_OWNER_VARIABLE, owner], [PROJECT_NUMBER_VARIABLE, String(number)]]) {
+    const result = run('gh', ['variable', 'set', name, '--body', value, '--repo', repository], options);
+    if (result.status === 0) {
+      set.push(name);
+      continue;
+    }
+    assertGhInstalled(result, options);
+    failed.push(name);
+    reason ||= safeStatusSummary(result);
+  }
+  return { owner, number, set, failed, reason };
+}
+
+// Aligns the Heroes labels in the repository: creates missing ones and updates the colour/description of existing
+// Heroes labels that drifted. Labels Heroes does not define are never touched. With `dryRun` it only reads and returns
+// what would change. Not fatal: a repository without admin/triage rights is told to run the heroes-configure workflow.
 export function ensureRepositoryLabels(repository, teamSource, options = {}) {
   const slugs = rosterSlugs(teamSource);
-  const listed = run('gh', ['label', 'list', '--repo', repository, '--limit', '1000', '--json', 'name'], options);
-  if (listed.status !== 0) return { created: [], existing: [], failed: [], error: safeStatusSummary(listed) };
-  let existing;
+  const empty = { created: [], updated: [], existing: [], failed: [], error: null };
+  const listed = run('gh', ['label', 'list', '--repo', repository, '--limit', '1000', '--json', 'name,color,description'], options);
+  if (listed.status !== 0) return { ...empty, error: safeStatusSummary(listed) };
+  let current;
   try {
-    existing = new Set(JSON.parse(String(listed.stdout)).map(({ name }) => name));
+    current = JSON.parse(String(listed.stdout));
+    if (!Array.isArray(current)) throw new Error('not an array');
   } catch {
-    return { created: [], existing: [], failed: [], error: 'unreadable gh label list output' };
+    return { ...empty, error: 'unreadable gh label list output' };
   }
-  const result = { created: [], existing: [], failed: [], error: null };
-  for (const { name, color, description } of heroesLabels(slugs)) {
-    if (existing.has(name)) { result.existing.push(name); continue; }
+  const plan = planLabelChanges(heroesLabels(slugs), current);
+  const result = { ...empty, existing: plan.unchanged };
+  if (options.dryRun) {
+    return { ...result, created: plan.create.map(({ name }) => name), updated: plan.update.map(({ name }) => name) };
+  }
+  for (const { name, color, description } of plan.create) {
     const created = run('gh', ['label', 'create', name, '--repo', repository, '--color', color, '--description', description], options);
     (created.status === 0 ? result.created : result.failed).push(name);
+  }
+  for (const { name, color, description } of plan.update) {
+    const edited = run('gh', ['label', 'edit', name, '--repo', repository, '--color', color, '--description', description], options);
+    (edited.status === 0 ? result.updated : result.failed).push(name);
   }
   return result;
 }
@@ -1248,7 +1320,7 @@ export function assertProjectWriteAccess(repository, board, options = {}) {
     stop('project_access', options, 'gh_project_write_access', {
       active: authentication.account,
       owner: resolved.owner,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary,
       project: ` #${resolved.number}`,
       number: resolved.number,
@@ -1275,7 +1347,7 @@ export function assertProjectWriteAccess(repository, board, options = {}) {
     stop('project_write_denied', options, 'gh_project_write_access', {
       active: authentication.account,
       owner: resolved.owner,
-      host: GITHUB_HOST,
+      host: githubHost(options),
       summary: project ? 'write access is false' : 'Project not found or not visible (404)',
       project: ` #${resolved.number}`,
       number: resolved.number,

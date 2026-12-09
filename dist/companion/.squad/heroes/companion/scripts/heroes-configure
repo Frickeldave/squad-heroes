@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { heroesLabels, rosterSlugs } from './heroes-labels.mjs';
+import { spawnCommandSync } from './heroes-spawn.mjs';
+import { heroesLabels, planLabelChanges, rosterSlugs } from './heroes-labels.mjs';
+import { currentGhHost, ghOptions } from './heroes-gh-host.mjs';
 
 function projectCommand(args) {
   return args[0] === 'project' ||
@@ -14,10 +15,10 @@ function gh(args) {
     ? process.env.GH_PROJECT_TOKEN
     : (process.env.GH_REPOSITORY_TOKEN ?? process.env.GH_TOKEN);
   if (!token) throw new Error(`Missing ${isProject ? 'Project' : 'repository'} Actions token`);
-  const result = spawnSync('gh', args, {
+  const result = spawnCommandSync('gh', args, ghOptions(currentGhHost(), {
     encoding: 'utf8',
     env: { ...process.env, GH_TOKEN: token },
-  });
+  }));
   if (result.status !== 0) {
     const reason = String(result.stderr ?? '').trim().split(/\r?\n/u)[0];
     throw new Error(`gh ${args[0]} failed (exit status ${result.status})${reason ? `: ${reason}` : ''}`);
@@ -53,10 +54,10 @@ function validPartialGraphql(result, payload, matchingBranch) {
 function graphql(args) {
   const token = process.env.GH_PROJECT_TOKEN;
   if (!token) throw new Error('Missing Project Actions token');
-  const result = spawnSync('gh', args, {
+  const result = spawnCommandSync('gh', args, ghOptions(currentGhHost(), {
     encoding: 'utf8',
     env: { ...process.env, GH_TOKEN: token },
-  });
+  }));
   let payload;
   try {
     payload = JSON.parse(String(result.stdout));
@@ -68,19 +69,20 @@ function graphql(args) {
 
 function requireProjectScope() {
   if (!process.env.GH_PROJECT_TOKEN) throw new Error('Missing Project Actions token');
-  const result = spawnSync('gh', ['auth', 'status', '--hostname', 'github.com'], {
+  const host = currentGhHost();
+  const result = spawnCommandSync('gh', ['auth', 'status', '--hostname', host], ghOptions(host, {
     encoding: 'utf8',
     env: { ...process.env, GH_TOKEN: process.env.GH_PROJECT_TOKEN },
-  });
-  if (result.status !== 0) throw new Error('GitHub authentication is unavailable. Run `gh auth status --hostname github.com`.');
+  }));
+  if (result.status !== 0) throw new Error(`GitHub authentication is unavailable. Run \`gh auth status --hostname ${host}\`.`);
   const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.replace(/\x1B\[[0-?]*[ -/]*[@-~]/gu, '');
   const scopeLine = output.match(/Token scopes:\s*([^\r\n]+)/iu)?.[1] ?? '';
   const scopes = [...scopeLine.matchAll(/['"]([A-Za-z0-9:_-]+)['"]/gu)].map((match) => match[1]);
   if (!scopes.includes('project')) {
     throw new Error(
       'GitHub Board setup requires the write-capable `project` scope. Run:\n' +
-      '`gh auth refresh -h github.com -s project`\nthen\n' +
-      '`gh auth status --hostname github.com`\nNo token is requested. No mutation started.'
+      `\`gh auth refresh -h ${host} -s project\`\nthen\n` +
+      `\`gh auth status --hostname ${host}\`\nNo token is requested. No mutation started.`
     );
   }
 }
@@ -158,18 +160,32 @@ const slugs = rosterSlugs(source);
 if (slugs.length === 0) throw new Error('roster has no valid member table rows');
 const checkOnly = process.env.HEROES_CHECK_ONLY === 'true';
 const projectConfig = projectConfiguration();
-const current = new Set(JSON.parse(gh(['label', 'list', '--limit', '1000', '--json', 'name'])).map(({ name }) => name));
-// One failing label must not stop the others: every missing label is attempted, failures are reported at the end.
+const current = JSON.parse(gh(['label', 'list', '--limit', '1000', '--json', 'name,color,description']));
+const labelPlan = planLabelChanges(heroesLabels(slugs), current);
+// One failing label must not stop the others: every missing or drifted label is attempted, failures are reported at the end.
 const failedLabels = [];
-for (const label of heroesLabels(slugs)) {
-  const { name, color, description } = label;
-  if (current.has(name)) continue;
+for (const { name, color, description } of labelPlan.create) {
   console.log(`${checkOnly ? 'would create' : 'creating'} label ${name}`);
   if (checkOnly) continue;
   try {
     gh(['label', 'create', name, '--color', color, '--description', description]);
   } catch (error) {
     console.error(`label ${name} could not be created: ${error.message}`);
+    failedLabels.push(name);
+  }
+}
+// Heroes owns these labels: colour and description drift is aligned; labels Heroes does not define are never touched.
+for (const { name, color, description, from } of labelPlan.update) {
+  const changes = [
+    from.color !== color ? `color ${from.color || '(none)'} -> ${color}` : null,
+    from.description !== description ? 'description' : null,
+  ].filter(Boolean).join(', ');
+  console.log(`${checkOnly ? 'would update' : 'updating'} label ${name} (${changes})`);
+  if (checkOnly) continue;
+  try {
+    gh(['label', 'edit', name, '--color', color, '--description', description]);
+  } catch (error) {
+    console.error(`label ${name} could not be updated: ${error.message}`);
     failedLabels.push(name);
   }
 }
@@ -201,4 +217,4 @@ if (projectConfig) {
   }
   console.log('Project configuration validated.');
 }
-if (failedLabels.length) throw new Error(`Labels could not be created: ${failedLabels.join(', ')}`);
+if (failedLabels.length) throw new Error(`Labels could not be created or updated: ${failedLabels.join(', ')}`);

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
+import { spawnCommandSync } from './heroes-spawn.mjs';
 import { readFileSync } from 'node:fs';
+import { currentGhHost, ghOptions } from './heroes-gh-host.mjs';
 
 // The Project board status is leading; labels never drive it. The only automatic
 // write is: merged PR into the integration branch (first deployment branch) -> each
@@ -27,10 +28,10 @@ function gh(args) {
   if (!token) throw new Error(`Missing ${isProject ? 'Project' : 'repository'} Actions token`);
   let last;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const result = spawnSync('gh', args, {
+    const result = spawnCommandSync('gh', args, ghOptions(currentGhHost(), {
       encoding: 'utf8',
       env: { ...process.env, GH_TOKEN: token },
-    });
+    }));
     if (result.status === 0) return result.stdout.trim();
     last = result;
     if (attempt < 3) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt * 250);

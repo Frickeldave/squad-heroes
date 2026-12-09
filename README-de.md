@@ -54,11 +54,11 @@ node .squad/templates/squad-heroes/companion/scripts/install \
   --dry-run
 ```
 
-  Profil 001 liegt in der installierten Quelle `.squad/001/`: Profil, Agenten und Humanizer. Aktive Agent-Charters werden daraus nach `.squad/agents/` materialisiert. ReqEng, Work und Review bleiben eine gemeinsame Flow-Basis und werden nicht pro Typ dupliziert.
+Profil 001 (Profil und Agenten) liegt nur in der installierten Plugin-Quelle `.squad/templates/squad-heroes/companion/.squad/heroes/001/` und wird nicht ins Projekt kopiert, ein Projektordner `.squad/001/` entsteht nicht. Der Installer schreibt daraus je Agent genau eine Charter in der konfigurierten Sprache nach `.squad/agents/<name>/charter.md`; projektspezifische Anpassungen gehören in den einmalig angelegten Layer `.squad/agents/<name>/customizing.md`, projektweite Copilot-Anweisungen in `.github/copilot-instructions.custom.md`, Ergänzungen der Start-Prompts in `.github/prompts/common.custom.md` und `.github/prompts/<flow>.custom.md`. ReqEng, Work und Review bleiben eine gemeinsame Flow-Basis und werden nicht pro Typ dupliziert.
 
 ## Verhalten
 
-- **Installationssprache:** `--language de|en` hat Vorrang vor einer vorhandenen `.squad/heroes.json`; danach gilt das normalisierte System-Locale (`LC_ALL`, dann `LC_MESSAGES`, dann `LANG`, dann `LANGUAGE`). Unterstützt werden ausschließlich Deutsch und American English. Werte werden nur auf `de` beziehungsweise `en` normalisiert. Nicht unterstützte oder mehrdeutige Werte führen zu einem Fehler; es gibt keinen stillen Mix oder Englisch-Fallback. Fehlt eine nutzbare Quelle, erneut mit `--language de` oder `--language en` starten. Externe Squad-/GitHub-CLI-Ausgaben können englisch sein; sämtliche Companion-Eigenmeldungen folgen diesem Vertrag.
+- **Installationssprache:** `--language de|en` hat Vorrang vor einer vorhandenen `.squad/heroes.json`; danach gilt das normalisierte System-Locale (`LC_ALL`, dann `LC_MESSAGES`, dann `LANG`, dann `LANGUAGE`). Unterstützt werden ausschließlich Deutsch und American English. Werte werden nur auf `de` beziehungsweise `en` normalisiert. Das neutrale `C`/`POSIX`-Locale (auch `C.UTF-8`) und ein fehlendes Locale wählen Englisch. Andere nicht unterstützte oder mehrdeutige Werte führen zu einem Fehler; es gibt keinen stillen Mix. Bei nicht unterstütztem Locale erneut mit `--language de` oder `--language en` starten. Externe Squad-/GitHub-CLI-Ausgaben können englisch sein; sämtliche Companion-Eigenmeldungen folgen diesem Vertrag.
 - `--help` wird ebenfalls nach derselben Vertragsregel lokalisiert. Sowohl `--language de --help` als auch `--help --language de` werden unterstützt. Die Installer-Hilfe leitet ihre Sprache nie aus der Hilfe anderer CLI-Tools ab.
 - Der Companion verlangt genau einen stabilen `<!-- version: X.Y.Z -->`-Marker in `.github/agents/squad.agent.md`, mindestens 2.0.0.
 - Vor Menüs prüft er `gh`, Host-Authentifizierung, Account, Repository-Rechte und den lesenden Project-API-Zugriff. Der schreibfähige Scope `project` ist auch im Dry-run Pflicht, selbst ohne Board-Sync.
@@ -66,7 +66,7 @@ node .squad/templates/squad-heroes/companion/scripts/install \
 - TTY-Auswahl funktioniert mit Pfeilen oder `j`/`k`, Enter, Escape und `q`; Zifferneingabe ist kein Auswahlmechanismus.
 - Pläne sind kompakt: Ergänzungen, Zusammenführungen, Project-Aktionen, No-ops und Summen. Rohes JSON ist mit `--plan-json` oder `--json-plan` ausdrücklich wählbar.
 - Lokale Konflikte stoppen vor Writes. Das TTY listet die betroffenen Dateien, erklärt die Optionen einfach und stellt eine einzige Frage für alle (Zusammenführen vorausgewählt). Details sind optional und begrenzt; CI übergibt interne Entscheidungen mit `--decisions`.
-- `--model ID` überschreibt ein Flow-Modell nur für den jeweiligen Launcher-Aufruf.
+- `--model ID` überschreibt ein Flow-Modell nur für den jeweiligen Launcher-Aufruf. Statt einer ID wählt `family:<prefix>` (z. B. `family:claude-opus`) bei jedem Start die neueste Version einer Modellfamilie, sowohl in `--model` als auch in `modelDefaults`.
 - Tokens werden nie erfragt, gespeichert oder in Logs ausgegeben.
 
 Board-Sync leitet den Project-Owner aus `owner/repository` ab. Der Installer sucht ein Single-Select-Feld `Status` (fester Name) mit den Heroes-Statusoptionen, bietet einen exakten Treffer zur Verwendung an, andere Projects zur Änderung (Feld und/oder fehlende Optionen ergänzen) und sonst Companion-Anlage, manuelle Anlage oder Abbruch. Jeder externe Write braucht ausdrückliche Bestätigung, geschieht nur im Apply und nie bei `--dry-run`. Der Board-Status ist führend; Labels steuern ihn nie. Zusätzlich gibt der Installer nach „Installation abgeschlossen“ eine abgesetzte TODO-Checkliste aus (Project-Nummer und Link, manuelles Deaktivieren der integrierten Project-Workflows); der Plan nennt nur, dass manuelle Schritte folgen. Details und Recovery stehen in [Konfiguration](docs/de/konfiguration.md) und [Recovery](docs/de/recovery.md).
@@ -81,7 +81,7 @@ squad plugin install /pfad/zum/neueren/squad-heroes
 squad plugin verify
 ```
 
-Aktive Companion-Ziele ändern sich dabei nicht. Prüfe und aktiviere sie anschließend mit dem neu installierten lokalen Installer. `squad plugin uninstall squad-heroes` entfernt nur die Plugin-Distribution, nicht aktive Companion-Dateien oder `.squad/heroes.json`.
+Aktive Companion-Ziele ändern sich dabei nicht. Prüfe und aktiviere sie anschließend mit dem neu installierten lokalen Installer (`node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" --dry-run`, danach ohne `--dry-run`); erst dieser Lauf legt auch neue Seed-Dateien wie `.squad/agents/<name>/customizing.md` an. `squad plugin uninstall squad-heroes` entfernt nur die Plugin-Distribution, nicht aktive Companion-Dateien oder `.squad/heroes.json`.
 
 Bei einer nachweislich veralteten Consumer-Kopie:
 

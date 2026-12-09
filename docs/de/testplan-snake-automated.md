@@ -16,7 +16,7 @@ npm run e2e -- --stage real            # echtes Modell mai-code-2
 | `--preflight-only` | nur Voraussetzungen prüfen, nichts anlegen |
 | `--keep` | Repo, Project und Arbeitsverzeichnis behalten |
 | `--resume NAME`, `--only PHASE` | Lauf fortsetzen bzw. nur eine Phase ausführen (`--only` braucht `--resume`) |
-| `--account NAME`, `--switch-account` | erwarteter gh-Account (Standard `Frickeldave`); mit `--switch-account` führt das Script bei falschem aktivem Account selbst `gh auth switch -u NAME` aus (ohne: Rückfrage im TTY, sonst ist der Preflight rot) |
+| `--account NAME`, `--switch-account` | erwarteter gh-Account (ohne Schalter: Umgebungsvariable `HEROES_E2E_ACCOUNT`; fehlt beides, bricht das Script mit Exit-Code 64 ab, einen eingebauten Standard gibt es nicht); mit `--switch-account` führt das Script bei falschem aktivem Account selbst `gh auth switch -u NAME` aus (ohne: Rückfrage im TTY, sonst ist der Preflight rot) |
 | `--language de\|en` | Sprache von Companion und Issue-Vorlage (Standard `de`) |
 | `--reviewer-account NAME` | zweiter Account für Review und Approve (ohne: Kommentar-Review und manueller Merge-Schritt) |
 | `--admin` | Merge mit `gh pr merge --admin` |
@@ -68,7 +68,7 @@ Phase `project-manual`: das Script pausiert und erklärt die manuellen Schritte 
 
 ## Issue anlegen
 
-Phase `issue`: Issue aus `docs/de/testplan-snake-issue.md` anlegen: der Text ist das Markdown, das das Formular `standard.yaml` erzeugen würde (`### Ziel`, `### Technische Beschreibung`, … in der Reihenfolge der Vorlage, bewusst grob, nur der Mindestvertrag `npm run dev`/`npm test` steht darin; Akzeptanzkriterien und offene Fragen bleiben leer, damit Pepper etwas zu klären hat). Labels `squad`, `squad:<member>` und `go:no`, Assignee `@me`, dem Project hinzufügen. Erwartet: genau das go-Label `go:no`, Board-Status `Backlog` (wird er nicht gesetzt, setzt das Script ihn per API als Fallback). Zusätzlich legt das Script ein Prüf-Issue **ohne** Label an und erwartet, dass `heroes-issue-defaults.yml` ihm `go:no` gibt (danach wird es geschlossen).
+Phase `issue`: Issue aus `docs/de/testplan-snake-issue.md` anlegen: der Text ist das Markdown, das das Formular `standard.yaml` erzeugen würde (`### Ziel`, `### Technische Beschreibung`, … in der Reihenfolge der Vorlage, bewusst grob, nur der Mindestvertrag `npm run dev`/`npm test` steht darin; Akzeptanzkriterien und offene Fragen bleiben leer, damit Pepper etwas zu klären hat). Labels `squad`, `squad:<member>` und `go:no`, Assignee `@me`, dem Project hinzufügen. Erwartet: genau das go-Label `go:no`, Board-Status `Backlog` (wird er nicht gesetzt, setzt das Script ihn per API als Fallback). Zusätzlich legt das Script ein Prüf-Issue **ohne** Label an und erwartet, dass der Job `defaults` von `heroes-label-enforce.yml` ihm `go:no` gibt (danach wird es geschlossen).
 
 ## Flows durchlaufen
 
@@ -93,15 +93,15 @@ Ziel: das ganze Szenario gegen GitHub mit der **echten Copilot CLI** durchspiele
 
 **1. Voraussetzungen (einmalig)**
 
-- Im Produkt-Repo arbeiten: `cd /home/dakoenig/squad-heroes`. Node ≥ 20, git, gh, `squad --version` ≥ 2.0.0; tmux ist optional (ist es installiert, startet ein Flow eine tmux-Sitzung `IS<n>`; mit `npm run start-… -- --notmux IS<n>` läuft er im Vordergrund).
-- gh-Accounts: der E2E-Account (Standard `Frickeldave`) legt Repo und Project an und braucht die Scopes `repo`, `project`, `workflow`, `delete_repo` (fehlen sie: `gh auth refresh -h github.com -s <scopes>` selbst ausführen; das Script tut es nie). Für Review und Approve ein **zweiter** Account (`--reviewer-account`, z. B. `frickeldave-test`); er muss in gh angemeldet sein (`gh auth status`), weil das Script `gh auth token -u <Account>` nutzt, und er muss die Einladung ins Testrepo annehmen.
+- Im Produkt-Repo arbeiten: `cd /pfad/zum/squad-heroes`. Node ≥ 20, git, gh, `squad --version` ≥ 2.0.0; tmux ist optional (ist es installiert, startet ein Flow eine tmux-Sitzung `IS<n>`; mit `npm run start-… -- --notmux IS<n>` läuft er im Vordergrund).
+- gh-Accounts: der E2E-Account (`--account` oder dauerhaft `export HEROES_E2E_ACCOUNT=<E2E-Account>`, z. B. im Shell-Profil) legt Repo und Project an und braucht die Scopes `repo`, `project`, `workflow`, `delete_repo` (fehlen sie: `gh auth refresh -h github.com -s <scopes>` selbst ausführen; das Script tut es nie). Für Review und Approve ein **zweiter** Account (`--reviewer-account`, z. B. `<Reviewer-Account>`); er muss in gh angemeldet sein (`gh auth status`), weil das Script `gh auth token -u <Account>` nutzt, und er muss die Einladung ins Testrepo annehmen.
 - Copilot CLI: `copilot --version` muss laufen und angemeldet sein (Copilot-Lizenz des Accounts; der Reviewer-Account braucht sie ebenfalls, weil `start-review` mit seinem Token läuft). Der Preflight prüft im Stage `real`, ob `copilot` existiert, **nicht** ob die Modelle verfügbar sind. Der Installer schreibt in `.squad/heroes.json`: ReqEng `mai-code-2`, Work `claude-sonnet-5.5`, Review `gpt-6.1-terra`; der Mensch startet die Flows ohne `--model`, also gelten diese Werte. Ist eines nicht verfügbar: den Flow mit `npm run start-<flow> -- --model <ID> IS<n>` selbst starten (Flags brauchen `--`).
 - Ein echtes Terminal (TTY) mit Platz für zwei Fenster: eines für das Script, eines für die Flows im Haupt-Checkout des Testrepos.
 
 **2. Preflight (legt nichts an)**
 
 ```bash
-npm run e2e -- --preflight-only --stage real --account Frickeldave --reviewer-account frickeldave-test
+npm run e2e -- --preflight-only --stage real --account <E2E-Account> --reviewer-account <Reviewer-Account>
 ```
 
 Alles muss grün sein (Exit 0; rot = Exit 2). Warnungen (z. B. tmux) sind erlaubt.
@@ -109,10 +109,10 @@ Alles muss grün sein (Exit 0; rot = Exit 2). Warnungen (z. B. tmux) sind erlaub
 **3. Lauf starten**
 
 ```bash
-npm run e2e -- --stage real --interactive --keep --account Frickeldave --switch-account --reviewer-account frickeldave-test --language de
+npm run e2e -- --stage real --interactive --keep --account <E2E-Account> --switch-account --reviewer-account <Reviewer-Account> --language de
 ```
 
-`--interactive` ist auch als `npm run e2e:interactive -- …` verfügbar. `--keep` ist Pflicht für alles, was danach „fortsetzen“ heißt: ohne `--keep` löscht das Script das Testrepo am Ende **auch bei einem Fehler oder Strg+C** (es fragt beim Start danach; hier gleich setzen). `--switch-account` wechselt den aktiven gh-Account selbst (`gh auth switch -u Frickeldave`); ohne den Schalter fragt das Script. `--yes-manual` ist im interaktiven Modus nicht erlaubt. Zeitlimit je Modell-Phase (`--timeout-minutes`, Standard 20) gilt nur für den automatischen Lauf, nicht für die Flows, die du selbst startest. In der Phase `push` fragt das Script `[j/N]`, ob das gh-Token des Accounts als Repository-Secret `HEROES_PROJECT_TOKEN` im (privaten, später gelöschten) Testrepo gesetzt werden darf: mit `j` bestätigen, sonst fehlt dem Sync-Workflow und dem Label-Sync der Zugriff aufs Project.
+`--interactive` ist auch als `npm run e2e:interactive -- …` verfügbar. `--keep` ist Pflicht für alles, was danach „fortsetzen“ heißt: ohne `--keep` löscht das Script das Testrepo am Ende **auch bei einem Fehler oder Strg+C** (es fragt beim Start danach; hier gleich setzen). `--switch-account` wechselt den aktiven gh-Account selbst (`gh auth switch -u <E2E-Account>`); ohne den Schalter fragt das Script. `--yes-manual` ist im interaktiven Modus nicht erlaubt. Zeitlimit je Modell-Phase (`--timeout-minutes`, Standard 20) gilt nur für den automatischen Lauf, nicht für die Flows, die du selbst startest. In der Phase `push` fragt das Script `[j/N]`, ob das gh-Token des Accounts als Repository-Secret `HEROES_PROJECT_TOKEN` im (privaten, später gelöschten) Testrepo gesetzt werden darf: mit `j` bestätigen, sonst fehlt dem Sync-Workflow und dem Label-Sync der Zugriff aufs Project.
 
 **4. Ablauf, Mensch-Schritte in Reihenfolge** (das Script zeigt je Pause Was, Wo, Befehl, Erwartet, Warum und Links; nach `Enter` prüft es das Ergebnis)
 
@@ -124,7 +124,7 @@ npm run e2e -- --stage real --interactive --keep --account Frickeldave --switch-
 
 Stage `real`: die Flows starten Copilot mit `COPILOT_ALLOW_ALL=true`; im neuen Worktree erscheint keine Ordnervertrauen-Abfrage und es ist keine Bestätigung nötig (auch nicht für Ralph). Die Pausentexte enthalten einen Sicherheitshinweis (Worktree wird für diese Sitzung vertraut, lädt Hooks/MCP/Skills, keine globale Konfigänderung); siehe [Installation](installation.md#copilot-ordnervertrauen-worktrees). Im automatisierten `real`-Lauf ohne `--interactive` laufen die Flows über Pipes (kein TTY); ob Copilot dort überhaupt interaktiv arbeitet, ist nicht live geprüft (Zeitlimit und Stub-Rückfrage fangen es ab).
 6. `pr`: genau ein Release-Label am PR setzen (`release:no`), PR „Ready for review“ markieren; das Script wartet auf „Heroes release label“ und die Checks.
-7. `review`: Reviewer-Account nimmt die Einladung an (`https://github.com/<Account>/<Name>/invitations`); dann `GH_TOKEN=$(gh auth token -u frickeldave-test) npm run start-review IS<n>`; danach den PR als Reviewer approven (UI oder `gh pr review <n> --approve` mit dem Reviewer-Token).
+7. `review`: Reviewer-Account nimmt die Einladung an (`https://github.com/<Account>/<Name>/invitations`); dann `GH_TOKEN=$(gh auth token -u <Reviewer-Account>) npm run start-review IS<n>`; danach den PR als Reviewer approven (UI oder `gh pr review <n> --approve` mit dem Reviewer-Token).
 8. `merge`: PR squash-mergen (UI oder `gh pr merge <n> --squash`, bei Branch-Schutz mit `--admin`).
 9. `sync`: automatisch (wartet auf `heroes-sync-project-board.yml`, Status `In Review`).
 10. `statuses`: Karte auf `Done` setzen. `verify`: automatisch (frischer Klon, Tests, Dev-Check); am Ende nennt das Script den Befehl zum Spielen (`cd <Name> && npm run dev`).
@@ -140,7 +140,7 @@ Bei jeder Pause gilt: `Enter` = erneut prüfen, `w` = trotzdem weiter (nur nach 
 **6. Wenn etwas fehlschlägt**
 
 - Pause-Prüfung rot: Hinweis lesen, Ursache beheben, `Enter`. Label-Sync rot: im Testrepo unter Actions den Lauf „heroes-go-label-sync“ ansehen (Secret `HEROES_PROJECT_TOKEN`, Variable `HEROES_BOARD_SYNC=enabled`); `go:yes` am Issue lässt den Sync absichtlich in Ruhe.
-- Phase abgebrochen (Exit 1): Log `e2e-logs/<Name>.log`; Fortsetzen mit `npm run e2e -- --stage real --interactive --keep --account Frickeldave --reviewer-account frickeldave-test --resume <Name>` (der Name steht in `e2e-logs/state-<Name>.json`; erledigte Phasen werden übersprungen; nicht mit `--stage all`). Eine einzelne Phase: `--resume <Name> --only <Phase>`.
+- Phase abgebrochen (Exit 1): Log `e2e-logs/<Name>.log`; Fortsetzen mit `npm run e2e -- --stage real --interactive --keep --account <E2E-Account> --reviewer-account <Reviewer-Account> --resume <Name>` (der Name steht in `e2e-logs/state-<Name>.json`; erledigte Phasen werden übersprungen; nicht mit `--stage all`). Eine einzelne Phase: `--resume <Name> --only <Phase>`.
 - Modell nicht verfügbar oder hängt: Sitzung beenden, Flow mit `-- --model <ID>` wiederholen.
 
 **7. Aufräumen**
@@ -148,7 +148,7 @@ Bei jeder Pause gilt: `Enter` = erneut prüfen, `w` = trotzdem weiter (nur nach 
 ```bash
 npm run e2e:cleanup -- --dry-run                                        # zeigt, was gelöscht würde
 npm run e2e:cleanup -- --only <Name> --switch-account --yes             # genau diesen Versuch löschen
-gh auth switch -u david-koenig_adessose                                 # danach den gewohnten Account wieder aktivieren
+gh auth switch -u <eigener-Account>                                     # danach den gewohnten Account wieder aktivieren
 ```
 
 `e2e:cleanup` fasst nur Namen `squad-heroes-e2e-<YYYYMMDDHHMMSS>` beim E2E-Account an (weitere Schalter: `--older-than`, `--local-only`, `--remote-only`, `--account`; siehe oben). Alternativ die Befehle, die das Script am Ende bei `--keep` ausgibt (`gh repo delete …`, `gh project delete …`, `rm -rf …`).
@@ -170,7 +170,7 @@ npm run e2e:cleanup -- --yes --older-than 1d         # ohne Rückfrage, nur Vers
 npm run e2e:cleanup -- --only squad-heroes-e2e-20261201112732 --switch-account --yes
 ```
 
-Quellen: `e2e-logs/` (Log, State, Lock), `e2e-work/<Name>`, Repos und Projects des E2E-Accounts (`Frickeldave`; Project-Titel = Repo-Name), tmux-Sessions und Worktrees, die in `e2e-work/<Name>` liegen. Der Repo-Secret verschwindet mit dem Repo.
+Quellen: `e2e-logs/` (Log, State, Lock), `e2e-work/<Name>`, Repos und Projects des E2E-Accounts (`--account`; Project-Titel = Repo-Name), tmux-Sessions und Worktrees, die in `e2e-work/<Name>` liegen. Der Repo-Secret verschwindet mit dem Repo.
 
 Sicherheit: Angefasst werden nur Namen, die **exakt** auf `squad-heroes-e2e-<YYYYMMDDHHMMSS>` passen, nur beim E2E-Account und nur private Repos; `squad-heroes`, `squad-heroes-snake`, andere Accounts oder Organisationen bleiben unberührt. Ein laufender Versuch (`e2e-logs/lock-NAME.json` mit lebendem Prozess; das E2E-Script legt die Datei an) wird übersprungen. Ist das Listen der Remote-Spuren nicht möglich, wird nichts gelöscht. Einzelne Fehler stoppen den Lauf nicht; Logs und State eines nicht vollständig entfernten Versuchs bleiben liegen.
 
@@ -181,7 +181,7 @@ Sicherheit: Angefasst werden nur Namen, die **exakt** auf `squad-heroes-e2e-<YYY
 | `--only NAME` | nur diesen Versuch (mehrfach oder kommagetrennt) |
 | `--older-than DAUER` | nur Versuche älter als `30m`, `12h`, `2d`, `1w` (Alter laut Zeitstempel im Namen) |
 | `--local-only`, `--remote-only` | nur lokale bzw. nur Remote-Spuren |
-| `--account NAME`, `--switch-account` | E2E-Account (Standard `Frickeldave`); bei falschem aktivem Account selbst `gh auth switch -u NAME` ausführen und danach den vorherigen Account wiederherstellen |
+| `--account NAME`, `--switch-account` | E2E-Account (ohne Schalter: `HEROES_E2E_ACCOUNT`; fehlt beides, geht nur `--local-only`, sonst Exit-Code 64); bei falschem aktivem Account selbst `gh auth switch -u NAME` ausführen und danach den vorherigen Account wiederherstellen |
 
 Der Account braucht die Scopes `repo`, `project` und `delete_repo`; fehlen sie, nennt das Script nur den Befehl (`gh auth refresh` führt es nie aus) und löscht nichts. Exit-Code: 0 ok, 1 etwas blieb übrig (Aufruf wiederholen, das Script ist idempotent), 2 Voraussetzung rot, 64 Aufruffehler.
 

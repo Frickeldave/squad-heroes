@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   assertSquadCompatibility,
@@ -14,6 +14,9 @@ import {
   linkBoardProject,
   setBoardSyncVariable,
   BOARD_SYNC_VARIABLE,
+  PROJECT_OWNER_VARIABLE,
+  PROJECT_NUMBER_VARIABLE,
+  setProjectVariables,
   BOARD_SYNC_VALUE,
   preflightGithubAccess,
   resolveBoardProject,
@@ -21,17 +24,30 @@ import {
 } from './preflight';
 import {
   buildHeroesConfig,
+  issueFormLabels,
   STATUS_OPTION_NAMES,
   STATUS_FIELD_NAME,
   PROFILE_ID,
   PROFILE_NAME,
+  RUNNER_WORKFLOWS,
+  withoutRetiredRunners,
+  runnerLabelsFor,
   validateHeroesConfig,
+  validateRunners,
+  validateDefaultIssueLabels,
 } from './config';
 import {
   classifyOperation, assertPlanSafe, summarizePlan, recoveryBaselines, sha256,
   defaultPackageName, DEFAULT_PACKAGE_VERSION,
 } from './plan';
-import { assertObsoleteTarget, obsoleteWorkflowOperations } from './obsolete';
+import {
+  assertObsoleteTarget,
+  obsoleteWorkflowOperations,
+  pruneEmptyParents,
+  retiredFileOperations,
+  legacyLayerLeftovers,
+  LEGACY_LAYER_DIR,
+} from './obsolete';
 import { parseJsonFile, readUtf8, assertSafeTarget } from './io';
 import { HeroesError, fail } from './errors';
 import { resolveLanguage, translate, validateMessageCatalogs } from './messages';
@@ -43,6 +59,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const VERSION = parseJsonFile(path.join(ROOT, 'package.json')).version;
 
 const ADDED_TO_PROJECT_WORKFLOW = 'Item added to project';
+const AUTO_ADD_WORKFLOW = /^auto-add to project\b/u;
 const PROJECT_NUMBER_PLACEHOLDER = '{{PROJECT_NUMBER}}';
 
 export function projectManualInstructions(language, { owner, title, active }) {
@@ -58,7 +75,7 @@ function safeTechnicalError(language, error) {
     return error.message;
   }
   return translate(language, 'technical_error_summary', {
-    category: error instanceof HeroesError ? error.code : 'unexpected',
+    category: error instanceof HeroesError ? error.code : translate(language, 'error_category_unexpected').text,
   }).text;
 }
 
@@ -87,6 +104,8 @@ export function parseInstallArguments(argv) {
     models: { reqeng: 'mai-code-2', work: 'claude-sonnet-5.5', review: 'gpt-6.1-terra' },
     explicitModels: {},
     branches: null,
+    runners: null,
+    defaultIssueLabels: null,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -155,6 +174,20 @@ export function parseInstallArguments(argv) {
       options.models.review = argv[++index];
       options.explicitModels.review = true;
     }
+    else if (arg === '--runner') {
+      options.runners ??= {};
+      options.runners.default = parseRunnerLabels(argv[++index], '--runner');
+    }
+    else if (arg === '--runner-workflow') {
+      const value = argv[++index] ?? '';
+      const separator = value.indexOf('=');
+      if (separator < 1) fail('argument', '--runner-workflow requires WORKFLOW=LABEL[,LABEL...]');
+      options.runners ??= {};
+      options.runners.workflows ??= {};
+      options.runners.workflows[value.slice(0, separator)] = parseRunnerLabels(value.slice(separator + 1), '--runner-workflow');
+    }
+    else if (arg === '--default-issue-labels') options.defaultIssueLabels = parseIssueLabels(argv[++index]);
+    else if (arg === '--no-default-issue-labels') options.defaultIssueLabels = [];
     else if (arg === '--decisions') options.decisionFile = argv[++index];
     else if (arg === '--help' || arg === '-h') options.help = true;
     else fail('argument', `Unknown argument: ${arg}`);
@@ -166,14 +199,80 @@ export function parseInstallArguments(argv) {
     fail('branch_count', 'The branch count must match the number of branch values');
   }
   if (options.profile === PROFILE_NAME) options.profile = PROFILE_ID;
+  if (options.runners) validateRunners(options.runners);
+  if (options.defaultIssueLabels) validateDefaultIssueLabels(options.defaultIssueLabels);
   return options;
 }
 
+export function parseIssueLabels(value) {
+  if (typeof value !== 'string' || !value.trim()) fail('argument', '--default-issue-labels requires comma-separated labels (use --no-default-issue-labels to remove them)');
+  return value.split(',').map((label) => label.trim()).filter(Boolean);
+}
+
+export function parseRunnerLabels(value, flag = '--runner') {
+  if (typeof value !== 'string' || !value.trim()) fail('argument', `${flag} requires comma-separated runner labels`);
+  return value.split(',').map((label) => label.trim()).filter(Boolean);
+}
+
+/** Merges explicit runner choices over the stored ones; per-workflow overrides accumulate. */
+export function mergeRunners(stored, explicit) {
+  if (!explicit) return stored;
+  const merged = {
+    ...(explicit.default ?? stored?.default ? { default: explicit.default ?? stored.default } : {}),
+  };
+  const workflows = { ...(stored?.workflows ?? {}), ...(explicit.workflows ?? {}) };
+  if (Object.keys(workflows).length > 0) merged.workflows = workflows;
+  return merged;
+}
+
+const YAML_RESERVED_SCALARS = new Set(['y', 'n', 'yes', 'no', 'true', 'false', 'on', 'off', 'null']);
+
+/** Renders runner labels as a `runs-on` value: one label as plain scalar, several as flow sequence. */
+export function renderRunsOn(labels) {
+  const scalars = labels.map((label) => (
+    /^[A-Za-z][A-Za-z0-9._-]*$/u.test(label) && !YAML_RESERVED_SCALARS.has(label.toLowerCase())
+      ? label
+      : JSON.stringify(label)
+  ));
+  return scalars.length === 1 ? scalars[0] : `[${scalars.join(', ')}]`;
+}
+
+// Only exact `{{key}}` tokens are replaced, so GitHub `${{ expr }}` expressions stay untouched.
 function render(source, values) {
   return Object.entries(values).reduce(
     (text, [key, value]) => text.replaceAll(`{{${key}}}`, String(value)),
     source
   );
+}
+
+function runnerValues(runners) {
+  return Object.fromEntries(RUNNER_WORKFLOWS.map((workflow) => [
+    `runner:${workflow}`,
+    renderRunsOn(runnerLabelsFor(runners, workflow)),
+  ]));
+}
+
+const LAYER_MAX_BYTES = 65_536;
+
+// A project layer (for example .github/PULL_REQUEST_TEMPLATE.custom.md) is project-owned; its content is
+// rendered into the Heroes section right before the end marker, so the single file GitHub reads contains
+// both and every apply reproduces it. A missing layer, an empty one or one holding only the leading
+// HTML comment (installer guidance) adds nothing.
+function withProjectLayer(repoRoot, rendered, entry) {
+  if (!entry.layer) return rendered;
+  const layerPath = assertSafeTarget(repoRoot, entry.layer);
+  if (!lstatSync(layerPath, { throwIfNoEntry: false })) return rendered;
+  const content = readUtf8(layerPath, { maxBytes: LAYER_MAX_BYTES })
+    .replace(/^\uFEFF?\s*<!--[\s\S]*?-->[ \t]*(?:\r?\n)*/u, '')
+    .replace(/\s+$/u, '');
+  if (!content.trim()) return rendered;
+  if (content.includes('squad-heroes:')) {
+    fail('layer_markers', `${entry.layer} must not contain squad-heroes markers`);
+  }
+  const end = `<!-- squad-heroes:${entry.section}:end -->`;
+  const at = rendered.lastIndexOf(end);
+  if (at === -1) fail('section_marker', `Missing end marker for ${entry.section}`);
+  return `${rendered.slice(0, at)}\n${content}\n${rendered.slice(at)}`;
 }
 
 function operationsFromCatalog(repoRoot, config, baselines = {}) {
@@ -194,8 +293,14 @@ function operationsFromCatalog(repoRoot, config, baselines = {}) {
       reviewModel: config.modelDefaults.review,
       projectOwner: config.extensions?.['board-sync']?.owner ?? '',
       projectNumber: config.extensions?.['board-sync']?.number ?? '',
+      issueLabels: issueFormLabels(config.defaultIssueLabels).map((label) => `'${label}'`).join(', '),
+      ...runnerValues(config.runners),
     });
+    rendered = withProjectLayer(repoRoot, rendered, entry);
     assertNotInterrupted();
+    if (rendered.includes('{{runner:')) {
+      fail('catalog_render', `Unresolved runner placeholder in ${sourcePath}`);
+    }
     if (target.includes('{{agent}}')) {
       fail('catalog_render', 'Unresolved agent placeholder in companion target catalog');
     }
@@ -210,64 +315,21 @@ function operationsFromCatalog(repoRoot, config, baselines = {}) {
   assertNotInterrupted();
 }
 
+// Profile and charter sources are read from the installed payload (ROOT), never copied into
+// the consumer; only the charter in the configured language is materialized.
 function addProfileOperations(config, baselines = {}) {
   const profileRoot = '.squad/heroes/001';
   const profile = parseJsonFile(path.join(ROOT, profileRoot, 'profile.json'));
+  const language = config.selectedLanguage ?? config.language;
   const operations = [];
-  const typeAssets = [
-    'profile.json',
-    ...profile.agents.flatMap((agent) => [`agents/${agent.id}.de.md`, `agents/${agent.id}.en.md`]),
-    'skills/humanizer/SKILL.md',
-    'skills/humanizer/de-DE.md',
-    'skills/humanizer/en-US.md',
-  ];
-  for (const relative of typeAssets) {
-    const target = `.squad/001/${relative}`;
-    operations.push({
-      id: `profile-001-${relative}`,
-      target,
-      source: `${profileRoot}/${relative}`,
-      rendered: readUtf8(path.join(ROOT, profileRoot, relative)),
-      owner: 'companion',
-      mode: 'whole-file',
-      baselineHash: baselines[target],
-    });
-    assertNotInterrupted();
-  }
-  for (const file of ['SKILL.md', 'de-DE.md', 'en-US.md']) {
-    const target = `.github/skills/humanizer/${file}`;
-    operations.push({
-      id: `profile-skill-humanizer-${file}`,
-      target,
-      source: `${profileRoot}/skills/humanizer/${file}`,
-      rendered: readUtf8(path.join(ROOT, profileRoot, 'skills/humanizer', file)),
-      owner: 'companion',
-      mode: 'whole-file',
-      baselineHash: baselines[target],
-    });
-  }
   for (const agent of profile.agents) {
-    for (const language of ['de', 'en']) {
-      const content = readUtf8(path.join(ROOT, profileRoot, `agents/${agent.id}.${language}.md`));
-      operations.push({
-        id: `agent-${agent.id}-${language}`,
-        target: `.squad/agents/${agent.id}/charter.${language}.md`,
-        source: `${profileRoot}/agents/${agent.id}.${language}.md`,
-        rendered: content,
-        owner: 'companion',
-        mode: 'managed-section',
-        section: `charter:${agent.id}`,
-        baselineHash: baselines[`.squad/agents/${agent.id}/charter.${language}.md`],
-      });
-    }
-    const selected = readUtf8(
-      path.join(ROOT, profileRoot, `agents/${agent.id}.${config.selectedLanguage ?? config.language}.md`)
-    );
+    assertNotInterrupted();
+    const source = `${profileRoot}/agents/${agent.id}.${language}.md`;
     operations.push({
       id: `agent-${agent.id}`,
       target: `.squad/agents/${agent.id}/charter.md`,
-      source: `${profileRoot}/agents/${agent.id}.${config.language}.md`,
-      rendered: selected,
+      source,
+      rendered: readUtf8(path.join(ROOT, source)),
       owner: 'companion',
       mode: 'managed-section',
       section: `charter:${agent.id}`,
@@ -276,13 +338,45 @@ function addProfileOperations(config, baselines = {}) {
     operations.push({
       id: `history-${agent.id}`,
       target: `.squad/agents/${agent.id}/history.md`,
-      rendered: 'Installed by squad-heroes.\n',
+      rendered: `${translate(config.language, 'history_installed').text}\n`,
       appendId: `<!-- squad-heroes:history:v${VERSION} -->`,
       owner: 'companion',
       mode: 'append-only',
     });
   }
   return operations;
+}
+
+const PR_TEMPLATE = '.github/PULL_REQUEST_TEMPLATE.md';
+
+// GitHub picks one pull request template from the root, .github/ or docs/, matching the name
+// case-insensitively. Heroes manages the uppercase file; any other spelling is a duplicate the
+// project has to delete. The same file seen through a case-insensitive file system is skipped.
+export function prTemplateDuplicates(repoRoot) {
+  const managed = lstatSync(path.join(repoRoot, PR_TEMPLATE), { throwIfNoEntry: false });
+  const found = [];
+  for (const directory of ['', '.github', 'docs']) {
+    let entries;
+    try {
+      entries = readdirSync(path.join(repoRoot, directory));
+    } catch {
+      continue;
+    }
+    for (const name of entries) {
+      const relative = directory ? `${directory}/${name}` : name;
+      if (relative === PR_TEMPLATE || !/^pull_request_template(?:\.md)?$/iu.test(name)) continue;
+      const stat = lstatSync(path.join(repoRoot, relative));
+      if (managed && stat.ino === managed.ino && stat.dev === managed.dev) continue;
+      found.push(stat.isDirectory() ? `${relative}/` : relative);
+    }
+  }
+  return found.sort();
+}
+
+export function prTemplateWarningLines(plan, language) {
+  const duplicates = plan.prTemplateDuplicates ?? [];
+  if (duplicates.length === 0) return [];
+  return [translate(language, 'pr_template_duplicate', { managed: PR_TEMPLATE, paths: duplicates.join(', ') }).text];
 }
 
 export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
@@ -439,6 +533,10 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           ...Object.fromEntries(Object.keys(options.explicitModels ?? {}).map((flow) => [flow, options.models[flow]])),
         },
         deploymentBranches: options.branches ?? existing.deploymentBranches,
+        runners: withoutRetiredRunners(mergeRunners(existing.runners, options.runners ?? undefined)),
+        defaultIssueLabels: options.defaultIssueLabels
+          ? (options.defaultIssueLabels.length ? options.defaultIssueLabels : undefined)
+          : existing.defaultIssueLabels,
         extensions: options.boardSync
           ? buildHeroesConfig({
               repository: existing.repository,
@@ -460,6 +558,8 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
         boardSync: options.boardSync,
         board: options.board,
         reviewBaseline,
+        runners: options.runners ?? undefined,
+        defaultIssueLabels: options.defaultIssueLabels ?? undefined,
         allowProjectPlaceholder: Boolean(projectCreation),
       });
   const fileDecisions = options.decisionFile ? parseJsonFile(path.resolve(options.decisionFile)) : {};
@@ -589,6 +689,20 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           name: BOARD_SYNC_VARIABLE,
           value: BOARD_SYNC_VALUE,
         },
+      }, {
+        id: 'project-variables',
+        target: `github-variable:${config.repository}/${PROJECT_OWNER_VARIABLE},${PROJECT_NUMBER_VARIABLE}`,
+        rendered: '',
+        owner: 'github',
+        mode: 'external',
+        externalAction: 'set-project-variables',
+        actionDetails: {
+          state: projectState,
+          deferred: projectState === 'PLANNED_CREATE',
+          repository: config.repository,
+          owner: config.extensions['board-sync'].owner,
+          number: projectCreation ? PROJECT_NUMBER_PLACEHOLDER : config.extensions['board-sync'].number,
+        },
       });
     }
   }
@@ -598,6 +712,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
       choice: options.conflictChoice ?? POLICY_CHOICE[options.conflictPolicy],
       decisions,
     }),
+    ...retiredFileOperations(repoRoot, ROOT),
   ];
   const fingerprint = createHash('sha256')
     .update(JSON.stringify(summarizePlan(planned.filter((entry) => entry.mode !== 'external'))))
@@ -612,7 +727,15 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
     },
   };
   const stateOperation = planned.find((entry) => entry.target === '.squad/heroes.json');
-  if (stateOperation) stateOperation.content = `${JSON.stringify(completed, null, 2)}\n`;
+  if (stateOperation) {
+    stateOperation.content = `${JSON.stringify(completed, null, 2)}\n`;
+    // Refresh stale baselines even when no other setting changed; the plan fingerprint alone
+    // does not justify a write, so an identical rerun stays a no-op.
+    if (stateOperation.action === 'noop' &&
+        JSON.stringify(existing?.recovery?.targets ?? {}) !== JSON.stringify(completed.recovery.targets)) {
+      stateOperation.action = 'update';
+    }
+  }
   assertPlanSafe(planned);
   return {
     config: completed,
@@ -624,6 +747,8 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
     projectSchema,
     projectAdapt: projectAdapt && options.adaptProject === true,
     projectAdaptRequired: projectAdapt,
+    prTemplateDuplicates: prTemplateDuplicates(repoRoot),
+    legacyLayerFiles: legacyLayerLeftovers(repoRoot, planned),
   };
 }
 
@@ -646,7 +771,7 @@ export function applyPlan(
       }).text
     );
   }
-  if (verify || dryRun) return { changed: 0, plan: summarizePlan(plan.operations) };
+  if (verify || dryRun) return { changed: 0, removed: [], plan: summarizePlan(plan.operations) };
   if (plan.projectCreate && plan.projectCreate.approved !== true) {
     fail('project_create_approval', 'Project creation is visible and irreversible-ish. Review and explicitly approve the rendered plan before apply.');
   }
@@ -784,6 +909,11 @@ export function applyPlan(
     setBoardSyncVariable(plan.config.repository, { ...injected, language: plan.config.language });
     assertNotInterrupted(terminal);
   }
+  let projectVariables = null;
+  if (plan.operations.some(({ id }) => id === 'project-variables')) {
+    projectVariables = setProjectVariables(plan.config.repository, externalBoard, { ...injected, language: plan.config.language });
+    assertNotInterrupted(terminal);
+  }
   let changed = 0;
   const removed = [];
   for (const operation of [...plan.operations.filter(({ id }) => id !== 'heroes-state'),
@@ -796,10 +926,11 @@ export function applyPlan(
       const current = lstatSync(target, { throwIfNoEntry: false });
       if (!current) continue;
       if (!current.isFile() || sha256(readUtf8(target)) !== sha256(operation.before)) {
-        fail('obsolete_changed', `Obsolete workflow changed since the plan was built: ${operation.target}`);
+        fail('obsolete_changed', `Obsolete file changed since the plan was built: ${operation.target}`);
       }
       unlinkSync(target);
-      removed.push({ target: operation.target, state: operation.obsolete.state });
+      if (operation.obsolete.kind === 'retired') pruneEmptyParents(repoRoot, operation.target);
+      removed.push({ target: operation.target, state: operation.obsolete.state, kind: operation.obsolete.kind });
       changed += 1;
       continue;
     }
@@ -811,7 +942,7 @@ export function applyPlan(
     assertNotInterrupted(terminal);
     changed += 1;
   }
-  return { changed, removed, plan: summarizePlan(plan.operations) };
+  return { changed, removed, projectVariables, plan: summarizePlan(plan.operations) };
 }
 
 function operationReason(operation, language) {
@@ -865,6 +996,11 @@ export function manualTodo(plan, language, { preview = false, lookupUrl = !previ
   // The workflow's target value (Set: Status -> Backlog) is neither readable nor settable via API.
   const addedDisabled = enabled && !enabled.some((entry) => normalizeName(entry) === normalizeName(ADDED_TO_PROJECT_WORKFLOW));
   items.push([translate(language, addedDisabled ? 'todo_added_workflow_enable' : 'todo_added_workflow').text]);
+  // Heroes never adds issues to the Project itself; the repository filter of Auto-add is not readable via API.
+  const autoAdd = enabled?.some((entry) => AUTO_ADD_WORKFLOW.test(normalizeName(entry)));
+  items.push([translate(language, autoAdd ? 'todo_auto_add_check' : 'todo_auto_add_enable', {
+    repository: plan.config.repository,
+  }).text]);
   // Hidden board columns are not exposed by the GitHub API, so this stays manual.
   items.push([translate(language, 'todo_hide_columns').text]);
   const duplicates = (schema?.duplicateOptions ?? []).flatMap((group) => {
@@ -948,6 +1084,13 @@ function projectActionText(operation, language) {
       field: details.field,
     }).text;
   }
+  if (operation.externalAction === 'set-project-variables') {
+    return translate(language, 'plan_project_variables', {
+      owner: details.owner,
+      number: details.state === 'PLANNED_CREATE' ? translate(language, 'plan_project_variables_new').text : details.number,
+      repository: details.repository,
+    }).text;
+  }
   if (operation.externalAction === 'set-repository-variable') {
     return translate(language, 'plan_board_variable', { name: details.name, value: details.value, repository: details.repository }).text;
   }
@@ -962,7 +1105,6 @@ function boundedPaths(operations, limit = 3) {
     /^\.squad\/agents\/tony\/charter\.md$/u,
     /^\.squad\/team\.md$/u,
     /^\.squad\/routing\.md$/u,
-    /^\.squad\/001\/profile\.json$/u,
   ];
   const selected = [];
   for (const pattern of representatives) {
@@ -981,7 +1123,32 @@ function obsoleteState(language, state) {
 }
 
 function obsoletePlanLines(plan, language, dryRun) {
-  const obsolete = plan.operations.filter(({ mode }) => mode === 'remove-obsolete');
+  const all = plan.operations.filter(({ mode }) => mode === 'remove-obsolete');
+  return [
+    ...workflowPlanLines(all.filter(({ obsolete }) => obsolete.kind !== 'retired'), language, dryRun),
+    ...retiredPlanLines(all.filter(({ obsolete }) => obsolete.kind === 'retired'), language, dryRun),
+  ];
+}
+
+function retiredPlanLines(retired, language, dryRun) {
+  if (retired.length === 0) return [];
+  const remove = retired.filter(({ action }) => action === 'remove');
+  return [
+    translate(language, dryRun ? 'plan_retired_heading_dry' : 'plan_retired_heading', {
+      remove: remove.length,
+      keep: retired.length - remove.length,
+    }).text,
+    ...retired.map(({ action, target, obsolete }) => {
+      if (action === 'remove') return translate(language, 'plan_retired_remove', { target }).text;
+      if (obsolete.hint === 'layer-config') return translate(language, 'plan_retired_layer_config', { target }).text;
+      return obsolete.moveTo
+        ? translate(language, 'plan_retired_move', { target, moveTo: obsolete.moveTo }).text
+        : translate(language, 'plan_retired_keep', { target }).text;
+    }),
+  ];
+}
+
+function workflowPlanLines(obsolete, language, dryRun) {
   if (obsolete.length === 0) return [];
   const remove = obsolete.filter(({ action }) => action === 'remove');
   const keep = obsolete.length - remove.length;
@@ -1003,10 +1170,12 @@ function obsoletePlanLines(plan, language, dryRun) {
 }
 
 export function removedWorkflowLines(removed, language) {
-  return removed.map(({ target, state }) => translate(language, 'obsolete_removed', {
-    target,
-    state: obsoleteState(language, state),
-  }).text);
+  return removed.map(({ target, state, kind }) => kind === 'retired'
+    ? translate(language, 'retired_removed', { target }).text
+    : translate(language, 'obsolete_removed', {
+        target,
+        state: obsoleteState(language, state),
+      }).text);
 }
 
 export function machinePlan(plan) {
@@ -1039,7 +1208,18 @@ export function printPlan(plan, language = 'en', { dryRun = false } = {}) {
       paths: representatives.join(', '),
     }).text);
   }
+  const seedUpdates = plan.operations.filter(({ seedUpdate }) => seedUpdate).map(({ target }) => target);
+  if (seedUpdates.length) {
+    lines.push(translate(language, 'plan_seed_update', { paths: seedUpdates.join(', ') }).text);
+  }
   lines.push(...obsoletePlanLines(plan, language, dryRun));
+  if (plan.legacyLayerFiles?.length) {
+    lines.push(translate(language, 'plan_legacy_layer_dir', {
+      directory: `${LEGACY_LAYER_DIR}/`,
+      paths: plan.legacyLayerFiles.join(', '),
+    }).text);
+  }
+  lines.push(...prTemplateWarningLines(plan, language));
   if (dryRun) {
     lines.push(translate(language, 'plan_dry_run_short', {
       add: additions.length,

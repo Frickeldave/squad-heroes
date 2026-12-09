@@ -51,14 +51,14 @@ node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" \
   --conflict-policy merge --yes --dry-run
 ```
 
-Expected: compact plan without conflicts (including `scripts/start-work.mjs`, `.github/workflows/heroes-ci.yml`, `.squad/001/profile.json`), nothing written. Then repeat without `--dry-run` (for an existing Project use `--project-number N` instead of `--create-project`, plus `--adapt-project` if needed). Then files under `scripts/`, `.github/`, and `.squad/` exist, the Project exists, and the repository variable `HEROES_BOARD_SYNC=enabled` is set (without admin rights the installer stops with the manual command); the installer also creates the missing Heroes labels (`squad`, `squad:<member>`, `go:no`, `go:needs-research`, `go:yes`, `release:yes`, `release:no`; `--no-labels` skips it); a cyan TODO block ends the run. Check: `gh label list --repo {owner}/squad-heroes-snake`. Commit and push:
+Expected: compact plan without conflicts (including `scripts/start-work.mjs`, `.github/workflows/heroes-ci.yml`, `.github/prompts/startwork.prompt.md`), nothing written. Then repeat without `--dry-run` (for an existing Project use `--project-number N` instead of `--create-project`, plus `--adapt-project` if needed). Then files under `scripts/`, `.github/`, and `.squad/` exist, the Project exists, and the repository variable `HEROES_BOARD_SYNC=enabled` is set (without admin rights the installer stops with the manual command); the installer also creates the missing Heroes labels (`squad`, `squad:<member>`, `go:no`, `go:needs-research`, `go:yes`, `release:yes`, `release:no`; `--no-labels` skips it); a cyan TODO block ends the run. Check: `gh label list --repo {owner}/squad-heroes-snake`. Commit and push:
 
 ```bash
 git add -A && git commit -m "Install squad-heroes" && git push
 gh run list --workflow heroes-configure.yml --repo {owner}/squad-heroes-snake
 ```
 
-Expected: the run of `heroes-configure.yml` (it runs on a push that changes `.squad/team.md` or the workflow) is green; it creates missing labels and checks the Project's status options. All seven Heroes labels exist.
+Expected: the run of `heroes-configure.yml` (it runs on a push that changes `.squad/team.md` or the workflow) is green; it creates missing labels, aligns differing colours/descriptions and checks the Project's status options. All seven Heroes labels exist.
 
 ## Project and board sync
 
@@ -82,7 +82,7 @@ gh issue create --repo {owner}/squad-heroes-snake \
 gh project item-add {project-number} --owner {owner} --url <issue-url>
 ```
 
-Expected: an open issue whose sections (`### Goal`, `### Technical description`, …) follow the template `.github/ISSUE_TEMPLATE/standard.yaml`, deliberately rough (acceptance criteria and open questions empty; Pepper clarifies them in the ReqEng run), with the label `go:no` (not approved); remember the number as `{snake-issue}`. An issue without any `go:*` label gets `go:no` from the `heroes-issue-defaults.yml` workflow (probe: `gh issue create --title test --body test`, then `gh issue view <n> --json labels` after a few seconds). Board status `Backlog` (set by "Item added to project" once its target is configured).
+Expected: an open issue whose sections (`### Goal`, `### Technical description`, …) follow the template `.github/ISSUE_TEMPLATE/standard.yaml`, deliberately rough (acceptance criteria and open questions empty; Pepper clarifies them in the ReqEng run), with the label `go:no` (not approved); remember the number as `{snake-issue}`. An issue without any `go:*` label gets `go:no` from the `defaults` job of the `heroes-label-enforce.yml` workflow (probe: `gh issue create --title test --body test`, then `gh issue view <n> --json labels` after a few seconds). Board status `Backlog` (set by "Item added to project" once its target is configured).
 
 ## Run the flows
 

@@ -22,7 +22,18 @@ squad plugin verify
 
 That restores only `.squad/templates/squad-heroes/companion/`. It does not repair root `scripts/`, `.github/prompts/`, or `.github/workflows/`; run the local Companion separately in dry-run and apply mode for those targets.
 
-Conflicts in profile sources under `.squad/001/` use the same Companion recovery rules. Re-materialize restored agents and skills from those sources.
+Profile sources live only in the installed plugin under `.squad/templates/squad-heroes/companion/.squad/heroes/001/`. Restore agent charters by running the Companion again; skills are shared companion targets under `.github/skills/` and are restored like other Heroes-owned whole files.
+
+## Companion not activated
+
+Symptom: after `squad plugin install`, `.squad/agents/<name>/customizing.md`, `.github/copilot-instructions.custom.md`, `.github/prompts/*.custom.md`, and `.squad/heroes.json` are missing; `git status` shows changes only under `.squad/plugins/` and `.squad/templates/squad-heroes/companion/`. Cause: the plugin lifecycle only copies the distribution; the Companion was not run. This is not an installer bug.
+
+```bash
+node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" --dry-run
+node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD"
+```
+
+On first activation the wizard asks for profile, repository, branches, and models; without a TTY pass the flags listed in [Installation](installation.md#fully-automatic-runs-ci-no-tty). Existing charters without Heroes markers show up as a conflict; `Merge` only adds the Heroes block and keeps the project content. The customizing layers (agents and Copilot) are created in the same run.
 
 ## Companion conflicts
 

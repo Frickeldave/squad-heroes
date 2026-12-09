@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync } from 'node:fs';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
 const names = { reqeng: 'startreqeng', work: 'startwork', review: 'startreview' };
@@ -18,17 +18,36 @@ function regularUtf8(file) {
   return content;
 }
 
+// A leading HTML comment carries installer guidance for humans, not prompt content.
+export function withoutLeadingComment(content) {
+  return content.replace(/^\uFEFF?\s*<!--[\s\S]*?-->[ \t]*(?:\r?\n)*/u, '');
+}
+
+// Project layers are found by naming convention: .github/prompts/common.custom.md, then
+// .github/prompts/<name>.custom.md. A missing or empty layer is skipped silently; an unsafe one fails.
+export function customLayers(flow) {
+  const name = names[flow];
+  if (!name) throw new Error('invalid flow');
+  return ['.github/prompts/common.custom.md', `.github/prompts/${name}.custom.md`];
+}
+
+function insideWorkingDirectory(file) {
+  const root = realpathSync(process.cwd());
+  const relative = path.relative(root, realpathSync(file));
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new Error(`unsafe prompt layer: ${file}`);
+}
+
 export function resolvePrompt(flow, language) {
   const name = names[flow];
   if (!name || !['de', 'en'].includes(language)) throw new Error('invalid flow or language');
   const base = regularUtf8(path.resolve(`.github/prompts/${name}.prompt.md`));
-  const manifest = JSON.parse(regularUtf8('.github/prompts/addon.config.json'));
-  const layers = manifest.flows?.[flow];
-  if (!Array.isArray(layers) || new Set(layers).size !== layers.length) throw new Error('invalid prompt layer manifest');
-  for (const layer of layers) {
-    if (!layer.startsWith('.github/prompts/') || path.isAbsolute(layer) || layer.split('/').includes('..')) {
-      throw new Error(`unsafe prompt layer: ${layer}`);
-    }
+  const layers = [];
+  for (const layer of customLayers(flow)) {
+    if (!lstatSync(layer, { throwIfNoEntry: false })) continue;
+    const content = withoutLeadingComment(regularUtf8(layer));
+    insideWorkingDirectory(layer);
+    if (!content.trim()) continue;
+    layers.push(`PROJECT_LAYER: ${layer}\n\n${content}`);
   }
-  return [base, `LANGUAGE=${language}`, ...layers.map((layer) => regularUtf8(layer))].join('\n\n---\n\n');
+  return [base, `LANGUAGE=${language}`, ...layers].join('\n\n---\n\n');
 }

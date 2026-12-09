@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import {
@@ -257,6 +257,71 @@ test('missing Project scope stops before any wizard prompt or menu', async () =>
   ]);
 });
 
+test('runner switches set the mapping without a prompt and reject invalid values', () => {
+  const parsed = parseInstallArguments([
+    '--runner', 'self-hosted, linux',
+    '--runner-workflow', 'heroes-ci=self-hosted,large',
+    '--runner-workflow', 'heroes-configure=small',
+  ]);
+  assert.deepEqual(parsed.runners, {
+    default: ['self-hosted', 'linux'],
+    workflows: { 'heroes-ci': ['self-hosted', 'large'], 'heroes-configure': ['small'] },
+  });
+  assert.equal(parseInstallArguments([]).runners, null);
+  assert.throws(() => parseInstallArguments(['--runner']), /--runner requires comma-separated runner labels/u);
+  assert.throws(() => parseInstallArguments(['--runner-workflow', 'heroes-ci']), /WORKFLOW=LABEL/u);
+  assert.throws(() => parseInstallArguments(['--runner-workflow', 'heroes-nope=x']), /Unknown workflow in runners\.workflows: heroes-nope/u);
+  assert.throws(() => parseInstallArguments(['--runner', 'bad label']), /invalid runner label/u);
+});
+
+test('default issue label switches parse a list, clear it explicitly and reject invalid names', () => {
+  assert.deepEqual(parseInstallArguments(['--default-issue-labels', 'priority:p1, type:feature']).defaultIssueLabels, ['priority:p1', 'type:feature']);
+  assert.deepEqual(parseInstallArguments(['--no-default-issue-labels']).defaultIssueLabels, []);
+  assert.equal(parseInstallArguments([]).defaultIssueLabels, null);
+  assert.throws(() => parseInstallArguments(['--default-issue-labels', ' ']), /--no-default-issue-labels/u);
+  assert.throws(() => parseInstallArguments(['--default-issue-labels', 'go:yes']), /managed by Heroes/u);
+});
+
+test('wizard asks for runners once and skips the question when a mapping is stored', async () => {
+  const run = async (existing, answers) => {
+    const asked = [];
+    const completed = await completeInteractiveOptions(parseInstallArguments([
+      '--repository', 'owner/repository', '--profile', '001', '--language', 'en',
+      '--deployment-branches', '1', '--deployment-branch-1', 'main',
+      '--model-reqeng', 'mai-code-2', '--model-work', 'claude-sonnet-5.5', '--model-review', 'gpt-6.1-terra',
+      '--disable-board-sync',
+    ]), existing, async (label, fallback) => {
+      asked.push(label);
+      return answers[label] ?? fallback;
+    }, async (label, choices) => choices[0], {
+      spawn(command, args) {
+        if (args[0] === 'auth') return commandResult("- Token scopes: 'repo', 'project'\n");
+        if (command === 'copilot') return { status: 1, stdout: '', stderr: '' };
+        if (args[0] === 'api' && args[1] === 'user') return commandResult('octocat\n');
+        if (args[0] === 'api' && args[1].startsWith('repos/')) return commandResult('{"pull":true,"push":true}\n');
+        if (args[0] === 'project' && args[1] === 'list') return commandResult('{"projects":[]}\n');
+        return commandResult();
+      },
+    });
+    return { asked, runners: completed.runners };
+  };
+  const first = await run(null, {
+    'Runner labels for all Heroes workflows (comma-separated, e.g. self-hosted,linux)': 'self-hosted,linux',
+    'Set different runners for individual workflows (y/N)': 'y',
+    'Runner labels for heroes-ci (comma-separated)': 'self-hosted,large',
+  });
+  assert.deepEqual(first.runners, { default: ['self-hosted', 'linux'], workflows: { 'heroes-ci': ['self-hosted', 'large'] } });
+  assert.equal(first.asked.filter((label) => label.startsWith('Runner labels for heroes-')).length, 8);
+  const defaults = await run(null, {});
+  assert.deepEqual(defaults.runners, { default: ['ubuntu-latest'] });
+  const later = await run({ runners: first.runners, language: 'en' }, {});
+  assert.equal(later.runners, null);
+  assert.ok(!later.asked.some((label) => /runner/iu.test(label)));
+  await assert.rejects(() => run(null, {
+    'Runner labels for all Heroes workflows (comma-separated, e.g. self-hosted,linux)': 'bad label',
+  }), /Invalid runner setting/u);
+});
+
 test('explicit full flags with board off preflight and ask no further question', async () => {
   const parsed = parseInstallArguments([
     '--repository', 'owner/repository',
@@ -268,6 +333,7 @@ test('explicit full flags with board off preflight and ask no further question',
     '--model-work', 'claude-sonnet-5.5',
     '--model-review', 'gpt-6.1-terra',
     '--disable-board-sync',
+    '--runner', 'ubuntu-latest',
   ]);
   const events = [];
   const completed = await completeInteractiveOptions(parsed, null, async (label, fallback) => {
@@ -427,96 +493,111 @@ test('a second SIGINT forces exit 130 after terminal cleanup', async () => {
     activate: false,
   });
 
-  test('English welcome explains the plugin and installer steps', () => {
-    const output = { isTTY: true, columns: 120, writes: [], write(c) { this.writes.push(String(c)); return true; } };
-    const session = createTerminalSession({ input: pickerTerminal().input, output, registerSignals: false, activate: false });
-    showInstallerWelcome(session, 'en', { unicode: true, color: true });
-    const text = output.writes.join('');
-    assert.match(text, /Marketplace plugin/u);
-    assert.match(text, /Squad 2\.0\.0 or newer/u);
-    assert.match(text, /--dry-run changes nothing/u);
-    assert.match(text, /\.squad\/heroes\.json/u);
-  });
-
-  test('affirmative default token is localized', () => {
-    assert.equal(translate('de', 'affirmative_default_token').text, 'j');
-    assert.equal(translate('en', 'affirmative_default_token').text, 'y');
-  });
-
-  test('welcome art renders once per TTY run and later sections stay text-only', () => {
-    const make = ({ isTTY = true, columns = 80, unicode, color, env, language = 'de' } = {}) => {
-      const output = {
-        isTTY,
-        columns,
-        writes: [],
-        write(chunk) { this.writes.push(String(chunk)); return true; },
-      };
-      const session = createTerminalSession({
-        input: pickerTerminal().input,
-        output,
-        registerSignals: false,
-        activate: false,
-      });
-      showInstallerWelcome(session, language, { unicode, color, env });
-      showInstallerWelcome(session, language, { unicode, color, env });
-      showInstallerSection(session, language, 'models');
-      return { text: output.writes.join(''), writes: output.writes, session };
-    };
-    const result = make({ columns: 120, unicode: true, color: true });
-    assert.equal(result.session.welcomeRendered, true);
-    assert.equal((result.text.match(/Squad Heroes Plugin/u) ?? []).length, 1);
-    assert.match(result.text, /\x1B\[38;5;(?:245|252|255)m/u);
-    assert.match(result.text, /\x1B\[38;5;(?:45|51)m/u);
-    assert.match(result.text, /TypeScript, Squad und GitHub/u);
-    assert.match(result.text, /Marketplace-Plugin/u);
-    assert.match(result.text, /Squad 2\.0\.0/u);
-    assert.match(result.text, /--dry-run ändert nichts/u);
-    assert.match(result.text, /\.squad\/heroes\.json/u);
-    assert.match(result.text, /Plan und Konflikte/u);
-    const section = result.writes.at(-1);
-    assert.doesNotMatch(section, /[▀▄█▓]|\x1B\[/u);
-    assert.match(section, /Modelle/u);
-    assert.equal(make({ isTTY: false }).text, '');
-    const narrow = make({ columns: 28, unicode: true, color: true }).text;
-    assert.match(narrow, /^Squad Heroes Plugin/u);
-    assert.doesNotMatch(narrow, /[▀▄█▓]|\x1B\[/u);
-    assert.match(narrow, /•/u);
-    assert.ok(narrow.split('\n').every((line) => [...line].length <= 28));
-    const tiny = make({ columns: 16, unicode: true, color: true }).text;
-    assert.doesNotMatch(tiny, /[▀▄█▓]|\x1B\[/u);
-    assert.ok(tiny.split('\n').every((line) => line.length <= 16));
-    const noColor = make({
-      columns: 80,
-      env: { TERM: 'xterm-256color', LANG: 'en_US.UTF-8', NO_COLOR: '' },
-    }).text;
-    assert.match(noColor, /^Squad Heroes Plugin/u);
-    assert.match(noColor, /•/u);
-    assert.doesNotMatch(noColor, /[▀▄█▓]|\x1B\[/u);
-    const dumb = make({
-      columns: 80,
-      env: { TERM: 'dumb', LANG: 'en_US.UTF-8' },
-    }).text;
-    assert.match(dumb, /^Squad Heroes Plugin/u);
-    assert.match(dumb, /^- /mu);
-    assert.doesNotMatch(dumb, /[▀▄█▓]|\x1B\[/u);
-    const localized = make({ language: 'de', unicode: false, color: false }).text;
-    assert.match(localized, /Marketplace-Plugin/u);
-    assert.match(localized, /Squad 2\.0\.0\+/u);
-    assert.match(localized, /GitHub-Rechte/u);
-    assert.match(localized, /Plan\/Konflikte/u);
-    assert.match(localized, /--dry-run ändert nichts/u);
-    const english = make({ columns: 120, language: 'en', unicode: true, color: true }).text;
-    assert.match(english, /Squad add-on/u);
-    assert.match(english, /default models/u);
-    assert.match(english, /Project board sync/u);
-    assert.doesNotMatch(localized, /Welcome|Versioned|selected type|default models|Review flows|target repository|Dry run|Next:/u);
-    const combined = `${result.text}${narrow}${tiny}${noColor}${dumb}${localized}`.toLowerCase();
-    assert.doesNotMatch(combined, /cpu|memory|disk|hostname|platform|release|arch/u);
-  });
   session.interrupt();
   session.interrupt();
   session.close();
   assert.deepEqual(exits, [130]);
+});
+
+test('English welcome explains the plugin and installer steps', () => {
+  const output = { isTTY: true, columns: 120, writes: [], write(c) { this.writes.push(String(c)); return true; } };
+  const session = createTerminalSession({ input: pickerTerminal().input, output, registerSignals: false, activate: false });
+  showInstallerWelcome(session, 'en', { unicode: true, color: true });
+  const text = output.writes.join('');
+  assert.match(text, /Marketplace plugin/u);
+  assert.match(text, /Squad 2\.0\.0 or newer/u);
+  assert.match(text, /--dry-run changes nothing/u);
+  assert.match(text, /\.squad\/heroes\.json/u);
+});
+
+test('the conflict section promises no apply approval in --verify and --dry-run', () => {
+  for (const language of ['de', 'en']) {
+    for (const readOnly of [false, true]) {
+      const output = { isTTY: true, columns: 200, writes: [], write(chunk) { this.writes.push(String(chunk)); return true; } };
+      const session = createTerminalSession({ input: pickerTerminal().input, output, registerSignals: false, activate: false });
+      showInstallerSection(session, language, 'conflict', { readOnly });
+      const text = output.writes.join('');
+      assert.equal(text.includes(translate(language, 'banner_conflict_next').text), !readOnly, `${language} ${readOnly}`);
+      assert.equal(text.includes(translate(language, 'banner_conflict_next_readonly').text), readOnly, `${language} ${readOnly}`);
+      session.close();
+    }
+  }
+});
+
+test('affirmative default token is localized', () => {
+  assert.equal(translate('de', 'affirmative_default_token').text, 'j');
+  assert.equal(translate('en', 'affirmative_default_token').text, 'y');
+});
+
+test('welcome art renders once per TTY run and later sections stay text-only', () => {
+  const make = ({ isTTY = true, columns = 80, unicode, color, env, language = 'de' } = {}) => {
+    const output = {
+      isTTY,
+      columns,
+      writes: [],
+      write(chunk) { this.writes.push(String(chunk)); return true; },
+    };
+    const session = createTerminalSession({
+      input: pickerTerminal().input,
+      output,
+      registerSignals: false,
+      activate: false,
+    });
+    showInstallerWelcome(session, language, { unicode, color, env });
+    showInstallerWelcome(session, language, { unicode, color, env });
+    showInstallerSection(session, language, 'models');
+    return { text: output.writes.join(''), writes: output.writes, session };
+  };
+  const result = make({ columns: 120, unicode: true, color: true });
+  assert.equal(result.session.welcomeRendered, true);
+  assert.equal((result.text.match(/Squad Heroes Plugin/u) ?? []).length, 1);
+  assert.match(result.text, /\x1B\[38;5;(?:245|252|255)m/u);
+  assert.match(result.text, /\x1B\[38;5;(?:45|51)m/u);
+  assert.match(result.text, /TypeScript, Squad und GitHub/u);
+  assert.match(result.text, /Marketplace-Plugin/u);
+  assert.match(result.text, /Squad 2\.0\.0/u);
+  assert.match(result.text, /--dry-run ändert nichts/u);
+  assert.match(result.text, /\.squad\/heroes\.json/u);
+  assert.match(result.text, /Plan und Konflikte/u);
+  const section = result.writes.at(-1);
+  assert.doesNotMatch(section, /[▀▄█▓]|\x1B\[/u);
+  assert.match(section, /Modelle/u);
+  assert.equal(make({ isTTY: false }).text, '');
+  const narrow = make({ columns: 28, unicode: true, color: true }).text;
+  assert.match(narrow, /^Squad Heroes Plugin/u);
+  assert.doesNotMatch(narrow, /[▀▄█▓]|\x1B\[/u);
+  assert.match(narrow, /•/u);
+  assert.ok(narrow.split('\n').every((line) => [...line].length <= 28));
+  const tiny = make({ columns: 16, unicode: true, color: true }).text;
+  assert.doesNotMatch(tiny, /[▀▄█▓]|\x1B\[/u);
+  assert.ok(tiny.split('\n').every((line) => line.length <= 16));
+  const noColor = make({
+    columns: 80,
+    env: { TERM: 'xterm-256color', LANG: 'en_US.UTF-8', NO_COLOR: '' },
+  }).text;
+  assert.match(noColor, /^Squad Heroes Plugin/u);
+  assert.match(noColor, /•/u);
+  assert.doesNotMatch(noColor, /[▀▄█▓]|\x1B\[/u);
+  const dumb = make({
+    columns: 80,
+    env: { TERM: 'dumb', LANG: 'en_US.UTF-8' },
+  }).text;
+  assert.match(dumb, /^Squad Heroes Plugin/u);
+  assert.match(dumb, /^- /mu);
+  assert.doesNotMatch(dumb, /[▀▄█▓]|\x1B\[/u);
+  const localized = make({ language: 'de', unicode: false, color: false }).text;
+  assert.match(localized, /Marketplace-Plugin/u);
+  assert.match(localized, /Squad 2\.0\.0\+/u);
+  assert.match(localized, /GitHub-Rechte/u);
+  assert.match(localized, /Plan\/Konflikte/u);
+  assert.match(localized, /--dry-run ändert nichts/u);
+  const english = make({ columns: 120, language: 'en', unicode: true, color: true }).text;
+  assert.match(english, /Squad add-on/u);
+  assert.match(english, /default models/u);
+  assert.match(english, /Project board sync/u);
+  assert.doesNotMatch(localized, /Welcome|Versioned|selected type|default models|Review flows|target repository|Dry run|Next:/u);
+  const combined = `${result.text}${narrow}${tiny}${noColor}${dumb}${localized}`.toLowerCase();
+  assert.doesNotMatch(combined, /cpu|memory|disk|hostname|platform|release|arch/u);
 });
 
 test('welcome art is a compact smooth emblem snapshot derived from the supplied source', () => {
@@ -636,6 +717,12 @@ test('arrow-key picker fails closed when no TTY is available', () => {
 
 test('non-TTY startup performs repository preflight before model flag validation', () => {
   const root = fixture();
+  mkdirSync(path.join(root, 'bin'), { recursive: true });
+  const gh = path.join(root, 'bin/gh');
+  writeFileSync(gh, `#!/bin/sh\nexec "${process.execPath}" "${path.join(productRoot, 'test/fake-gh.mjs')}" "$@"\n`);
+  chmodSync(gh, 0o755);
+  const state = path.join(root, 'gh-state.json');
+  writeFileSync(state, JSON.stringify({ options: [], repositoryMissing: true }));
   const result = spawnSync(process.execPath, [
     path.join(productRoot, 'scripts/install.mjs'),
     '--target', root,
@@ -645,7 +732,15 @@ test('non-TTY startup performs repository preflight before model flag validation
     '--deployment-branches', '1',
     '--deployment-branch-1', 'main',
     '--dry-run',
-  ], { encoding: 'utf8' });
+  ], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
+      FAKE_GH_STATE: state,
+      FAKE_GH_LOG: path.join(root, 'gh.log'),
+    },
+  });
   cleanup(root);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Repository check failed/u);
@@ -971,11 +1066,9 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     assert.ok(plan.operations.some((entry) => entry.target === 'scripts/start-work.mjs'));
     assert.ok(plan.operations.some((entry) => entry.target === 'scripts/check-release-label.mjs'));
     assert.ok(plan.operations.some((entry) => entry.target === '.squad/agents/clint/charter.md'));
-    assert.ok(plan.operations.some((entry) => entry.target === '.squad/001/profile.json'));
-    assert.ok(plan.operations.some((entry) => entry.target === '.squad/001/agents/tony.en.md'));
-    assert.ok(plan.operations.some((entry) => entry.target === '.squad/001/skills/humanizer/en-US.md'));
+    assert.ok(plan.operations.some((entry) => entry.target === '.github/skills/humanizer/en-US.md'));
+    assert.equal(plan.operations.filter((entry) => entry.target.startsWith('.squad/001/')).length, 0);
     assert.equal(plan.operations.filter((entry) => entry.target === 'scripts/start-work.mjs').length, 1);
-    assert.equal(plan.operations.filter((entry) => entry.target.startsWith('.squad/001/scripts/')).length, 0);
     assert.ok(!plan.operations.some((entry) => entry.target.endsWith('heroes-sync-project-board.yml')));
     const result = applyPlan(root, plan, { dryRun: true }, injected);
     assert.equal(result.changed, 0);
@@ -998,7 +1091,7 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     const output = writes.join('');
     assert.match(output, /scripts\/start-work\.mjs/u);
     assert.match(output, /\.github\/workflows\/heroes-ci\.yml/u);
-    assert.match(output, /Plan: 100 add/u);
+    assert.match(output, /Plan: 73 add/u);
     assert.match(output, /Dry run: .+; no changes/u);
     assert.equal((output.match(/^  - /gmu) ?? []).length, 0);
     assert.doesNotMatch(output, /\[\s*\n\s*\{/u);
@@ -1010,18 +1103,18 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
   }
 });
 
-test('installation materializes both languages and an identical second run is a no-op', () => {
+test('installation materializes only the configured language and an identical second run is a no-op', () => {
   const root = fixture();
   try {
     const first = buildInstallPlan(root, options, injected);
     const installed = applyPlan(root, first, {}, injected);
     assert.ok(installed.changed > 20);
-    assert.ok(existsSync(path.join(root, '.squad/agents/tony/charter.de.md')));
-    assert.ok(existsSync(path.join(root, '.squad/agents/tony/charter.en.md')));
-    assert.ok(existsSync(path.join(root, '.squad/001/profile.json')));
-    assert.ok(existsSync(path.join(root, '.squad/001/agents/tony/charter.en.md')) === false);
-    assert.ok(existsSync(path.join(root, '.squad/001/agents/tony.en.md')));
-    assert.ok(existsSync(path.join(root, '.squad/001/skills/humanizer/en-US.md')));
+    assert.equal(readFileSync(path.join(root, '.squad/agents/tony/charter.md'), 'utf8'),
+      readFileSync(path.join(productRoot, `.squad/heroes/001/agents/tony.${options.language}.md`), 'utf8'));
+    assert.equal(existsSync(path.join(root, '.squad/001')), false);
+    const pinned = first.operations.filter(({ target }) => /\.(?:de|en)\.md$/u.test(target));
+    assert.deepEqual(pinned.map(({ target }) => target), []);
+    assert.ok(existsSync(path.join(root, '.github/skills/humanizer/en-US.md')));
     const installedScriptTargets = parseJsonFile(
       path.join(productRoot, '.squad/heroes/companion-targets.json')
     ).targets
@@ -1034,6 +1127,49 @@ test('installation materializes both languages and an identical second run is a 
     assert.equal(state.profile, '001');
     const rerun = applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
     assert.equal(rerun.changed, 0);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('upgrade from the side-by-side layout removes stock language copies and keeps edited ones', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+    const source = (relative) => readFileSync(path.join(productRoot, '.squad/heroes', relative), 'utf8');
+    // The side-by-side prompts predate the custom layer bullet in the inputs section.
+    const formerPrompt = (relative) => source(relative).replace(/^- (?:Projekt-Layer|Project layers): .*\n(?: {2}.*\n){2}/mu, '');
+    const stock = {
+      '.squad/001/profile.json': source('001/profile.json'),
+      '.squad/001/agents/tony.de.md': source('001/agents/tony.de.md'),
+      '.squad/agents/tony/charter.de.md': source('001/agents/tony.de.md'),
+      '.squad/agents/tony/charter.en.md': source('001/agents/tony.en.md'),
+      '.github/prompts/startwork.de.md': formerPrompt('prompts/startwork.de.md'),
+      '.github/prompts/startreview.en.md': formerPrompt('prompts/startreview.en.md'),
+    };
+    for (const [target, content] of Object.entries(stock)) write(root, target, content);
+    write(root, '.squad/agents/pepper/charter.de.md', `${source('001/agents/pepper.de.md')}local note\n`);
+    write(root, '.github/prompts/BLUEPRINT.md', '# Local blueprint\n');
+
+    const upgrade = buildInstallPlan(root, options, injected);
+    assert.equal(upgrade.conflicts.length, 0);
+    const retired = Object.fromEntries(upgrade.operations
+      .filter(({ obsolete }) => obsolete?.kind === 'retired')
+      .map(({ target, action }) => [target, action]));
+    assert.deepEqual(retired, {
+      ...Object.fromEntries(Object.keys(stock).map((target) => [target, 'remove'])),
+      '.squad/agents/pepper/charter.de.md': 'noop',
+      '.github/prompts/BLUEPRINT.md': 'noop',
+    });
+    const applied = applyPlan(root, upgrade, {}, injected);
+    assert.equal(applied.removed.length, Object.keys(stock).length);
+    for (const target of Object.keys(stock)) assert.equal(existsSync(path.join(root, target)), false, target);
+    assert.equal(existsSync(path.join(root, '.squad/001')), false);
+    assert.equal(existsSync(path.join(root, '.squad/agents/pepper/charter.de.md')), true);
+    assert.equal(readFileSync(path.join(root, '.github/prompts/BLUEPRINT.md'), 'utf8'), '# Local blueprint\n');
+    assert.ok(!upgrade.operations.some(({ target, mode }) => mode !== 'remove-obsolete' &&
+      /BLUEPRINT|fixreviewcomments/u.test(target)));
+    assert.equal(applyPlan(root, buildInstallPlan(root, options, injected), {}, injected).changed, 0);
   } finally {
     cleanup(root);
   }
@@ -1470,6 +1606,371 @@ test('unchanged managed baselines update without conflict while local drift fail
     assert.ok(conflict);
     assert.deepEqual(conflict.options, ['use', 'keep', 'merge', 'abort']);
     assert.throws(() => applyPlan(root, drift, {}, injected), /unresolved conflicts/);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('prompt custom layers are seeded once in the configured language and survive reinstall under every conflict policy', () => {
+  const flows = ['common', 'startreqeng', 'startwork', 'startreview'];
+  for (const language of ['de', 'en']) {
+    const root = fixture();
+    const languageOptions = { ...options, language };
+    try {
+      applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected);
+      for (const flow of flows) {
+        const target = `.github/prompts/${flow}.custom.md`;
+        assert.equal(readFileSync(path.join(root, target), 'utf8'),
+          readFileSync(path.join(productRoot, `.squad/heroes/companion/custom-prompts/${flow}.${language}.md`), 'utf8'), target);
+      }
+      for (const legacy of ['.github/prompts/addon.config.json', '.github/prompts/addon-layers']) {
+        assert.equal(existsSync(path.join(root, legacy)), false, legacy);
+      }
+      const layerTarget = '.github/prompts/startwork.custom.md';
+      const missingTarget = '.github/prompts/startreview.custom.md';
+      const localLayer = '# Consumer rules\nAlways run the project linter.\n';
+      write(root, layerTarget, localLayer);
+      rmSync(path.join(root, missingTarget));
+      for (const policy of ['heroes', 'merge']) {
+        const decisions = { [layerTarget]: policy === 'heroes' ? 'use' : 'merge' };
+        const plan = buildInstallPlan(root, { ...languageOptions, conflictPolicy: policy, decisions }, injected);
+        assert.equal(plan.conflicts.length, 0);
+        applyPlan(root, plan, {}, injected);
+        assert.equal(readFileSync(path.join(root, layerTarget), 'utf8'), localLayer);
+        assert.ok(existsSync(path.join(root, missingTarget)), 'missing custom layer is recreated');
+      }
+      assert.equal(applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected).changed, 0);
+    } finally {
+      cleanup(root);
+    }
+  }
+});
+
+test('upgrade from addon layers removes stock copies, keeps edited ones with a move note and seeds the custom layers', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+    for (const flow of ['common', 'startreqeng', 'startwork', 'startreview']) rmSync(path.join(root, `.github/prompts/${flow}.custom.md`));
+    // Byte-identical copies of what the former layout seeded.
+    write(root, '.github/prompts/addon.config.json', [
+      '{',
+      '  "schemaVersion": 1,',
+      '  "flows": {',
+      '    "reqeng": [".github/prompts/addon-layers/common.md", ".github/prompts/addon-layers/startreqeng.md"],',
+      '    "work": [".github/prompts/addon-layers/common.md", ".github/prompts/addon-layers/startwork.md"],',
+      '    "review": [".github/prompts/addon-layers/common.md", ".github/prompts/addon-layers/startreview.md"]',
+      '  }',
+      '}', '',
+    ].join('\n'));
+    write(root, '.github/prompts/addon-layers/common.md', [
+      '# Projekt-Overlay', '',
+      'Projektspezifische Hinweise gehören hierher. Die harten Gates der Basis bleiben',
+      'unverändert, hier nie Zugangsdaten ablegen und jede geladene Datei explizit in',
+      '`addon.config.json` eintragen.', '',
+    ].join('\n'));
+    write(root, '.github/prompts/addon-layers/startreqeng.md', '# ReqEng overlay\n\nProject-specific terminology and owners belong here as additive guidance.\n');
+    write(root, '.github/prompts/addon-layers/startwork.md', '# Work overlay\nRun the project linter.\n');
+
+    const upgrade = buildInstallPlan(root, options, injected);
+    assert.equal(upgrade.conflicts.length, 0);
+    const retired = Object.fromEntries(upgrade.operations
+      .filter(({ obsolete }) => obsolete?.kind === 'retired')
+      .map(({ target, action }) => [target, action]));
+    assert.deepEqual(retired, {
+      '.github/prompts/addon.config.json': 'remove',
+      '.github/prompts/addon-layers/common.md': 'remove',
+      '.github/prompts/addon-layers/startreqeng.md': 'remove',
+      '.github/prompts/addon-layers/startwork.md': 'noop',
+    });
+    for (const language of ['de', 'en']) {
+      const printed = capture(() => printPlan(upgrade, language, { dryRun: true }));
+      assert.ok(printed.includes(translate(language, 'plan_retired_move', {
+        target: '.github/prompts/addon-layers/startwork.md',
+        moveTo: '.github/prompts/startwork.custom.md',
+      }).text), language);
+    }
+    applyPlan(root, upgrade, {}, injected);
+    for (const flow of ['common', 'startreqeng', 'startwork', 'startreview']) {
+      assert.ok(existsSync(path.join(root, `.github/prompts/${flow}.custom.md`)), flow);
+    }
+    assert.equal(existsSync(path.join(root, '.github/prompts/addon.config.json')), false);
+    assert.deepEqual(readdirSync(path.join(root, '.github/prompts/addon-layers')), ['startwork.md']);
+    assert.equal(applyPlan(root, buildInstallPlan(root, options, injected), {}, injected).changed, 0);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('an edited addon.config.json and project-own files in addon-layers/ get layer-specific notes', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+    const config = '.github/prompts/addon.config.json';
+    write(root, config, '{ "schemaVersion": 1, "flows": { "work": [".github/prompts/addon-layers/glossary.md"] } }\n');
+    write(root, '.github/prompts/addon-layers/glossary.md', '# Glossary\nUse the project terms.\n');
+    write(root, '.github/prompts/addon-layers/common.md', [
+      '# Projekt-Overlay', '',
+      'Projektspezifische Hinweise gehören hierher. Die harten Gates der Basis bleiben',
+      'unverändert, hier nie Zugangsdaten ablegen und jede geladene Datei explizit in',
+      '`addon.config.json` eintragen.', '',
+    ].join('\n'));
+
+    const upgrade = buildInstallPlan(root, options, injected);
+    assert.equal(upgrade.operations.find(({ target }) => target === config).action, 'noop');
+    assert.deepEqual(upgrade.legacyLayerFiles, ['.github/prompts/addon-layers/glossary.md']);
+    for (const language of ['de', 'en']) {
+      const printed = capture(() => printPlan(upgrade, language, { dryRun: true }));
+      assert.ok(printed.includes(translate(language, 'plan_retired_layer_config', { target: config }).text), language);
+      assert.ok(!printed.includes(translate(language, 'plan_retired_move', { target: config, moveTo: '.github/prompts/common.custom.md' }).text), language);
+      assert.ok(printed.includes(translate(language, 'plan_legacy_layer_dir', {
+        directory: '.github/prompts/addon-layers/',
+        paths: '.github/prompts/addon-layers/glossary.md',
+      }).text), language);
+    }
+    applyPlan(root, upgrade, {}, injected);
+    assert.deepEqual(readdirSync(path.join(root, '.github/prompts/addon-layers')), ['glossary.md']);
+    rmSync(path.join(root, '.github/prompts/addon-layers/glossary.md'));
+    assert.deepEqual(buildInstallPlan(root, options, injected).legacyLayerFiles, []);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('agent customizing layers are seeded once and survive charter upgrades', () => {
+  const root = fixture();
+  try {
+    const agents = ['tony', 'pepper', 'bruce', 'clint', 'maria', 'natasha', 'nick'];
+    applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+    for (const agent of agents) {
+      const layer = readFileSync(path.join(root, `.squad/agents/${agent}/customizing.md`), 'utf8');
+      assert.ok(readFileSync(path.join(root, `.squad/agents/${agent}/charter.md`), 'utf8').includes(`.squad/agents/${agent}/customizing.md`));
+      assert.match(layer, /^# /u, agent);
+    }
+    const localLayer = '# Bruce project layer\nDatabase: none.\n';
+    write(root, '.squad/agents/bruce/customizing.md', localLayer);
+    rmSync(path.join(root, '.squad/agents/nick/customizing.md'));
+
+    for (const policy of ['heroes', 'merge']) {
+      const plan = buildInstallPlan(root, { ...options, conflictPolicy: policy }, injected);
+      assert.equal(plan.conflicts.length, 0);
+      applyPlan(root, plan, {}, injected);
+      assert.equal(readFileSync(path.join(root, '.squad/agents/bruce/customizing.md'), 'utf8'), localLayer);
+      assert.ok(existsSync(path.join(root, '.squad/agents/nick/customizing.md')), 'missing agent layer is recreated');
+    }
+    assert.equal(applyPlan(root, buildInstallPlan(root, options, injected), {}, injected).changed, 0);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('copilot-instructions.custom.md is seeded once and the managed section tells Copilot to read it', () => {
+  const layerTarget = '.github/copilot-instructions.custom.md';
+  for (const language of ['de', 'en']) {
+    const root = fixture();
+    const languageOptions = { ...options, language };
+    try {
+      applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected);
+      const seeded = readFileSync(path.join(root, layerTarget), 'utf8');
+      assert.equal(seeded, readFileSync(path.join(productRoot, `.squad/heroes/companion/copilot-instructions.custom.${language}.md`), 'utf8'));
+      assert.match(seeded, /^# /u, language);
+      assert.equal(existsSync(path.join(root, '.github/instructions')), false, language);
+      const instructions = readFileSync(path.join(root, '.github/copilot-instructions.md'), 'utf8');
+      const firstRule = instructions.split('\n').find((line) => line.startsWith('- '));
+      assert.ok(firstRule.includes(`\`${layerTarget}\``), language);
+
+      const localLayer = '# Project rules\nRun the project linter.\n';
+      write(root, layerTarget, localLayer);
+      for (const policy of ['heroes', 'merge']) {
+        const plan = buildInstallPlan(root, { ...languageOptions, conflictPolicy: policy }, injected);
+        assert.equal(plan.conflicts.length, 0);
+        applyPlan(root, plan, {}, injected);
+        assert.equal(readFileSync(path.join(root, layerTarget), 'utf8'), localLayer, policy);
+      }
+      rmSync(path.join(root, layerTarget));
+      applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected);
+      assert.equal(readFileSync(path.join(root, layerTarget), 'utf8'), seeded, 'deleted layer is recreated');
+      assert.equal(applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected).changed, 0);
+    } finally {
+      cleanup(root);
+    }
+  }
+});
+
+test('upgrade removes the stock .github/instructions layer and its empty folder, and keeps an edited one with a move note', () => {
+  const legacy = '.github/instructions/customizing.instructions.md';
+  // Byte-identical copy of what the former layout seeded for English.
+  const stock = [
+    '---', 'applyTo: "**"', '---',
+    '# Copilot instructions — project customizing layer', '',
+    'Owned by the project. The installer creates this file only when it is missing',
+    'and never overwrites it. Copilot loads it automatically in addition to',
+    '`.github/copilot-instructions.md`. It supplements the Heroes section there,',
+    'but never weakens its rules or gates. Never store credentials.', '',
+    '## Project context', '', '<!-- Example: Purpose of the project, domain, main components -->', '',
+    '## Build, test and lint', '', '<!-- Example: Commands for build, unit tests, linters; local environment prerequisites -->', '',
+    '## Code conventions', '', '<!-- Example: Directory layout, naming conventions, preferred libraries -->', '',
+    '## Documentation and language', '', '<!-- Example: Language of docs and comments, authoritative documents -->', '',
+    '## Additional rules', '', '<!-- Example: Security or operational rules that apply to every task -->', '',
+  ].join('\n');
+  for (const edited of [false, true]) {
+    const root = fixture();
+    try {
+      applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+      write(root, legacy, edited ? `${stock}Use pnpm.\n` : stock);
+      const upgrade = buildInstallPlan(root, options, injected);
+      assert.equal(upgrade.conflicts.length, 0);
+      const operation = upgrade.operations.find(({ target }) => target === legacy);
+      assert.equal(operation.action, edited ? 'noop' : 'remove');
+      const printed = capture(() => printPlan(upgrade, 'de', { dryRun: true }));
+      const note = translate('de', 'plan_retired_move', { target: legacy, moveTo: '.github/copilot-instructions.custom.md' }).text;
+      assert.equal(printed.includes(note), edited);
+      applyPlan(root, upgrade, {}, injected);
+      assert.equal(existsSync(path.join(root, legacy)), edited);
+      assert.equal(existsSync(path.join(root, '.github/instructions')), edited);
+      assert.ok(existsSync(path.join(root, '.github/copilot-instructions.custom.md')));
+      assert.equal(applyPlan(root, buildInstallPlan(root, options, injected), {}, injected).changed, 0);
+    } finally {
+      cleanup(root);
+    }
+  }
+});
+
+test('every language-selected text target installs in the configured language only', () => {
+  const catalog = parseJsonFile(path.join(productRoot, '.squad/heroes/companion-targets.json'));
+  const selected = catalog.targets.filter(({ source, extension }) => source.includes('{{language}}') && !extension);
+  const sourceLines = (source, language) => new Set(readFileSync(path.join(productRoot, source.replaceAll('{{language}}', language)), 'utf8')
+    .split('\n').filter((line) => line.trim() && !line.includes('{{')));
+  const installed = {};
+  for (const language of ['de', 'en']) {
+    const root = fixture();
+    try {
+      applyPlan(root, buildInstallPlan(root, { ...options, language }, injected), {}, injected);
+      const read = (target) => readFileSync(path.join(root, target), 'utf8');
+      installed[language] = Object.fromEntries(selected.map(({ target }) => [target, new Set(read(target).split('\n'))]));
+      assert.ok(read('.squad/agents/tony/history.md').includes(translate(language, 'history_installed').text), language);
+      assert.match(read('.github/workflows/heroes-pr-target-guard.yml'), new RegExp(`HEROES_LANGUAGE: '${language}'`, 'u'));
+    } finally {
+      cleanup(root);
+    }
+  }
+  for (const { id, source, target } of selected) {
+    const lines = { de: sourceLines(source, 'de'), en: sourceLines(source, 'en') };
+    for (const [language, other] of [['de', 'en'], ['en', 'de']]) {
+      const own = [...lines[language]].filter((line) => !lines[other].has(line));
+      const foreign = [...lines[other]].filter((line) => !lines[language].has(line));
+      assert.ok(own.length > 0, `${id}: ${language} source has no language-specific line`);
+      assert.ok(own.every((line) => installed[language][target].has(line)), `${id} (${language}) misses ${language} content`);
+      assert.ok(!foreign.some((line) => installed[language][target].has(line)), `${id} (${language}) contains ${other} content`);
+    }
+  }
+});
+
+test('switching the language updates Heroes-owned text but never a seeded consumer layer', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, { ...options, language: 'en' }, injected), {}, injected);
+    const layer = '.github/prompts/common.custom.md';
+    const seeded = readFileSync(path.join(root, layer), 'utf8');
+    const german = { ...options, language: 'de' };
+    assert.deepEqual(buildInstallPlan(root, german, injected).conflicts.map(({ target }) => target), ['.squad/heroes.json']);
+    const plan = buildInstallPlan(root, { ...german, decisions: { '.squad/heroes.json': 'use' } }, injected);
+    assert.equal(plan.conflicts.length, 0);
+    assert.equal(plan.operations.find(({ target }) => target === layer).seedUpdate, true);
+    applyPlan(root, plan, {}, injected);
+    const read = (target) => readFileSync(path.join(root, target), 'utf8');
+    assert.equal(read(layer), seeded);
+    assert.match(read('.squad/routing.md'), /^\| Architektur und Reviews \| Tony \|$/mu);
+    assert.match(read('.github/ISSUE_TEMPLATE/standard.yaml'), /^ {6}label: Akzeptanzkriterien$/mu);
+    assert.match(read('.github/PR_REQUIREMENTS.md'), /^# Anforderungen an Pull Requests$/mu);
+    const source = (relative) => readFileSync(path.join(productRoot, '.squad/heroes', relative), 'utf8');
+    assert.equal(read('.squad/agents/tony/charter.md'), source('001/agents/tony.de.md'));
+    assert.equal(read('.github/prompts/startwork.prompt.md'), source('prompts/startwork.de.md'));
+    assert.equal(existsSync(path.join(root, '.squad/agents/tony/charter.en.md')), false);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('a changed Heroes seed and a former whole-file baseline produce a notice, never an overwrite', () => {
+  const root = fixture();
+  try {
+    const layerTarget = '.github/prompts/common.custom.md';
+    applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+    const localLayer = '# Consumer overlay\n';
+    write(root, layerTarget, localLayer);
+    const statePath = path.join(root, '.squad/heroes.json');
+    const state = JSON.parse(readFileSync(statePath, 'utf8'));
+    state.recovery.targets[layerTarget] = sha256('# Former whole-file seed\n');
+    state.recovery.decisions = { [layerTarget]: 'use' };
+    write(root, '.squad/heroes.json', `${JSON.stringify(state, null, 2)}\n`);
+
+    const plan = buildInstallPlan(root, options, injected);
+    const operation = plan.operations.find(({ target }) => target === layerTarget);
+    assert.equal(operation.action, 'noop');
+    assert.equal(operation.seedUpdate, true);
+    assert.ok(machinePlan(plan).some(({ target, seedUpdate }) => target === layerTarget && seedUpdate));
+    const printed = capture(() => printPlan(plan, 'en', { dryRun: true }));
+    assert.match(printed, new RegExp(`Kept local consumer files.*${layerTarget.replaceAll('.', '\\.')}`, 'u'));
+
+    applyPlan(root, plan, {}, injected);
+    assert.equal(readFileSync(path.join(root, layerTarget), 'utf8'), localLayer);
+    const rerun = buildInstallPlan(root, options, injected);
+    assert.equal(rerun.operations.find(({ target }) => target === layerTarget).seedUpdate, undefined);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('marker files keep all consumer content outside the Heroes block under every policy', async () => {
+  for (const policy of ['heroes', 'merge']) {
+    const root = fixture();
+    try {
+      const readme = '# Consumer project\n\nProject description.\n\n## Status\n\nStable.\n';
+      const local = {
+        '.squad/team.md': '# Squad Team\n\nProject context that must survive.\n',
+        '.squad/routing.md': '# Routing\n\n| Work | Agent |\n| --- | --- |\n| docs | maria |\n',
+        '.github/copilot-instructions.md': '# Project instructions\n\nUse the project linter.\n',
+        '.squad/agents/pepper/charter.md': '# Pepper\n\nLong project-specific story template.\n',
+      };
+      write(root, 'README.md', readme);
+      for (const [target, content] of Object.entries(local)) write(root, target, content);
+
+      const first = buildInstallPlan(root, options, injected);
+      for (const target of ['README.md', ...Object.keys(local)]) {
+        assert.ok(first.conflicts.some((entry) => entry.target === target), `expected conflict: ${target}`);
+      }
+      const decisions = await resolveConflictDecisions(first, null, { policy, output: new PassThrough() });
+      applyPlan(root, buildInstallPlan(root, { ...options, decisions }, injected), {}, injected);
+
+      const installedReadme = readFileSync(path.join(root, 'README.md'), 'utf8');
+      const badges = readFileSync(path.join(productRoot, '.squad/heroes/companion/readme-badges.en.md'), 'utf8');
+      assert.equal(installedReadme, `# Consumer project\n\n${badges}\nProject description.\n\n## Status\n\nStable.\n`);
+      for (const [target, content] of Object.entries(local)) {
+        const installed = readFileSync(path.join(root, target), 'utf8');
+        assert.ok(installed.startsWith(content), `local content lost in ${target} (${policy})`);
+        assert.match(installed.slice(content.length), /^<!-- squad-heroes:[^ ]+:begin/u);
+      }
+
+      const rerun = buildInstallPlan(root, options, injected);
+      assert.equal(rerun.conflicts.length, 0);
+      assert.equal(applyPlan(root, rerun, {}, injected).changed, 0);
+    } finally {
+      cleanup(root);
+    }
+  }
+});
+
+test('updating a README with markers replaces only the Heroes block and keeps surrounding edits', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+    const readme = path.join(root, 'README.md');
+    const edited = `# Consumer header\n\n${readFileSync(readme, 'utf8')}\n## Consumer appendix\n`;
+    write(root, 'README.md', edited.replace('The badge region', 'Locally edited badge region'));
+    const plan = buildInstallPlan(root, { ...options, decisions: { 'README.md': 'use' } }, injected);
+    assert.ok(plan.conflicts.length === 0);
+    applyPlan(root, plan, {}, injected);
+    assert.equal(readFileSync(readme, 'utf8'), edited);
   } finally {
     cleanup(root);
   }

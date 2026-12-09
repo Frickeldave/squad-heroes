@@ -1,6 +1,9 @@
 <!-- squad-heroes:copilot-instructions:begin schema=1 -->
-## Squad-Heroes-Governance
+## Squad Heroes Governance
 
+- **Projektregeln lesen**: Lies vor jeder Aufgabe zusätzlich `.github/copilot-instructions.custom.md`, falls vorhanden.
+  Die Datei gehört dem Projekt und enthält dessen spezifische Regeln; sie verfeinert diesen Abschnitt.
+  Bei Widerspruch gelten die Governance-, Sicherheits- und Gate-Regeln dieses Abschnitts.
 - **Squad zuerst**: Starte jede Aufgabe über den Squad-Coordinator und das Routing in `.squad/routing.md`.
 - **Issue- und Worktree-Gate**: Gearbeitet wird für genau ein Issue, in einem eigenen Worktree
   (`<repo>_IS_<n>`, tmux-Session `IS<n>`), auf dem Branch `squad/<n>-<slug>`. Nie im Haupt-Checkout arbeiten.

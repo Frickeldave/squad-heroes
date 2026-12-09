@@ -89,48 +89,88 @@
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/001/skills/humanizer/SKILL.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/001/skills/humanizer/SKILL.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/001/skills/humanizer/de-DE.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/001/skills/humanizer/de-DE.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/001/skills/humanizer/en-US.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/001/skills/humanizer/en-US.md",
-      "type": "template"
-    },
-    {
       "source": "dist/companion/.squad/heroes/companion-targets.json",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion-targets.json",
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/common.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/common.md",
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/bruce.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/bruce.de.md",
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/startreqeng.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startreqeng.md",
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/bruce.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/bruce.en.md",
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/startreview.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startreview.md",
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/clint.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/clint.de.md",
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/startwork.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startwork.md",
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/clint.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/clint.en.md",
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/addon.config.json",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon.config.json",
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/maria.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/maria.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/maria.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/maria.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/natasha.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/natasha.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/natasha.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/natasha.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/nick.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/nick.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/nick.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/nick.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/pepper.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/pepper.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/pepper.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/pepper.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/tony.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/tony.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/agent-layers/tony.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/tony.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/copilot-instructions.custom.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/copilot-instructions.custom.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/copilot-instructions.custom.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/copilot-instructions.custom.en.md",
       "type": "template"
     },
     {
@@ -144,13 +184,58 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/common.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/common.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/common.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/common.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/startreqeng.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/startreqeng.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/startreqeng.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/startreqeng.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/startreview.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/startreview.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/startreview.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/startreview.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/startwork.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/startwork.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/startwork.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/startwork.en.md",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/husky-pre-push",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/husky-pre-push",
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/issue-template-standard.yaml",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/issue-template-standard.yaml",
+      "source": "dist/companion/.squad/heroes/companion/issue-template-standard.de.yaml",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/issue-template-standard.de.yaml",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/issue-template-standard.en.yaml",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/issue-template-standard.en.yaml",
       "type": "template"
     },
     {
@@ -164,6 +249,16 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/pr-template.custom.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/pr-template.custom.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/pr-template.custom.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/pr-template.custom.en.md",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/pr-template.de.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/pr-template.de.md",
       "type": "template"
@@ -174,13 +269,23 @@
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/readme-badges.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/readme-badges.md",
+      "source": "dist/companion/.squad/heroes/companion/readme-badges.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/readme-badges.de.md",
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/routing.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/routing.md",
+      "source": "dist/companion/.squad/heroes/companion/readme-badges.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/readme-badges.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/routing.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/routing.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/routing.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/routing.en.md",
       "type": "template"
     },
     {
@@ -209,6 +314,16 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/scripts/heroes-flow-preflight",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-flow-preflight",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/scripts/heroes-gh-host",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-gh-host",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/scripts/heroes-issue-defaults",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-issue-defaults",
       "type": "template"
@@ -216,6 +331,21 @@
     {
       "source": "dist/companion/.squad/heroes/companion/scripts/heroes-labels",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-labels",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/scripts/heroes-models",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-models",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/scripts/heroes-spawn",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-spawn",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/scripts/heroes-workspaces",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-workspaces",
       "type": "template"
     },
     {
@@ -264,8 +394,13 @@
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/team.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/team.md",
+      "source": "dist/companion/.squad/heroes/companion/team.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/team.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/team.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/team.en.md",
       "type": "template"
     },
     {
@@ -281,11 +416,6 @@
     {
       "source": "dist/companion/.squad/heroes/companion/workflows/heroes-go-label-sync.yml",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-go-label-sync.yml",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/companion/workflows/heroes-issue-defaults.yml",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-issue-defaults.yml",
       "type": "template"
     },
     {
@@ -321,26 +451,6 @@
     {
       "source": "dist/companion/.squad/heroes/obsolete-workflows.json",
       "target": "templates/squad-heroes/companion/.squad/heroes/obsolete-workflows.json",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/prompts/BLUEPRINT.de.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/prompts/BLUEPRINT.de.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/prompts/BLUEPRINT.en.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/prompts/BLUEPRINT.en.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/prompts/fixreviewcomments.de.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/prompts/fixreviewcomments.de.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/prompts/fixreviewcomments.en.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/prompts/fixreviewcomments.en.md",
       "type": "template"
     },
     {
@@ -384,6 +494,26 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/retired-files.json",
+      "target": "templates/squad-heroes/companion/.squad/heroes/retired-files.json",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/humanizer/SKILL.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/humanizer/SKILL.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/humanizer/de-DE.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/humanizer/de-DE.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/humanizer/en-US.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/humanizer/en-US.md",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/skills/intent-extraction-grilling.de.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/skills/intent-extraction-grilling.de.md",
       "type": "template"
@@ -391,6 +521,16 @@
     {
       "source": "dist/companion/.squad/heroes/skills/intent-extraction-grilling.en.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/skills/intent-extraction-grilling.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/issue-simplification.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/issue-simplification.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/skills/issue-simplification.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/skills/issue-simplification.en.md",
       "type": "template"
     },
     {

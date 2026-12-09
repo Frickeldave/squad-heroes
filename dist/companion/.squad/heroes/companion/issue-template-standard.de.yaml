@@ -1,0 +1,72 @@
+name: Heroes Ticket
+description: Standard-Ticket für Heroes-Entwicklungsaufgaben
+title: '[FEATURE][BUG][TASK][CHORE]'
+labels: [{{issueLabels}}]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Standard-Ticket für Heroes-Entwicklungsaufgaben.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Ziel
+      description: Was soll die Änderung erreichen, und für wen?
+      placeholder: 'Beschreibe, was die Änderung erreichen soll'
+    validations:
+      required: true
+  - type: textarea
+    id: technical
+    attributes:
+      label: Technische Beschreibung
+      description: Technische Details der Änderung, einschließlich Berechtigungen und Zugriffskontrolle.
+      placeholder: 'Beschreibe deine Ideen, wie die Änderung technisch umgesetzt wird'
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Akzeptanzkriterien
+      description: Bedingungen, die erfüllt sein müssen, damit die Änderung als korrekt gilt.
+      placeholder: 'Beschreibe die Akzeptanzkriterien der Änderung'
+    validations:
+      required: false
+  - type: textarea
+    id: scope_out_of_scope
+    attributes:
+      label: Umfang / Nicht im Umfang
+      description: Was zur Änderung gehört und was ausdrücklich ausgeschlossen ist.
+      placeholder: 'Beschreibe Umfang und Abgrenzung der Änderung'
+    validations:
+      required: false
+  - type: checkboxes
+    id: affected_components
+    attributes:
+      label: Betroffene Komponenten
+      description: Welche Komponenten von der Änderung betroffen sind.
+      options:
+        - label: Frontend
+        - label: Backend
+        - label: Security
+        - label: Infrastruktur
+        - label: CI/CD-Workflow
+        - label: Entwicklungsautomatisierung
+        - label: Agent-Verbesserung
+        - label: Entwicklerdokumentation
+        - label: Benutzerdokumentation
+        - label: Sonstiges
+  - type: textarea
+    id: open_questions
+    attributes:
+      label: Offene Fragen
+      description: Was vor Beginn der Umsetzung noch geklärt werden muss.
+      placeholder: 'Welche Randfälle oder Entscheidungen sind noch offen?'
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risiko
+      description: Welche Risikoklasse hat die Änderung?
+      options:
+        - niedrig
+        - mittel
+        - hoch

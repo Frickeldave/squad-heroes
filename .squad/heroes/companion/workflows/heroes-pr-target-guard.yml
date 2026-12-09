@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   guard:
-    runs-on: ubuntu-latest
+    runs-on: {{runner:heroes-pr-target-guard}}
     steps:
       - name: Check the PR target
         env:
@@ -22,6 +22,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.ref }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          HEROES_LANGUAGE: '{{language}}'
         run: |
           allowed=$(node -e '
             const branches = JSON.parse(process.env.BRANCHES);
@@ -29,7 +30,12 @@ jobs:
             if (index > 0) process.stdout.write(branches[index - 1]);
           ')
           if [ -z "$allowed" ] || [ "$HEAD" = "$allowed" ]; then exit 0; fi
-          gh pr close "$PR" --repo "$REPO" --comment "PRs into \`$BASE\` are only accepted from \`$allowed\`. Open this change against the integration branch instead."
+          if [ "$HEROES_LANGUAGE" = de ]; then
+            message="PRs nach \`$BASE\` werden nur von \`$allowed\` angenommen. Öffne diese Änderung stattdessen gegen den Integrations-Branch."
+          else
+            message="PRs into \`$BASE\` are only accepted from \`$allowed\`. Open this change against the integration branch instead."
+          fi
+          gh pr close "$PR" --repo "$REPO" --comment "$message"
           echo "PR #$PR targets $BASE from $HEAD; only $allowed may promote into it." >&2
           exit 1
 # <!-- squad-heroes:workflow:heroes-pr-target-guard:end -->

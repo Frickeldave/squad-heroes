@@ -14,7 +14,7 @@ const fail = (stderr = 'boom') => ({ status: 1, stdout: '', stderr });
 const NOW = new Date('2026-12-01T12:00:00Z');
 
 // In-memory GitHub/tmux/git: records every mutating call so tests can assert what was (not) deleted.
-function world({ active = 'Frickeldave', scopes = 'delete_repo, project, repo, workflow', repos = [], projects = [], sessions = [], failRepoDelete = new Set(), goneOnDelete = new Set() } = {}) {
+function world({ active = 'example-account', scopes = 'delete_repo, project, repo, workflow', repos = [], projects = [], sessions = [], failRepoDelete = new Set(), goneOnDelete = new Set() } = {}) {
   const w = { active, repos: [...repos], projects: [...projects], sessions: [...sessions], deleted: [], calls: [], switches: [] };
   w.run = (command, args) => {
     const text = [command, ...args].join(' ');
@@ -22,17 +22,17 @@ function world({ active = 'Frickeldave', scopes = 'delete_repo, project, repo, w
     if (text === 'gh api user --jq .login') return ok(`${w.active}\n`);
     if (text === 'gh api -i user') return ok(`HTTP/2.0 200 OK\nX-Oauth-Scopes: ${scopes}\n\n{}`);
     if (text.startsWith('gh auth switch')) { w.active = args[args.indexOf('-u') + 1]; w.switches.push(w.active); return ok(); }
-    if (text.startsWith('gh repo list')) return ok(JSON.stringify(w.repos.map((repo) => ({ name: repo.name, isPrivate: repo.isPrivate ?? true, owner: { login: repo.owner ?? 'Frickeldave' } }))));
+    if (text.startsWith('gh repo list')) return ok(JSON.stringify(w.repos.map((repo) => ({ name: repo.name, isPrivate: repo.isPrivate ?? true, owner: { login: repo.owner ?? 'example-account' } }))));
     if (text.startsWith('gh project list')) return ok(JSON.stringify({ projects: w.projects }));
     if (text.startsWith('gh repo delete')) {
       const slug = args[2];
       if (failRepoDelete.has(slug)) return fail('HTTP 500: server error');
       if (goneOnDelete.has(slug)) return fail('GraphQL: Could not resolve to a Repository');
-      w.repos = w.repos.filter((repo) => `${repo.owner ?? 'Frickeldave'}/${repo.name}` !== slug);
+      w.repos = w.repos.filter((repo) => `${repo.owner ?? 'example-account'}/${repo.name}` !== slug);
       w.deleted.push(`repo:${slug}`);
       return ok();
     }
-    if (text.startsWith('gh repo view')) return w.repos.some((repo) => `${repo.owner ?? 'Frickeldave'}/${repo.name}` === args[2]) ? ok('{}') : fail('GraphQL: Could not resolve to a Repository');
+    if (text.startsWith('gh repo view')) return w.repos.some((repo) => `${repo.owner ?? 'example-account'}/${repo.name}` === args[2]) ? ok('{}') : fail('GraphQL: Could not resolve to a Repository');
     if (text.startsWith('gh project delete')) {
       w.projects = w.projects.filter((project) => String(project.number) !== args[2]);
       w.deleted.push(`project:${args[2]}`);
@@ -58,17 +58,17 @@ function sandbox() {
   const attempt = (name, { workdir = true, log = true, state = true } = {}) => {
     if (workdir) mkdirSync(path.join(dir, 'e2e-work', name, name), { recursive: true });
     if (log) writeFileSync(path.join(dir, 'e2e-logs', `${name}.log`), 'x');
-    if (state) writeFileSync(path.join(dir, 'e2e-logs', `state-${name}.json`), JSON.stringify({ name, owner: 'Frickeldave', project: 1 }));
+    if (state) writeFileSync(path.join(dir, 'e2e-logs', `state-${name}.json`), JSON.stringify({ name, owner: 'example-account', project: 1 }));
   };
   const has = (rel) => existsSync(path.join(dir, rel));
   return { dir, attempt, has, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-async function runCleanup(box, w, argv, { answer = 'n', isTTY = true, isAlive = () => false } = {}) {
+async function runCleanup(box, w, argv, { answer = 'n', isTTY = true, isAlive = () => false, env = { HEROES_E2E_ACCOUNT: 'example-account' } } = {}) {
   const out = [];
   const asked = [];
   const code = await cleanupMain({
-    argv, run: w.run, cwd: box.dir, now: NOW, isTTY, isAlive, env: {}, say: (line) => out.push(line),
+    argv, run: w.run, cwd: box.dir, now: NOW, isTTY, isAlive, env, say: (line) => out.push(line),
     ask: async (prompt) => { asked.push(prompt); return answer; }, retry: { sleep: () => {}, log: () => {} },
   });
   return { code, out: out.join('\n'), asked };
@@ -90,7 +90,9 @@ test('only the exact generated name pattern matches', () => {
 test('parseCleanupArgs validates switches, --only names and durations', () => {
   const options = parseCleanupArgs(['--dry-run', '--yes', '--only', `${A},${B}`, '--older-than', '2d', '--remote-only']);
   assert.deepEqual([options.dryRun, options.yes, options.only, options.olderThan, options.remoteOnly], [true, true, [A, B], 172_800_000, true]);
-  assert.equal(parseCleanupArgs([]).account, 'Frickeldave');
+  assert.equal(parseCleanupArgs([], {}).account, null);
+  assert.equal(parseCleanupArgs([], { HEROES_E2E_ACCOUNT: ' example-account ' }).account, 'example-account');
+  assert.equal(parseCleanupArgs(['--account', 'other-account'], { HEROES_E2E_ACCOUNT: 'example-account' }).account, 'other-account');
   assert.throws(() => parseCleanupArgs(['--only', 'squad-heroes']), UsageError);
   assert.throws(() => parseCleanupArgs(['--local-only', '--remote-only']), UsageError);
   assert.throws(() => parseCleanupArgs(['--older-than', 'soon']), UsageError);
@@ -111,8 +113,8 @@ test('discovers attempts from logs, work dirs, repos, Projects and tmux, and ign
     });
     const { code, out } = await runCleanup(box, w, ['--dry-run']);
     assert.equal(code, 0, out);
-    for (const expected of [A, B, `Repository Frickeldave/${A}`, `Repository Frickeldave/${B}`, 'Project #11', 'Project #12', 'tmux-Session IS1', `e2e-work/${A}`, `e2e-logs/state-${A}.json`]) assert.ok(out.includes(expected), expected);
-    for (const unexpected of ['squad-heroes-snake', 'IS329', 'debug', 'other-dir', 'someone-else', `${A}-real`, 'Repository Frickeldave/squad-heroes ']) assert.ok(!out.includes(unexpected), unexpected);
+    for (const expected of [A, B, `Repository example-account/${A}`, `Repository example-account/${B}`, 'Project #11', 'Project #12', 'tmux-Session IS1', `e2e-work/${A}`, `e2e-logs/state-${A}.json`]) assert.ok(out.includes(expected), expected);
+    for (const unexpected of ['squad-heroes-snake', 'IS329', 'debug', 'other-dir', 'someone-else', `${A}-real`, 'Repository example-account/squad-heroes ']) assert.ok(!out.includes(unexpected), unexpected);
     assert.doesNotMatch(out, new RegExp(`${OLD}`, 'u'));
   } finally { box.done(); }
 });
@@ -159,7 +161,7 @@ test('the confirmation defaults to No and without TTY --yes is required', async 
     assert.deepEqual(w.deleted, []);
     const yes = await runCleanup(box, w, [], { answer: 'j' });
     assert.equal(yes.code, 0, yes.out);
-    assert.ok(w.deleted.includes(`repo:Frickeldave/${A}`));
+    assert.ok(w.deleted.includes(`repo:example-account/${A}`));
   } finally { box.done(); }
 });
 
@@ -171,7 +173,7 @@ test('--yes removes everything remote and local, and a second run finds nothing'
     const w = world({ repos: [...attemptRepos, { name: 'squad-heroes' }], projects: attemptProjects, sessions: [{ name: 'IS1', path: path.join(box.dir, 'e2e-work', B) }] });
     const first = await runCleanup(box, w, ['--yes']);
     assert.equal(first.code, 0, first.out);
-    assert.deepEqual(w.deleted.sort(), [`project:11`, `project:12`, `repo:Frickeldave/${A}`, `repo:Frickeldave/${B}`, 'tmux:=IS1'].sort());
+    assert.deepEqual(w.deleted.sort(), [`project:11`, `project:12`, `repo:example-account/${A}`, `repo:example-account/${B}`, 'tmux:=IS1'].sort());
     assert.deepEqual(w.repos.map((repo) => repo.name), ['squad-heroes']);
     for (const name of [A, B]) assert.ok(!box.has(`e2e-work/${name}`) && !box.has(`e2e-logs/${name}.log`) && !box.has(`e2e-logs/state-${name}.json`));
     const before = w.deleted.length;
@@ -186,7 +188,7 @@ test('things that vanish between listing and deleting count as already gone, not
   const box = sandbox();
   try {
     box.attempt(A, { workdir: false });
-    const w = world({ repos: [{ name: A }], goneOnDelete: new Set([`Frickeldave/${A}`]) });
+    const w = world({ repos: [{ name: A }], goneOnDelete: new Set([`example-account/${A}`]) });
     w.repos = [{ name: A }];
     const run = w.run;
     w.run = (command, args) => { // the repo disappears right when the delete is attempted
@@ -205,11 +207,11 @@ test('a failing step does not stop the others, keeps that attempt\'s logs and ex
   try {
     box.attempt(A);
     box.attempt(B);
-    const w = world({ repos: attemptRepos, projects: attemptProjects, failRepoDelete: new Set([`Frickeldave/${A}`]) });
+    const w = world({ repos: attemptRepos, projects: attemptProjects, failRepoDelete: new Set([`example-account/${A}`]) });
     const { code, out } = await runCleanup(box, w, ['--yes']);
     assert.equal(code, 1);
     assert.match(out, /1 fehlgeschlagen/u);
-    assert.ok(w.deleted.includes(`repo:Frickeldave/${B}`) && w.deleted.includes('project:11'));
+    assert.ok(w.deleted.includes(`repo:example-account/${B}`) && w.deleted.includes('project:11'));
     assert.ok(box.has(`e2e-logs/state-${A}.json`) && !box.has(`e2e-work/${A}`));
     assert.ok(!box.has(`e2e-logs/state-${B}.json`));
   } finally { box.done(); }
@@ -226,7 +228,7 @@ test('a running attempt (live lock) is skipped, a stale lock is removed with the
     const { code, out } = await runCleanup(box, w, ['--yes', '--remote-only'], { isAlive: (pid) => pid === 4242 });
     assert.equal(code, 0, out);
     assert.match(out, new RegExp(`Übersprungen: ${A} \\(läuft noch \\(PID 4242\\)\\)`, 'u'));
-    assert.deepEqual(w.deleted.sort(), ['project:12', `repo:Frickeldave/${B}`].sort());
+    assert.deepEqual(w.deleted.sort(), ['project:12', `repo:example-account/${B}`].sort());
     const local = await runCleanup(box, w, ['--yes', '--local-only'], { isAlive: (pid) => pid === 4242 });
     assert.equal(local.code, 0);
     assert.ok(box.has(`e2e-work/${A}`) && box.has(`e2e-logs/lock-${A}.json`));
@@ -243,11 +245,11 @@ test('--only and --older-than narrow the plan', async () => {
     const w = world({ repos: [...attemptRepos, { name: OLD }], projects: attemptProjects });
     const only = await runCleanup(box, w, ['--yes', '--only', B]);
     assert.equal(only.code, 0);
-    assert.deepEqual(w.deleted.sort(), ['project:12', `repo:Frickeldave/${B}`].sort());
+    assert.deepEqual(w.deleted.sort(), ['project:12', `repo:example-account/${B}`].sort());
     assert.ok(box.has(`e2e-work/${A}`) && box.has(`e2e-work/${OLD}`) && !box.has(`e2e-work/${B}`));
     const older = await runCleanup(box, w, ['--yes', '--older-than', '12h']);
     assert.equal(older.code, 0);
-    assert.ok(w.deleted.includes(`repo:Frickeldave/${OLD}`) && !w.deleted.includes(`repo:Frickeldave/${A}`));
+    assert.ok(w.deleted.includes(`repo:example-account/${OLD}`) && !w.deleted.includes(`repo:example-account/${A}`));
     assert.ok(box.has(`e2e-work/${A}`) && !box.has(`e2e-work/${OLD}`));
   } finally { box.done(); }
 });
@@ -255,7 +257,7 @@ test('--only and --older-than narrow the plan', async () => {
 test('a wrong active account needs consent, is switched for the run and restored afterwards', async () => {
   const box = sandbox();
   try {
-    const w = world({ active: 'david', repos: attemptRepos, projects: attemptProjects });
+    const w = world({ active: 'example-user', repos: attemptRepos, projects: attemptProjects });
     const refused = await runCleanup(box, w, ['--yes'], { isTTY: false });
     assert.equal(refused.code, 2);
     assert.deepEqual([w.deleted, w.switches], [[], []]);
@@ -264,10 +266,10 @@ test('a wrong active account needs consent, is switched for the run and restored
     assert.deepEqual(w.switches, []);
     const run = await runCleanup(box, w, ['--yes', '--switch-account']);
     assert.equal(run.code, 0, run.out);
-    assert.deepEqual(w.switches, ['Frickeldave', 'david']);
-    assert.equal(w.active, 'david');
+    assert.deepEqual(w.switches, ['example-account', 'example-user']);
+    assert.equal(w.active, 'example-user');
     assert.equal(w.deleted.length, 4);
-    assert.match(run.out, /wiederhergestellt: david/u);
+    assert.match(run.out, /wiederhergestellt: example-user/u);
   } finally { box.done(); }
 });
 
@@ -319,5 +321,19 @@ test('the run lock records the pid, is removed again and pidAlive tells live fro
     removeLock(logDir, A);
     assert.equal(box.has(`e2e-logs/lock-${A}.json`), false);
     removeLock(logDir, A);
+  } finally { box.done(); }
+});
+
+test('cleanup without --account and HEROES_E2E_ACCOUNT stops before any gh call, unless it is local only', async () => {
+  const box = sandbox();
+  try {
+    const w = world({ repos: [{ name: A }] });
+    const remote = await runCleanup(box, w, ['--dry-run'], { env: {} });
+    assert.equal(remote.code, 64);
+    assert.equal(w.calls.length, 0);
+    box.attempt(A, { log: true });
+    const local = await runCleanup(box, w, ['--dry-run', '--local-only'], { env: {} });
+    assert.equal(local.code, 0);
+    assert.ok(!w.calls.some((call) => call.startsWith('gh ')), w.calls.join('\n'));
   } finally { box.done(); }
 });

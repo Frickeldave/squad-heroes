@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {
-  baseBranchOf, composeFlowPrompt, fetchIssueForPrompt, launchFlow, loadConfig, parseFlowOptions, printHelp,
+  baseBranchOf, composeFlowPrompt, fetchIssueForPrompt, flowPreflight, launchFlow, loadConfig, parseFlowOptions, printHelp,
   requireSquad2, resolveModel, runFlow, verifyAuth,
 } from './heroes-flow-shared.mjs';
 import { currentLogin, defaultGh, ensureProjectWriteAccess, setSoleAssignee, swapGoYesForNeedsResearch, validateReqEngStartGate, writeIssueStatus } from './heroes-flow-gates.mjs';
@@ -14,6 +14,7 @@ await runFlow(async () => {
   if (!issue) throw new Error('start-reqeng requires IS<n>.');
   requireSquad2();
   const config = loadConfig();
+  flowPreflight(config, options);
   verifyAuth(config.repository);
   const base = baseBranchOf(config);
   const model = await resolveModel('reqeng', options);

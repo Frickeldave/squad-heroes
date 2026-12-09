@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, chmodSync, readFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { applyPlan, buildInstallPlan } from '../src/installer.mjs';
@@ -236,7 +236,7 @@ if (args[0] === 'auth') {
 } else if (text.includes('repositoryOwner')) {
   console.log(JSON.stringify({ data: { repositoryOwner: {
     id: kind === 'organization' ? 'O_OWNER' : 'U_OWNER',
-    login: 'frickeldave-test',
+    login: 'example-test',
     __typename: kind === 'organization' ? 'Organization' : 'User',
   } } }));
 } else if (text.includes('projectV2(number:')) {
@@ -256,7 +256,7 @@ if (args[0] === 'auth') {
       path: kind === 'auth-error' ? [branch] : [opposite],
       message: kind === 'auth-error'
         ? 'Bad credentials'
-        : \`Could not resolve to a \${oppositeName} with the login of frickeldave-test.\`,
+        : \`Could not resolve to a \${oppositeName} with the login of example-test.\`,
     }],
   };
   console.log(JSON.stringify(payload));
@@ -283,7 +283,7 @@ if (args[0] === 'auth') {
           GH_PROJECT_TOKEN: 'project-only-token',
           HEROES_CHECK_ONLY: 'true',
           HEROES_CONFIGURE_PROJECT: 'true',
-          HEROES_PROJECT_OWNER: 'frickeldave-test',
+          HEROES_PROJECT_OWNER: 'example-test',
           HEROES_PROJECT_NUMBER: '3',
         },
       });
@@ -324,6 +324,95 @@ test('badge generator changes only the single managed marker and check is read-o
   }
 });
 
+const badgeEnv = (extra = {}) => {
+  const env = { ...process.env, ...extra };
+  for (const key of ['GITHUB_REPOSITORY', 'GITHUB_SERVER_URL', 'GH_HOST']) if (!(key in extra)) delete env[key];
+  return env;
+};
+const git = (root, ...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+
+test('badge remotes: https and ssh formats, invalid URLs, and GITHUB_REPOSITORY before the remote', async () => {
+  const { parseRemoteUrl, resolveRepository } = await import(path.resolve(product, '.squad/heroes/companion/scripts/update-badges.mjs'));
+  const expected = { host: 'github.com', owner: 'octo', repo: 'app' };
+  for (const url of ['https://github.com/octo/app.git', 'https://github.com/octo/app', 'https://token@github.com/octo/app/',
+    'git@github.com:octo/app.git', 'ssh://git@github.com/octo/app.git', 'ssh://git@github.com:22/octo/app']) {
+    assert.deepEqual(parseRemoteUrl(`${url}\n`), expected, url);
+  }
+  assert.deepEqual(parseRemoteUrl('git@ghe.example.com:team/svc.git'), { host: 'ghe.example.com', owner: 'team', repo: 'svc' });
+  for (const url of ['', 'not a url', 'https://github.com/only-owner', 'git@github.com:/abs/path', 'file:///tmp/repo']) {
+    assert.equal(parseRemoteUrl(url), null, url);
+  }
+  assert.deepEqual(resolveRepository({ env: { GITHUB_REPOSITORY: 'ci/repo', GITHUB_SERVER_URL: 'https://acme.ghe.com' }, remoteUrl: 'git@github.com:octo/app.git' }),
+    { host: 'acme.ghe.com', owner: 'ci', repo: 'repo' });
+  assert.deepEqual(resolveRepository({ env: {}, remoteUrl: 'git@github.com:octo/app.git', config: { repository: 'cfg/x' } }), expected);
+  assert.deepEqual(resolveRepository({ env: {}, remoteUrl: '', config: { repository: 'cfg/x' } }), { host: 'github.com', owner: 'cfg', repo: 'x' });
+  assert.equal(resolveRepository({ env: {}, remoteUrl: '' }), null);
+});
+
+test('badge block keeps the Heroes installer markers, adds remote and configured badges, and survives a reinstall', () => {
+  const root = installed();
+  try {
+    git(root, 'init', '-q');
+    git(root, 'remote', 'add', 'origin', 'git@github.com:owner/repository.git');
+    const state = JSON.parse(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'));
+    state.badges = { pullRequests: false, custom: [{ label: 'License', image: 'https://img.shields.io/badge/license-MIT-green', link: 'LICENSE' }] };
+    write(root, '.squad/heroes.json', `${JSON.stringify(state, null, 2)}\n`);
+    const result = spawnSync(process.execPath, ['scripts/update-badges.mjs'], { cwd: root, env: badgeEnv(), encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const readme = readFileSync(path.join(root, 'README.md'), 'utf8');
+    const block = readme.slice(readme.indexOf('<!-- BEGIN GENERATED BADGES -->'), readme.indexOf('<!-- END GENERATED BADGES -->'));
+    assert.match(block, /<!-- squad-heroes:readme-badges:begin -->\n[^\n]*\n<!-- squad-heroes:readme-badges:end -->\n\[!\[Version\]/u);
+    assert.match(block, /\[!\[heroes-ci\]\(https:\/\/github\.com\/owner\/repository\/actions\/workflows\/heroes-ci\.yml\/badge\.svg\)\]/u);
+    assert.match(block, /img\.shields\.io\/github\/issues\/owner\/repository/u);
+    assert.match(block, /img\.shields\.io\/github\/v\/release\/owner\/repository/u);
+    assert.doesNotMatch(block, /issues-pr/u);
+    assert.match(block, /\[!\[License\]\(https:\/\/img\.shields\.io\/badge\/license-MIT-green\)\]\(LICENSE\)/u);
+    // The installer still finds its section and leaves the generated badges alone.
+    const rerun = buildInstallPlan(root, options, injected);
+    assert.equal(rerun.conflicts.length, 0);
+    applyPlan(root, rerun, {}, injected);
+    assert.equal(readFileSync(path.join(root, 'README.md'), 'utf8'), readme);
+    // Enterprise host: only the native workflow badge, no shields.io badges.
+    const ghe = spawnSync(process.execPath, ['scripts/update-badges.mjs'], {
+      cwd: root, env: badgeEnv({ GITHUB_REPOSITORY: 'team/svc', GITHUB_SERVER_URL: 'https://acme.ghe.com' }), encoding: 'utf8',
+    });
+    assert.equal(ghe.status, 0, ghe.stderr);
+    const enterprise = readFileSync(path.join(root, 'README.md'), 'utf8');
+    assert.match(enterprise, /https:\/\/acme\.ghe\.com\/team\/svc\/actions\/workflows\/heroes-ci\.yml\/badge\.svg/u);
+    assert.doesNotMatch(enterprise, /img\.shields\.io\/github/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('badge --precommit writes and stages README.md only on drift; --check keeps the exit code', () => {
+  const root = installed();
+  try {
+    git(root, 'init', '-q');
+    const run = (...args) => spawnSync(process.execPath, ['scripts/update-badges.mjs', ...args], { cwd: root, env: badgeEnv(), encoding: 'utf8' });
+    const drift = run('--check');
+    assert.equal(drift.status, 1);
+    assert.equal(git(root, 'diff', '--cached', '--name-only').stdout, '');
+    const first = run('--precommit');
+    assert.equal(first.status, 0, first.stderr);
+    assert.equal(git(root, 'diff', '--cached', '--name-only').stdout.trim(), 'README.md');
+    git(root, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'badges', '--', 'README.md');
+    const before = readFileSync(path.join(root, 'README.md'), 'utf8');
+    const second = run('--precommit');
+    assert.equal(second.status, 0, second.stderr);
+    assert.equal(git(root, 'diff', '--cached', '--name-only').stdout, '');
+    assert.equal(readFileSync(path.join(root, 'README.md'), 'utf8'), before);
+    assert.equal(run('--check').status, 0);
+    assert.equal(run('--check', '--precommit').status, 1);
+    write(root, 'README.md', '# No block\n');
+    const missing = run('--precommit');
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /exactly one managed badge block/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
 test('release gate enforces exactly one label and validates a greater positive version', () => {
   const root = installed();
   try {
@@ -354,49 +443,225 @@ test('release gate enforces exactly one label and validates a greater positive v
       encoding: 'utf8',
     });
 
-    test('configure script validates opt-in Project schema and creates only missing fields', () => {
-      const root = installed();
-      try {
-        const gh = path.join(root, 'bin/gh');
-        const log = path.join(root, 'gh.log');
-        write(root, 'bin/gh', `#!/bin/sh
-    case "$*" in
-          *"auth status"*) printf '%s\n' "- Token scopes: 'project'" ;;
-          *"repositoryOwner"*) printf '%s\n' '{"data":{"repositoryOwner":{"id":"O1","login":"owner","__typename":"Organization"}}}' ;;
-          *"api graphql"*) printf '%s\n' '{"data":{"organization":{"projectV2":{"id":"P1","number":7,"viewerCanUpdate":true}}}}' ;;
-      *"label list"*) printf '[]\\n' ;;
-      *"project field-list"*) printf '{"fields":[]}\\n' ;;
-      *"project view"*) printf '{"id":"P1"}\\n' ;;
-      *) printf '%s|%s\\n' "$*" "$GH_TOKEN" >> "$GH_LOG" ;;
-    esac
-    `);
-        chmodSync(gh, 0o755);
-        const env = {
-          ...process.env,
-          PATH: `${path.dirname(gh)}:${process.env.PATH}`,
-          GH_LOG: log,
-          GH_REPOSITORY_TOKEN: 'repository-token',
-          GH_PROJECT_TOKEN: 'project-only-token',
-          HEROES_CONFIGURE_PROJECT: 'true',
-          HEROES_PROJECT_OWNER: 'owner',
-          HEROES_PROJECT_NUMBER: '7',
-        };
-        const result = spawnSync(process.execPath, ['scripts/heroes-configure.mjs'], {
-          cwd: root,
-          env,
-          encoding: 'utf8',
-        });
-        assert.equal(result.status, 0, result.stderr);
-        const writes = readFileSync(log, 'utf8');
-        assert.match(writes, /project field-create 7/u);
-        assert.match(writes, /--single-select-options Backlog,Needs Research,Ready to Implement,In Progress,In Review,Blocked,Done,Cancelled/u);
-        assert.match(writes, /project field-create[^|]*\|project-only-token/u);
-      } finally {
-        cleanup(root);
-      }
-    });
     assert.notEqual(failed.status, 0);
     assert.match(failed.stderr, /exactly one/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('configure script validates opt-in Project schema and creates only missing fields', () => {
+  const root = installed();
+  try {
+    const gh = path.join(root, 'bin/gh');
+    const log = path.join(root, 'gh.log');
+    write(root, 'bin/gh', `#!/bin/sh
+case "$*" in
+      *"auth status"*) printf '%s\n' "- Token scopes: 'project'" ;;
+      *"repositoryOwner"*) printf '%s\n' '{"data":{"repositoryOwner":{"id":"O1","login":"owner","__typename":"Organization"}}}' ;;
+      *"api graphql"*) printf '%s\n' '{"data":{"organization":{"projectV2":{"id":"P1","number":7,"viewerCanUpdate":true}}}}' ;;
+  *"label list"*) printf '[]\\n' ;;
+  *"project field-list"*) printf '{"fields":[]}\\n' ;;
+  *"project view"*) printf '{"id":"P1"}\\n' ;;
+  *) printf '%s|%s\\n' "$*" "$GH_TOKEN" >> "$GH_LOG" ;;
+esac
+`);
+    chmodSync(gh, 0o755);
+    const env = {
+      ...process.env,
+      PATH: `${path.dirname(gh)}:${process.env.PATH}`,
+      GH_LOG: log,
+      GH_REPOSITORY_TOKEN: 'repository-token',
+      GH_PROJECT_TOKEN: 'project-only-token',
+      HEROES_CONFIGURE_PROJECT: 'true',
+      HEROES_PROJECT_OWNER: 'owner',
+      HEROES_PROJECT_NUMBER: '7',
+    };
+    const result = spawnSync(process.execPath, ['scripts/heroes-configure.mjs'], {
+      cwd: root,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const writes = readFileSync(log, 'utf8');
+    assert.match(writes, /project field-create 7/u);
+    assert.match(writes, /--single-select-options Backlog,Needs Research,Ready to Implement,In Progress,In Review,Blocked,Done,Cancelled/u);
+    assert.match(writes, /project field-create[^|]*\|project-only-token/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+function writeJson(root, file, value) {
+  write(root, file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function setWorkspaces(root, workspaces, version = '1.1.0') {
+  const file = path.join(root, 'package.json');
+  writeJson(root, 'package.json', { ...JSON.parse(readFileSync(file, 'utf8')), version, workspaces });
+}
+
+function releaseGate(root, releases, extra = {}) {
+  const bin = path.join(root, 'bin');
+  write(root, 'bin/gh', `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify([releases.map((tag_name) => ({ tag_name }))])}'\n`);
+  chmodSync(path.join(bin, 'gh'), 0o755);
+  return spawnSync(process.execPath, ['scripts/check-release-label.mjs'], {
+    cwd: root,
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      PR_LABELS: 'release:yes',
+      GITHUB_REPOSITORY: 'owner/repository',
+      RELEASE_TAG_PREFIX: 'v',
+      ...extra,
+    },
+    encoding: 'utf8',
+  });
+}
+
+function workspaceTree(root, version = '1.1.0') {
+  for (const dir of ['apps/web', 'apps/api', 'packages/ui', 'tools/cli']) {
+    writeJson(root, `${dir}/package.json`, { name: dir.replace('/', '-'), version });
+  }
+  write(root, 'apps/notes/README.md', 'no package here\n');
+  writeJson(root, 'apps/.cache/package.json', { name: 'hidden', version: '0.0.1' });
+}
+
+const noStackTrace = /^\s+at /mu;
+
+test('release gate resolves workspace globs and explicit paths and reports every deviating package', () => {
+  const root = installed();
+  try {
+    setWorkspaces(root, ['apps/*', 'packages/*', 'tools/cli']);
+    workspaceTree(root);
+    const passed = releaseGate(root, ['v1.0.0']);
+    assert.equal(passed.status, 0, passed.stderr);
+    assert.match(passed.stdout, /5 package file\(s\)/u);
+
+    writeJson(root, 'apps/api/package.json', { name: 'apps-api', version: '0.9.0' });
+    writeJson(root, 'tools/cli/package.json', { name: 'tools-cli', version: '0.8.0' });
+    const failed = releaseGate(root, ['v1.0.0']);
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.stderr, /apps\/api\/package\.json version 0\.9\.0 differs from root 1\.1\.0/u);
+    assert.match(failed.stderr, /tools\/cli\/package\.json version 0\.8\.0 differs from root 1\.1\.0/u);
+    assert.doesNotMatch(failed.stderr, /apps\/web|packages\/ui|apps\/\.cache/u);
+    assert.doesNotMatch(failed.stderr, noStackTrace);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('release gate reads workspaces.packages and warns about patterns or paths without a package', () => {
+  const root = installed();
+  try {
+    setWorkspaces(root, { packages: ['apps/*', 'empty/*', 'missing/pkg'] });
+    workspaceTree(root);
+    const result = releaseGate(root, []);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /3 package file\(s\)/u);
+    assert.match(result.stderr, /workspace pattern "empty\/\*" matches no package/u);
+    assert.match(result.stderr, /workspace "missing\/pkg" has no package\.json/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+for (const [pattern, reason] of [['apps/**', /"\*\*"/u], ['!apps/legacy', /negated/u]]) {
+  test(`release gate and versionbump reject workspace pattern ${pattern} with a clear message`, () => {
+    const root = installed();
+    try {
+      setWorkspaces(root, ['apps/*', pattern]);
+      workspaceTree(root);
+      for (const result of [
+        releaseGate(root, []),
+        spawnSync(process.execPath, ['scripts/versionbump.mjs', '2.0.0'], {
+          cwd: root, env: { ...process.env, SKIP_LOCKFILE: 'true' }, encoding: 'utf8',
+        }),
+      ]) {
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, new RegExp(`error: workspace pattern "${pattern.replaceAll('*', '\\*')}"`, 'u'));
+        assert.match(result.stderr, reason);
+        assert.doesNotMatch(result.stderr, noStackTrace);
+      }
+      assert.equal(JSON.parse(readFileSync(path.join(root, 'apps/web/package.json'), 'utf8')).version, '1.1.0');
+    } finally {
+      cleanup(root);
+    }
+  });
+}
+
+test('release:yes must exceed the highest release with the tag prefix, not just any release', () => {
+  const root = installed();
+  try {
+    const releases = ['dev-v1.0.0', 'dev-v2.0.0', 'v9.0.0', 'dev-vnext'];
+    const prefix = { RELEASE_TAG_PREFIX: 'dev-v' };
+    for (const [version, ok] of [['1.5.0', false], ['2.0.0', false], ['0.9.0', false], ['2.0.1', true], ['3.0.0', true]]) {
+      setWorkspaces(root, [], version);
+      const result = releaseGate(root, releases, prefix);
+      assert.equal(result.status === 0, ok, `${version}: ${result.stderr}`);
+      if (!ok) assert.match(result.stderr, /must exceed the highest release dev-v2\.0\.0/u);
+    }
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('release:no requires merge-base version equality for root and every resolved workspace', () => {
+  const root = installed();
+  try {
+    const git = (...args) => {
+      const result = spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], { cwd: root, encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.trim();
+    };
+    setWorkspaces(root, ['apps/*', 'packages/*']);
+    workspaceTree(root);
+    writeJson(root, 'packages/ui/package.json', { name: 'packages-ui', version: '1.0.0' });
+    git('init', '--quiet');
+    git('add', '-A');
+    git('commit', '--quiet', '-m', 'base');
+    const base = git('rev-parse', 'HEAD');
+    const env = { PR_LABELS: 'release:no', GITHUB_BASE_SHA: base };
+
+    writeJson(root, 'packages/ui/package.json', { name: 'packages-ui', version: '1.1.0' });
+    writeJson(root, 'packages/new/package.json', { name: 'packages-new', version: '1.1.0' });
+    git('add', '-A');
+    git('commit', '--quiet', '-m', 'bump only a workspace');
+    const failed = releaseGate(root, [], env);
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.stderr, /release:no requires exact version equality with the merge base/u);
+    assert.match(failed.stderr, /packages\/ui\/package\.json version 1\.1\.0 differs from merge base 1\.0\.0/u);
+    assert.doesNotMatch(failed.stderr, /packages\/new|apps\/web/u);
+
+    git('reset', '--quiet', '--hard', base);
+    writeJson(root, 'packages/new/package.json', { name: 'packages-new', version: '1.1.0' });
+    setWorkspaces(root, ['apps/*', 'packages/new']);
+    git('add', '-A');
+    git('commit', '--quiet', '-m', 'add a workspace without version change');
+    const passed = releaseGate(root, [], env);
+    assert.equal(passed.status, 0, passed.stderr);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('versionbump updates root and every resolved workspace including workspaces.packages and explicit paths', () => {
+  const root = installed();
+  try {
+    setWorkspaces(root, { packages: ['apps/*', 'packages/*', 'tools/cli', 'empty/*', 'missing/pkg'] });
+    workspaceTree(root);
+    const result = spawnSync(process.execPath, ['scripts/versionbump.mjs', '2.3.4'], {
+      cwd: root, env: { ...process.env, SKIP_LOCKFILE: 'true' }, encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Updated 5 package file\(s\) to 2\.3\.4/u);
+    assert.match(result.stderr, /"empty\/\*" matches no package/u);
+    assert.match(result.stderr, /"missing\/pkg" has no package\.json/u);
+    for (const file of ['package.json', 'apps/web/package.json', 'apps/api/package.json', 'packages/ui/package.json', 'tools/cli/package.json']) {
+      assert.equal(JSON.parse(readFileSync(path.join(root, file), 'utf8')).version, '2.3.4', file);
+    }
+    assert.equal(JSON.parse(readFileSync(path.join(root, 'apps/.cache/package.json'), 'utf8')).version, '0.0.1');
+    assert.equal(readFileSync(path.join(root, 'apps/notes/README.md'), 'utf8'), 'no package here\n');
   } finally {
     cleanup(root);
   }
@@ -634,7 +899,7 @@ test('organization projects_v2_item payloads (direct or forwarded as client_payl
     action: 'edited',
     projects_v2_item: { node_id: 'PVTI_1', content_node_id: 'I_1', content_type: 'Issue', ...item },
     changes: { field_value: { field_name: 'Status', project_number: 7, from: { name: 'Backlog' }, to: { name: 'Needs Research' }, ...change } },
-    sender: { login: 'david', type: 'User' },
+    sender: { login: 'example-user', type: 'User' },
     ...extra,
   });
   assert.deepEqual(parseProjectItemEvent(payload(), { projectNumber: '7' }), { relevant: true, from: 'Backlog', to: 'Needs Research', contentNodeId: 'I_1' });
@@ -707,6 +972,50 @@ esac
   }
 });
 
+test('configure script aligns colour and description of drifted Heroes labels only, and only reports with check_only', () => {
+  const root = installed();
+  try {
+    write(root, '.squad/team.md', ['| Name | Role |', '| --- | --- |', '| Nick | DevOps |', ''].join('\n'));
+    write(root, 'bin/gh', `#!/bin/sh
+case "$*" in
+  *"label list"*) cat "$LABELS_JSON" ;;
+  *"label create"*|*"label edit"*) printf '%s\\n' "$*" >> "$GH_LOG" ;;
+esac
+`);
+    chmodSync(path.join(root, 'bin/gh'), 0o755);
+    const definitions = JSON.parse(spawnSync(process.execPath, ['--input-type=module', '-e',
+      "import { heroesLabels } from './scripts/heroes-labels.mjs'; console.log(JSON.stringify(heroesLabels(['nick'])));"],
+    { cwd: root, encoding: 'utf8' }).stdout);
+    const labels = definitions.map((label) => (label.name === 'go:needs-research'
+      ? { ...label, color: 'd73a4a', description: 'Needs investigation' }
+      : label));
+    labels.push({ name: 'go:done', color: '8b949e', description: 'Done' });
+    write(root, 'labels.json', JSON.stringify(labels));
+    const log = path.join(root, 'gh.log');
+    const env = {
+      ...process.env,
+      PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
+      GH_LOG: log,
+      LABELS_JSON: path.join(root, 'labels.json'),
+      GH_REPOSITORY_TOKEN: 'repository-token',
+    };
+    const check = spawnSync(process.execPath, ['scripts/heroes-configure.mjs'], {
+      cwd: root, encoding: 'utf8', env: { ...env, HEROES_CHECK_ONLY: 'true' },
+    });
+    assert.equal(check.status, 0, check.stderr);
+    assert.match(check.stdout, /would update label go:needs-research \(color d73a4a -> fbca04, description\)/u);
+    assert.equal(existsSync(log), false);
+
+    const result = spawnSync(process.execPath, ['scripts/heroes-configure.mjs'], { cwd: root, encoding: 'utf8', env });
+    assert.equal(result.status, 0, result.stderr);
+    const calls = readFileSync(log, 'utf8').split('\n').filter(Boolean);
+    assert.deepEqual(calls.map((line) => line.split(' ').slice(0, 3).join(' ')), ['label edit go:needs-research']);
+    assert.match(calls[0], /--color fbca04 --description ReqEng is clarifying/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
 test('configure script keeps creating labels when one fails and then exits non-zero naming it (release:* must not be skipped)', () => {
   const root = installed();
   try {
@@ -755,4 +1064,189 @@ test('heroes-issue-defaults adds go:no only to an issue without any go:* label',
   assert.equal(missingGoLabel([]), true);
   assert.equal(missingGoLabel(['squad', 'bug']), true);
   for (const label of ['go:no', 'go:needs-research', 'go:yes']) assert.equal(missingGoLabel(['squad', label]), false);
+});
+
+test('heroes-issue-defaults adds only configured default labels whose scope the issue lacks', async () => {
+  const { missingDefaultLabels } = await import(new URL('../.squad/heroes/companion/scripts/heroes-issue-defaults.mjs', import.meta.url).href);
+  const defaults = ['priority:p1', 'type:feature', 'triage'];
+  assert.deepEqual(missingDefaultLabels(defaults, []), defaults);
+  assert.deepEqual(missingDefaultLabels(defaults, ['Priority:P2', 'go:no']), ['type:feature', 'triage']);
+  assert.deepEqual(missingDefaultLabels(defaults, ['type:bug', 'Triage', 'priority:p1']), []);
+  assert.deepEqual(missingDefaultLabels(defaults, ['triage-later', 'typed']), defaults);
+  assert.deepEqual(missingDefaultLabels(undefined, ['x']), []);
+});
+
+const modelsModule = () => import(path.resolve(product, '.squad/heroes/companion/scripts/heroes-models.mjs'));
+const MODEL_LIST = [
+  'claude-opus-5.5', 'claude-opus-6', 'claude-opus-4.10', 'claude-opus-6-fast', 'claude-sonnet-5.5',
+  'gpt-5', 'gpt-5.4', 'gpt-55', 'gpt-5-mini', 'gpt-5.3-codex', 'gpt-6.1-terra', 'mai-code-2',
+];
+
+test('family:<prefix> matches only at a "-" boundary directly followed by a numeric version', async () => {
+  const { familyMembers, resolveFamily } = await modelsModule();
+  assert.equal(resolveFamily('claude-opus', MODEL_LIST), 'claude-opus-6');
+  assert.deepEqual(familyMembers('claude-opus', MODEL_LIST), ['claude-opus-5.5', 'claude-opus-6', 'claude-opus-4.10']);
+  // Suffix variants after the version are not part of the family.
+  assert.deepEqual(familyMembers('gpt', MODEL_LIST), ['gpt-5', 'gpt-5.4', 'gpt-55']);
+  assert.equal(resolveFamily('gpt', MODEL_LIST), 'gpt-55');
+  // Segment boundary: family:gpt-5 never matches gpt-55.
+  assert.deepEqual(familyMembers('gpt-5', MODEL_LIST), ['gpt-5', 'gpt-5.4']);
+  assert.equal(resolveFamily('gpt-5', MODEL_LIST), 'gpt-5.4');
+  // Numeric, not lexical comparison: 4.10 > 4.9.
+  assert.equal(resolveFamily('claude-opus', ['claude-opus-4.9', 'claude-opus-4.10']), 'claude-opus-4.10');
+  assert.equal(resolveFamily('claude', MODEL_LIST), null);
+  assert.equal(resolveFamily('gpt-6.1', MODEL_LIST), null);
+});
+
+test('family resolution falls back from the model list to the cache, then the configured model, else fails', async () => {
+  const { MODEL_CACHE_FILE, resolveModelSpec } = await modelsModule();
+  const root = fixture();
+  try {
+    assert.deepEqual(resolveModelSpec('gpt-6.1-terra', { listModels: () => { throw new Error('must not be called'); } }),
+      { model: 'gpt-6.1-terra', source: 'explicit' });
+    assert.throws(() => resolveModelSpec('auto', { root }), /auto/u);
+    assert.throws(() => resolveModelSpec('family:claude-opus', { root, listModels: () => null }), /cannot be resolved/u);
+    assert.deepEqual(resolveModelSpec('family:claude-opus', { root, listModels: () => null, fallback: 'mai-code-2' }),
+      { model: 'mai-code-2', source: 'configured' });
+    assert.deepEqual(resolveModelSpec('family:claude-opus', { root, listModels: () => MODEL_LIST }),
+      { model: 'claude-opus-6', source: 'catalog' });
+    assert.deepEqual(JSON.parse(readFileSync(path.join(root, MODEL_CACHE_FILE), 'utf8')).models, MODEL_LIST);
+    assert.equal(readFileSync(path.join(root, '.squad/.heroes-cache/.gitignore'), 'utf8'), '*\n');
+    spawnSync('git', ['init', '-q'], { cwd: root });
+    const ignored = spawnSync('git', ['check-ignore', '-q', MODEL_CACHE_FILE], { cwd: root });
+    assert.equal(ignored.status, 0, 'the model cache must be gitignored');
+    // Offline: the cache wins over the configured explicit model.
+    assert.deepEqual(resolveModelSpec('family:claude-opus', { root, listModels: () => { throw new Error('offline'); }, fallback: 'mai-code-2' }),
+      { model: 'claude-opus-6', source: 'cache' });
+    assert.throws(() => resolveModelSpec('family:o9', { root, listModels: () => MODEL_LIST }), /no available model matches family:o9/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('materialized flow resolves --model family:<prefix>, names the result and uses the cache offline', () => {
+  const root = installed();
+  try {
+    const bin = path.join(root, 'bin');
+    write(root, 'bin/gh', '#!/bin/sh\nif [ "$1" = "api" ]; then printf "true\\n"; fi\nexit 0\n');
+    write(root, 'bin/copilot', `#!/bin/sh
+if [ "$1" = "help" ] && [ "$2" = "config" ]; then
+  [ -n "$OFFLINE" ] && exit 1
+  printf '%s\\n' '  \`model\`: model to use' '    - "auto"' '    - "claude-opus-5.5"' '    - "claude-opus-6"' '    - "claude-opus-6-fast"' '  \`theme\`: x'
+  exit 0
+fi
+if [ "$1" = "config" ] && [ "$2" = "model" ] && [ "$3" = "claude-opus-6" ]; then exit 0; fi
+exit 11
+`);
+    chmodSync(path.join(bin, 'gh'), 0o755);
+    chmodSync(path.join(bin, 'copilot'), 0o755);
+    const run = (env = {}) => spawnSync(process.execPath, [
+      '--input-type=module',
+      '--eval',
+      "import { resolveModel } from './scripts/heroes-flow-shared.mjs'; console.log(await resolveModel('work', { model: 'family:claude-opus' }));",
+    ], { cwd: root, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...env }, encoding: 'utf8' });
+    const online = run();
+    assert.equal(online.status, 0, online.stderr);
+    assert.equal(online.stdout.trim(), 'claude-opus-6');
+    assert.match(online.stderr, /Model for work: family:claude-opus -> claude-opus-6 \(Copilot model list\)/u);
+    const offline = run({ OFFLINE: '1' });
+    assert.equal(offline.status, 0, offline.stderr);
+    assert.equal(offline.stdout.trim(), 'claude-opus-6');
+    assert.match(offline.stderr, /-> claude-opus-6 \(cache \.squad\/\.heroes-cache\/models\.json\)/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('installer reports configured model families without writing the cache', async () => {
+  const { resolveModelFamilies } = await import('../src/preflight.mjs');
+  const root = fixture();
+  try {
+    const spawn = (command, args) => (command === 'copilot' && args.join(' ') === 'help config'
+      ? commandResult('  `model`: m\n    - "claude-opus-5.5"\n    - "claude-opus-6"\n  `theme`: x\n')
+      : commandResult());
+    const result = resolveModelFamilies({ reqeng: 'mai-code-2', work: 'family:claude-opus', review: 'family:o9' }, { spawn, cwd: root });
+    assert.deepEqual(result[0], { flow: 'work', spec: 'family:claude-opus', model: 'claude-opus-6', source: 'catalog' });
+    assert.equal(result[1].flow, 'review');
+    assert.match(result[1].error, /no available model matches family:o9/u);
+    assert.equal(existsSync(path.join(root, '.squad/.heroes-cache')), false);
+    // The static fallback menu never resolves a family.
+    const offline = resolveModelFamilies({ work: 'family:claude-sonnet' }, { spawn: () => ({ status: 1, stdout: '' }), cwd: root });
+    assert.match(offline[0].error, /cannot be resolved/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('gh host resolution: GITHUB_SERVER_URL, then GH_HOST, then the origin remote, else github.com; invalid values fail', async () => {
+  const { ghEnv, ghRepo, parseRemoteUrl, resolveGhHost } = await import(path.resolve(product, '.squad/heroes/companion/scripts/heroes-gh-host.mjs'));
+  const remoteUrl = 'git@ghes.example.com:team/app.git';
+  const resolve = (env, url = remoteUrl) => resolveGhHost({ env, remoteUrl: url });
+  assert.deepEqual(resolve({ GITHUB_SERVER_URL: 'https://Acme.GHE.com/', GH_HOST: 'other.example.com' }), { host: 'acme.ghe.com', source: 'GITHUB_SERVER_URL' });
+  assert.deepEqual(resolve({ GH_HOST: 'other.example.com' }), { host: 'other.example.com', source: 'GH_HOST' });
+  assert.deepEqual(resolve({}), { host: 'ghes.example.com', source: 'remote' });
+  assert.deepEqual(resolve({}, 'https://ghes.example.com:8443/team/app.git'), { host: 'ghes.example.com:8443', source: 'remote' });
+  assert.deepEqual(resolve({}, 'ssh://git@ghes.example.com:2222/team/app.git'), { host: 'ghes.example.com', source: 'remote' });
+  assert.deepEqual(resolve({}, 'https://github.com/team/app'), { host: 'github.com', source: 'remote' });
+  // No remote, an unparsable remote or an SSH alias (no dot) keep github.com.
+  for (const url of ['', '/srv/git/app.git', 'git@github-work:team/app.git']) {
+    assert.deepEqual(resolve({}, url), { host: 'github.com', source: 'default' }, url);
+  }
+  for (const value of ['not a url', 'ftp://acme.ghe.com', 'https://user:pw@acme.ghe.com', 'https://acme.ghe.com/api/v3', 'https://bad_host']) {
+    assert.throws(() => resolve({ GITHUB_SERVER_URL: value }), /GITHUB_SERVER_URL is not a valid https server URL/u, value);
+  }
+  assert.throws(() => resolve({ GH_HOST: 'https://acme.ghe.com' }), /GH_HOST is not a valid host name/u);
+  assert.equal(parseRemoteUrl('https://github.com/team'), null);
+  assert.equal(ghRepo('github.com', 'team/app'), 'team/app');
+  assert.equal(ghRepo('acme.ghe.com', 'team/app'), 'acme.ghe.com/team/app');
+  assert.deepEqual(ghEnv('github.com', { GH_TOKEN: 't' }), { GH_TOKEN: 't', GH_HOST: 'github.com' });
+  assert.deepEqual(ghEnv('acme.ghe.com', { GH_TOKEN: 't' }), { GH_TOKEN: 't', GH_HOST: 'acme.ghe.com', GH_ENTERPRISE_TOKEN: 't' });
+  assert.equal(ghEnv('acme.ghe.com', { GH_TOKEN: 't', GH_ENTERPRISE_TOKEN: 'e' }).GH_ENTERPRISE_TOKEN, 'e');
+});
+
+test('installed scripts pass the resolved host to every gh call (fake gh)', () => {
+  const root = installed();
+  try {
+    const log = path.join(root, 'gh.log');
+    write(root, 'bin/gh', `#!/bin/sh\nexec "${process.execPath}" "${path.join(product, 'test/fake-gh.mjs')}" "$@"\n`);
+    chmodSync(path.join(root, 'bin/gh'), 0o755);
+    const run = (script, env) => {
+      write(root, 'gh.log', '');
+      const base = { ...process.env, PATH: `${path.join(root, 'bin')}:${process.env.PATH}`, FAKE_GH_LOG: log, FAKE_GH_STATE: path.join(root, 'gh-state.json') };
+      delete base.GITHUB_SERVER_URL;
+      delete base.GH_HOST;
+      const result = spawnSync(process.execPath, [script], { cwd: root, env: { ...base, ...env }, encoding: 'utf8' });
+      return { result, calls: readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)) };
+    };
+    const issue = { ISSUE_NUMBER: '7', ISSUE_LABELS: '[]', GH_TOKEN: 'token' };
+    const release = { PR_NUMBER: '5', PR_LABELS: '', GITHUB_REPOSITORY: 'team/app' };
+
+    const enterprise = run('scripts/heroes-issue-defaults.mjs', { ...issue, GITHUB_SERVER_URL: 'https://acme.ghe.com' });
+    assert.equal(enterprise.result.status, 0, enterprise.result.stderr);
+    assert.deepEqual(enterprise.calls.map(({ host }) => host), ['acme.ghe.com']);
+    const gate = run('scripts/check-release-label.mjs', { ...release, GITHUB_SERVER_URL: 'https://acme.ghe.com' });
+    assert.deepEqual(gate.calls.map(({ args, host }) => [args.slice(0, 5), host]),
+      [[['pr', 'view', '5', '--repo', 'acme.ghe.com/team/app'], 'acme.ghe.com']]);
+
+    const plain = run('scripts/check-release-label.mjs', release);
+    assert.deepEqual(plain.calls.map(({ args, host }) => [args.slice(0, 5), host]),
+      [[['pr', 'view', '5', '--repo', 'team/app'], 'github.com']]);
+    const viaGhHost = run('scripts/heroes-issue-defaults.mjs', { ...issue, GH_HOST: 'ghes.example.com' });
+    assert.deepEqual(viaGhHost.calls.map(({ host }) => host), ['ghes.example.com']);
+
+    // go:no is added on its own first, then the configured defaults whose scope the issue does not carry yet.
+    const config = JSON.parse(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'));
+    write(root, '.squad/heroes.json', JSON.stringify({ ...config, defaultIssueLabels: ['priority:p1', 'type:feature', 'triage'] }));
+    const defaults = run('scripts/heroes-issue-defaults.mjs', { ...issue, ISSUE_LABELS: '["priority:p2"]' });
+    assert.equal(defaults.result.status, 0, defaults.result.stderr);
+    assert.deepEqual(defaults.calls.map(({ args }) => args.filter((arg) => arg !== '--add-label')), [
+      ['issue', 'edit', '7', 'go:no'],
+      ['issue', 'edit', '7', 'type:feature', 'triage'],
+    ]);
+    const complete = run('scripts/heroes-issue-defaults.mjs', { ...issue, ISSUE_LABELS: '["go:no","priority:p1","type:bug","triage"]' });
+    assert.equal(complete.result.status, 0, complete.result.stderr);
+    assert.deepEqual(complete.calls, []);
+  } finally {
+    cleanup(root);
+  }
 });
