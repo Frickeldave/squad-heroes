@@ -204,7 +204,7 @@
     {
       "target": ".github/prompts/addon.config.json",
       "replacedBy": "nothing; the start scripts find .github/prompts/common.custom.md and .github/prompts/<flow>.custom.md by name",
-      "moveTo": ".github/prompts/common.custom.md",
+      "hint": "layer-config",
       "stock": ["411b0972792f2b6bbec7cc91d0863f35887ff2a405c97b9a3654fd09c42158b6"]
     },
     {

@@ -92,11 +92,11 @@ Each list allows at most 50 unique entries. Invalid values stop the installer an
 
 ## Prompt layers
 
-Every start flow appends up to two project-owned files to its base prompt, found by name only: first `.github/prompts/common.custom.md` (for all flows), then `.github/prompts/<flow>.custom.md` (`startreqeng`, `startwork`, or `startreview`). Every appended layer starts with the line `PROJECT_LAYER: <path>`. A missing file is skipped silently. There is no configuration file; no other file names are ever loaded. The flow stops on symlinks, files that are not regular files, invalid UTF-8, files over 256 KiB, content that looks like credentials (GitHub tokens, private keys), and paths whose real path lies outside the working directory.
+Every start flow appends up to two project-owned files to its base prompt, found by name only: first `.github/prompts/common.custom.md` (for all flows), then `.github/prompts/<flow>.custom.md` (`startreqeng`, `startwork`, or `startreview`). Every appended layer starts with the line `PROJECT_LAYER: <path>`. An HTML comment (`<!-- ... -->`) at the very top of a file is a note for humans and is not appended; comments further down stay. A missing file is skipped silently, and so is an empty file or one that holds only that leading comment. There is no configuration file; no other file names are ever loaded. The flow stops on symlinks, files that are not regular files, invalid UTF-8, files over 256 KiB, content that looks like credentials (GitHub tokens, private keys), and paths whose real path lies outside the working directory.
 
 The base prompts name both files themselves. When you invoke a prompt directly in Copilot (without a start script), Copilot therefore reads the layers too. When the start script has already appended them as `PROJECT_LAYER`, Copilot does not read them again. Layers supplement the base rules but never weaken a gate.
 
-The four `*.custom.md` files are seed files: the installer creates them in the configured language when they are missing and never overwrites them afterwards, regardless of `--conflict-policy` or `--decisions`. The next installer run creates a deleted file again. When the Heroes template of a seed file changes, the plan only prints a notice; compare with `.squad/templates/squad-heroes/companion/.squad/heroes/companion/` and adopt changes manually.
+The four `*.custom.md` files are seed files: the installer creates them in the configured language when they are missing and never overwrites them afterwards, regardless of `--conflict-policy` or `--decisions`. The next installer run creates a deleted file again. To switch a layer off permanently, empty the file instead of deleting it: the start flow then appends no `PROJECT_LAYER` section for it. When the Heroes template of a seed file changes, the plan only prints a notice; compare with `.squad/templates/squad-heroes/companion/.squad/heroes/companion/` and adopt changes manually.
 
 Every agent also has a customizing layer `.squad/agents/<name>/customizing.md` with the same seed rules. The charter is generic and points to it; project-specific paths, tools, target values, and additional rules belong only in the layer. It supplements the charter but never weakens its gates.
 
@@ -116,6 +116,8 @@ Earlier layouts used `.github/prompts/addon.config.json`, `.github/prompts/addon
 | `.github/prompts/addon-layers/<flow>.md` | `.github/prompts/<flow>.custom.md` |
 | `.github/prompts/addon.config.json` | `.github/prompts/common.custom.md` or `<flow>.custom.md`: the content of your own layer files listed there (the list itself goes away) |
 | `.github/instructions/customizing.instructions.md` | `.github/copilot-instructions.custom.md` (without front matter) |
+
+The installer never deletes your own layer files with other names in `.github/prompts/addon-layers/`; as long as the folder still contains files after the cleanup, the plan lists them in a note.
 
 Move the content, then delete the old file and run the installer again.
 

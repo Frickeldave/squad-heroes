@@ -208,6 +208,8 @@
   "plan_retired_remove": "  - remove {target} (stock content)",
   "plan_retired_keep": "  - keep {target} (locally modified; delete it manually if no longer needed)",
   "plan_retired_move": "  - keep {target} (locally modified; no longer read: move its content into {moveTo}, then delete {target})",
+  "plan_retired_layer_config": "  - keep {target} (locally modified; no longer read: it only listed layer files, so move or merge those files into the matching .github/prompts/<flow>.custom.md (common, startreqeng, startwork, startreview), then delete {target})",
+  "plan_legacy_layer_dir": "Note: the former layer folder {directory} still contains files after the cleanup: {paths}. The start prompts no longer read this folder; move or merge their content into the matching .github/prompts/<flow>.custom.md (common, startreqeng, startwork, startreview), then delete the folder.",
   "retired_removed": "Removed retired Heroes file {target} (stock content).",
   "affirmative_default_token": "y",
   "labels_ready": "Labels in {repository}: {created} created, {existing} already existed.",

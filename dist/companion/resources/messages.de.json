@@ -208,6 +208,8 @@
   "plan_retired_remove": "  - entfernen {target} (Standardinhalt)",
   "plan_retired_keep": "  - behalten {target} (lokal geändert; bei Bedarf manuell löschen)",
   "plan_retired_move": "  - behalten {target} (lokal geändert; wird nicht mehr gelesen: Inhalt nach {moveTo} übertragen, danach {target} löschen)",
+  "plan_retired_layer_config": "  - behalten {target} (lokal geändert; wird nicht mehr gelesen: die Datei listete nur Layer-Dateien auf, deshalb diese Dateien in die passende .github/prompts/<flow>.custom.md (common, startreqeng, startwork, startreview) verschieben oder zusammenführen, danach {target} löschen)",
+  "plan_legacy_layer_dir": "Hinweis: Der frühere Layer-Ordner {directory} enthält nach der Bereinigung noch Dateien: {paths}. Die Start-Prompts lesen diesen Ordner nicht mehr; ihren Inhalt in die passende .github/prompts/<flow>.custom.md (common, startreqeng, startwork, startreview) verschieben oder zusammenführen, danach den Ordner löschen.",
   "retired_removed": "Veraltete Heroes-Datei {target} entfernt (Standardinhalt).",
   "affirmative_default_token": "j",
   "labels_ready": "Labels in {repository}: {created} angelegt, {existing} waren schon vorhanden.",

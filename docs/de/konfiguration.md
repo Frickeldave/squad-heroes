@@ -92,11 +92,11 @@ Je Liste sind höchstens 50 eindeutige Einträge erlaubt. Ungültige Werte stopp
 
 ## Prompt-Layer
 
-Jeder Start-Flow hängt an seinen Basis-Prompt bis zu zwei projekteigene Dateien an, die er allein über ihren Namen findet: zuerst `.github/prompts/common.custom.md` (für alle Flows), danach `.github/prompts/<flow>.custom.md` (`startreqeng`, `startwork` oder `startreview`). Jeder angehängte Layer beginnt mit der Zeile `PROJECT_LAYER: <Pfad>`. Eine fehlende Datei wird still übersprungen. Eine Konfigurationsdatei gibt es nicht; andere Dateinamen werden nie geladen. Der Flow bricht ab bei Symlinks, Dateien, die keine regulären Dateien sind, ungültigem UTF-8, Dateien über 256 KiB, Inhalten, die wie Zugangsdaten aussehen (GitHub-Tokens, private Schlüssel), und Pfaden, deren Realpath außerhalb des Arbeitsverzeichnisses liegt.
+Jeder Start-Flow hängt an seinen Basis-Prompt bis zu zwei projekteigene Dateien an, die er allein über ihren Namen findet: zuerst `.github/prompts/common.custom.md` (für alle Flows), danach `.github/prompts/<flow>.custom.md` (`startreqeng`, `startwork` oder `startreview`). Jeder angehängte Layer beginnt mit der Zeile `PROJECT_LAYER: <Pfad>`. Ein HTML-Kommentar (`<!-- ... -->`) ganz am Anfang einer Datei ist ein Hinweis für Menschen und wird nicht angehängt; Kommentare weiter unten bleiben erhalten. Eine fehlende Datei wird still übersprungen, ebenso eine leere Datei oder eine, die nur aus diesem einleitenden Kommentar besteht. Eine Konfigurationsdatei gibt es nicht; andere Dateinamen werden nie geladen. Der Flow bricht ab bei Symlinks, Dateien, die keine regulären Dateien sind, ungültigem UTF-8, Dateien über 256 KiB, Inhalten, die wie Zugangsdaten aussehen (GitHub-Tokens, private Schlüssel), und Pfaden, deren Realpath außerhalb des Arbeitsverzeichnisses liegt.
 
 Die Basis-Prompts nennen beide Dateien selbst. Rufst du einen Prompt direkt in Copilot auf (ohne Start-Skript), liest Copilot die Layer deshalb ebenfalls. Hat das Start-Skript sie schon als `PROJECT_LAYER` angehängt, liest Copilot sie nicht erneut. Layer ergänzen die Basisregeln, schwächen aber nie ein Gate.
 
-Die vier `*.custom.md`-Dateien sind Seed-Dateien: Der Installer legt sie in der konfigurierten Sprache an, wenn sie fehlen, und überschreibt sie danach nie, unabhängig von `--conflict-policy` oder `--decisions`. Eine gelöschte Datei legt der nächste Installer-Lauf neu an. Ändert sich die Heroes-Vorlage einer Seed-Datei, zeigt der Plan nur einen Hinweis; mit `.squad/templates/squad-heroes/companion/.squad/heroes/companion/` vergleichen und Änderungen manuell übernehmen.
+Die vier `*.custom.md`-Dateien sind Seed-Dateien: Der Installer legt sie in der konfigurierten Sprache an, wenn sie fehlen, und überschreibt sie danach nie, unabhängig von `--conflict-policy` oder `--decisions`. Eine gelöschte Datei legt der nächste Installer-Lauf neu an. Um einen Layer dauerhaft abzuschalten, leere die Datei, statt sie zu löschen: Der Start-Flow hängt dann keinen `PROJECT_LAYER`-Abschnitt für sie an. Ändert sich die Heroes-Vorlage einer Seed-Datei, zeigt der Plan nur einen Hinweis; mit `.squad/templates/squad-heroes/companion/.squad/heroes/companion/` vergleichen und Änderungen manuell übernehmen.
 
 Jeder Agent hat zusätzlich einen Customizing-Layer `.squad/agents/<name>/customizing.md` mit denselben Seed-Regeln. Die Charter ist generisch und verweist darauf; projektspezifische Pfade, Werkzeuge, Zielwerte und zusätzliche Regeln stehen nur im Layer. Er ergänzt die Charter, schwächt aber nie ihre Gates.
 
@@ -116,6 +116,8 @@ Projektweite Copilot-Regeln (Kontext, Build/Test/Lint, Code-Konventionen, Doku-S
 | `.github/prompts/addon-layers/<flow>.md` | `.github/prompts/<flow>.custom.md` |
 | `.github/prompts/addon.config.json` | `.github/prompts/common.custom.md` bzw. `<flow>.custom.md`: Inhalt eigener, dort gelisteter Layer-Dateien (die Liste selbst entfällt) |
 | `.github/instructions/customizing.instructions.md` | `.github/copilot-instructions.custom.md` (ohne Front Matter) |
+
+Eigene Layer-Dateien mit anderen Namen in `.github/prompts/addon-layers/` löscht der Installer nie; solange der Ordner nach der Bereinigung noch Dateien enthält, nennt der Plan sie mit einem Hinweis.
 
 Inhalt übernehmen, dann die alte Datei löschen und den Installer erneut ausführen.
 

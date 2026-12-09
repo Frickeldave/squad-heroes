@@ -39,6 +39,8 @@ import {
   obsoleteWorkflowOperations,
   pruneEmptyParents,
   retiredFileOperations,
+  legacyLayerLeftovers,
+  LEGACY_LAYER_DIR,
 } from './obsolete.mjs';
 import { parseJsonFile, readUtf8, assertSafeTarget } from './io.mjs';
 import { HeroesError, fail } from './errors.mjs';
@@ -687,6 +689,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
     projectAdapt: projectAdapt && options.adaptProject === true,
     projectAdaptRequired: projectAdapt,
     prTemplateDuplicates: prTemplateDuplicates(repoRoot),
+    legacyLayerFiles: legacyLayerLeftovers(repoRoot, planned),
   };
 }
 
@@ -1061,6 +1064,7 @@ function retiredPlanLines(retired, language, dryRun) {
     }).text,
     ...retired.map(({ action, target, obsolete }) => {
       if (action === 'remove') return translate(language, 'plan_retired_remove', { target }).text;
+      if (obsolete.hint === 'layer-config') return translate(language, 'plan_retired_layer_config', { target }).text;
       return obsolete.moveTo
         ? translate(language, 'plan_retired_move', { target, moveTo: obsolete.moveTo }).text
         : translate(language, 'plan_retired_keep', { target }).text;
@@ -1133,6 +1137,12 @@ export function printPlan(plan, language = 'en', { dryRun = false } = {}) {
     lines.push(translate(language, 'plan_seed_update', { paths: seedUpdates.join(', ') }).text);
   }
   lines.push(...obsoletePlanLines(plan, language, dryRun));
+  if (plan.legacyLayerFiles?.length) {
+    lines.push(translate(language, 'plan_legacy_layer_dir', {
+      directory: `${LEGACY_LAYER_DIR}/`,
+      paths: plan.legacyLayerFiles.join(', '),
+    }).text);
+  }
   lines.push(...prTemplateWarningLines(plan, language));
   if (dryRun) {
     lines.push(translate(language, 'plan_dry_run_short', {

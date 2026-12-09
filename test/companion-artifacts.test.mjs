@@ -312,13 +312,33 @@ test('prompt resolver appends the custom layers by convention, skips missing one
     assert.equal(resolved.stdout, [
       read('.github/prompts/startwork.prompt.md'),
       'LANGUAGE=en',
-      `PROJECT_LAYER: ${common}\n\n${read(common)}`,
+      `PROJECT_LAYER: ${common}\n\n${read(common).replace(/^<!--[^]*?-->\n/u, '')}`,
       `PROJECT_LAYER: ${work}\n\n${read(work)}`,
     ].join(separator));
     assert.ok(read('.github/prompts/startwork.prompt.md').includes(`\`${work}\``));
     const review = invoke('review');
     assert.ok(review.stdout.includes('PROJECT_LAYER: .github/prompts/startreview.custom.md'));
     assert.ok(!review.stdout.includes(work));
+    // The installer guidance of the seed is a leading comment and never reaches the prompt.
+    assert.match(read(common), /^<!--\n/u);
+    assert.ok(!resolved.stdout.includes('Owned by the project'));
+
+    writeFileSync(path.join(root, common), '<!--\nInstaller note.\n-->\n\n# Rules\nUse the glossary.\n<!-- keep this -->\nMore.\n');
+    const stripped = invoke();
+    assert.equal(stripped.status, 0, stripped.stderr);
+    assert.ok(stripped.stdout.includes(`PROJECT_LAYER: ${common}\n\n# Rules\nUse the glossary.\n<!-- keep this -->\nMore.\n${separator}`));
+    assert.ok(!stripped.stdout.includes('Installer note.'));
+    writeFileSync(path.join(root, common), '# Rules\n<!-- Installer note. -->\n');
+    assert.ok(invoke().stdout.includes(`PROJECT_LAYER: ${common}\n\n# Rules\n<!-- Installer note. -->\n`));
+    for (const empty of ['', '\n  \n', '<!--\nOnly the installer note.\n-->\n']) {
+      writeFileSync(path.join(root, common), empty);
+      const off = invoke();
+      assert.equal(off.status, 0, off.stderr);
+      assert.ok(!off.stdout.includes(`PROJECT_LAYER: ${common}`), JSON.stringify(empty));
+      assert.ok(off.stdout.includes(`PROJECT_LAYER: ${work}`));
+    }
+    writeFileSync(path.join(root, common), `<!-- ${['ghp', '_'].join('')}abcdefghijklmnopqrstuvwxyz1234567890 -->\n`);
+    assert.match(invoke().stderr, /credential-shaped value/u);
 
     rmSync(path.join(root, common));
     rmSync(path.join(root, work));

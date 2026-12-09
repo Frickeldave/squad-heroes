@@ -1679,6 +1679,41 @@ test('upgrade from addon layers removes stock copies, keeps edited ones with a m
   }
 });
 
+test('an edited addon.config.json and project-own files in addon-layers/ get layer-specific notes', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+    const config = '.github/prompts/addon.config.json';
+    write(root, config, '{ "schemaVersion": 1, "flows": { "work": [".github/prompts/addon-layers/glossary.md"] } }\n');
+    write(root, '.github/prompts/addon-layers/glossary.md', '# Glossary\nUse the project terms.\n');
+    write(root, '.github/prompts/addon-layers/common.md', [
+      '# Projekt-Overlay', '',
+      'Projektspezifische Hinweise gehören hierher. Die harten Gates der Basis bleiben',
+      'unverändert, hier nie Zugangsdaten ablegen und jede geladene Datei explizit in',
+      '`addon.config.json` eintragen.', '',
+    ].join('\n'));
+
+    const upgrade = buildInstallPlan(root, options, injected);
+    assert.equal(upgrade.operations.find(({ target }) => target === config).action, 'noop');
+    assert.deepEqual(upgrade.legacyLayerFiles, ['.github/prompts/addon-layers/glossary.md']);
+    for (const language of ['de', 'en']) {
+      const printed = capture(() => printPlan(upgrade, language, { dryRun: true }));
+      assert.ok(printed.includes(translate(language, 'plan_retired_layer_config', { target: config }).text), language);
+      assert.ok(!printed.includes(translate(language, 'plan_retired_move', { target: config, moveTo: '.github/prompts/common.custom.md' }).text), language);
+      assert.ok(printed.includes(translate(language, 'plan_legacy_layer_dir', {
+        directory: '.github/prompts/addon-layers/',
+        paths: '.github/prompts/addon-layers/glossary.md',
+      }).text), language);
+    }
+    applyPlan(root, upgrade, {}, injected);
+    assert.deepEqual(readdirSync(path.join(root, '.github/prompts/addon-layers')), ['glossary.md']);
+    rmSync(path.join(root, '.github/prompts/addon-layers/glossary.md'));
+    assert.deepEqual(buildInstallPlan(root, options, injected).legacyLayerFiles, []);
+  } finally {
+    cleanup(root);
+  }
+});
+
 test('agent customizing layers are seeded once and survive charter upgrades', () => {
   const root = fixture();
   try {

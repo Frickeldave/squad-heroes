@@ -246,14 +246,14 @@
       "source": ".squad/heroes/companion/custom-prompts/common.de.md",
       "target": ".squad/heroes/companion/custom-prompts/common.de.md",
       "owner": "companion",
-      "sha256": "68c4ad6f6fd986c35b42ff6a1c5dd88e31f26e10d239fbf6b7e8f0492074faff"
+      "sha256": "fa3e90dda947a802f963a28e3a86168f2ca58a05de1362ecf0fc498440a3e932"
     },
     {
       "id": ".squad:heroes:companion:custom-prompts:common.en.md",
       "source": ".squad/heroes/companion/custom-prompts/common.en.md",
       "target": ".squad/heroes/companion/custom-prompts/common.en.md",
       "owner": "companion",
-      "sha256": "ce62dd1cd928ac9d79aff87df7d98ce3cbad56334229024b18847d2cdae47c8f"
+      "sha256": "c6f957eaf597f2a882ace18f4803155366321787a222ab59aa09ef7accfbd843"
     },
     {
       "id": ".squad:heroes:companion:custom-prompts:startreqeng.de.md",
@@ -470,7 +470,7 @@
       "source": ".squad/heroes/companion/scripts/resolve-prompt.mjs",
       "target": ".squad/heroes/companion/scripts/resolve-prompt.mjs",
       "owner": "companion",
-      "sha256": "648e1e4f3e0f16fb281a10604d05d1ac533cef0af4ce36241ce3c3c021acd62b"
+      "sha256": "0890398a04e0cd4e2bc1d621ff4c955d50736044a680d746fb57383f98de9506"
     },
     {
       "id": ".squad:heroes:companion:scripts:start-reqeng.mjs",
@@ -666,7 +666,7 @@
       "source": ".squad/heroes/retired-files.json",
       "target": ".squad/heroes/retired-files.json",
       "owner": "plugin",
-      "sha256": "5912cd60a3fae965d2f0f724277427f49fb6173450b4a76c16a75dac4f6d6beb"
+      "sha256": "6eb27e90442b174133475c777595340b77362b204a4dcde6853bb47d395c102c"
     },
     {
       "id": ".squad:heroes:skills:humanizer:SKILL.md",

@@ -18,8 +18,13 @@ function regularUtf8(file) {
   return content;
 }
 
+// A leading HTML comment carries installer guidance for humans, not prompt content.
+export function withoutLeadingComment(content) {
+  return content.replace(/^\uFEFF?\s*<!--[\s\S]*?-->[ \t]*(?:\r?\n)*/u, '');
+}
+
 // Project layers are found by naming convention: .github/prompts/common.custom.md, then
-// .github/prompts/<name>.custom.md. A missing layer is skipped silently; an unsafe one fails.
+// .github/prompts/<name>.custom.md. A missing or empty layer is skipped silently; an unsafe one fails.
 export function customLayers(flow) {
   const name = names[flow];
   if (!name) throw new Error('invalid flow');
@@ -39,8 +44,9 @@ export function resolvePrompt(flow, language) {
   const layers = [];
   for (const layer of customLayers(flow)) {
     if (!lstatSync(layer, { throwIfNoEntry: false })) continue;
-    const content = regularUtf8(layer);
+    const content = withoutLeadingComment(regularUtf8(layer));
     insideWorkingDirectory(layer);
+    if (!content.trim()) continue;
     layers.push(`PROJECT_LAYER: ${layer}\n\n${content}`);
   }
   return [base, `LANGUAGE=${language}`, ...layers].join('\n\n---\n\n');
