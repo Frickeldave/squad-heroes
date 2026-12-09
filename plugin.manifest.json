@@ -454,26 +454,6 @@
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/prompts/BLUEPRINT.de.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/prompts/BLUEPRINT.de.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/prompts/BLUEPRINT.en.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/prompts/BLUEPRINT.en.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/prompts/fixreviewcomments.de.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/prompts/fixreviewcomments.de.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/prompts/fixreviewcomments.en.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/prompts/fixreviewcomments.en.md",
-      "type": "template"
-    },
-    {
       "source": "dist/companion/.squad/heroes/prompts/gettimes.de.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/prompts/gettimes.de.md",
       "type": "template"

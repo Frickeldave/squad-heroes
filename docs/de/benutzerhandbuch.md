@@ -56,7 +56,7 @@ npm run start-review IS42      # reviewen (durch eine andere Person)
 7. **Merge** in den Integrations-Branch (erster Deployment-Branch). Der Sync-Workflow setzt das Issue automatisch von `In Progress` auf `In Review`: es wird dem Team in einer Review-Runde vorgestellt. Wird ein PR ohne Merge geschlossen, ändert sich der Status **nicht**; ein Mensch entscheidet (`Blocked`, `Cancelled`, zurück auf `Backlog` oder ein neuer PR).
 8. **Abschluss (Mensch).** Nach der Review-Runde setzt ein Mensch `Done` (oder `Blocked`/`Cancelled`). Kein Flow und kein Workflow schreibt diese Status.
 
-Review-Befunde nachbearbeiten und Zeiten auswerten: Prompts `fixreviewcomments` und `gettimes` unter `.github/prompts/` (im Copilot-Chat als `/fixreviewcomments` und `/gettimes`).
+Zeiten auswerten: Prompt `gettimes` unter `.github/prompts/` (im Copilot-Chat als `/gettimes`).
 
 ## Flags und Referenzen
 

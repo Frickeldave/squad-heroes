@@ -190,6 +190,16 @@
       "target": ".github/prompts/startreview.en.md",
       "replacedBy": ".github/prompts/startreview.prompt.md (configured language)",
       "stock": ["7ac407c6c6a2f96170784093d4ce81555b7d3c5e0943d4d3e38b8ca9f80973c6", "9d9050dd07bc67a3977299aa98bb45ac63e127a985ab14d77303a5bd38fd2d44"]
+    },
+    {
+      "target": ".github/prompts/BLUEPRINT.md",
+      "replacedBy": "nothing; the prompt was removed",
+      "stock": ["5da7453a49613efb71b8d81d8849d51d9f36736d0a84e10cac33cb3374ec0dce", "94860fe88efdb88e0e92f9f588f7a8fc07fb402df2336a366541cfb10ad0cb6b"]
+    },
+    {
+      "target": ".github/prompts/fixreviewcomments.prompt.md",
+      "replacedBy": "nothing; the prompt was removed",
+      "stock": ["9612ad9c427ab2ad4f2ef30b29884c714f1f7326f40f05d21964b5cb0a1c3695", "a2e752cc8369444c34d19071fb0f639e67d7fd94405bcc93f3aa1145a8f00487"]
     }
   ]
 }

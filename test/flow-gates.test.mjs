@@ -235,7 +235,7 @@ test('review gate demands matching branch, non-author reviewer, and In Progress 
 
 test('flow prompts exist in de and en with the same structure and the fixed status names', () => {
   const dir = new URL('../.squad/heroes/prompts/', import.meta.url);
-  const names = ['startreqeng', 'startwork', 'startreview', 'fixreviewcomments', 'gettimes', 'BLUEPRINT'];
+  const names = ['startreqeng', 'startwork', 'startreview', 'gettimes'];
   for (const name of names) {
     const headings = (language) => readFileSync(new URL(`${name}.${language}.md`, dir), 'utf8').split('\n').filter((line) => /^## /u.test(line)).length;
     assert.equal(headings('de'), headings('en'), name);

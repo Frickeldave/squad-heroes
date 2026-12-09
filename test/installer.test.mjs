@@ -1069,7 +1069,7 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     const output = writes.join('');
     assert.match(output, /scripts\/start-work\.mjs/u);
     assert.match(output, /\.github\/workflows\/heroes-ci\.yml/u);
-    assert.match(output, /Plan: 76 add/u);
+    assert.match(output, /Plan: 74 add/u);
     assert.match(output, /Dry run: .+; no changes/u);
     assert.equal((output.match(/^  - /gmu) ?? []).length, 0);
     assert.doesNotMatch(output, /\[\s*\n\s*\{/u);
@@ -1125,6 +1125,7 @@ test('upgrade from the side-by-side layout removes stock language copies and kee
     };
     for (const [target, content] of Object.entries(stock)) write(root, target, content);
     write(root, '.squad/agents/pepper/charter.de.md', `${source('001/agents/pepper.de.md')}local note\n`);
+    write(root, '.github/prompts/BLUEPRINT.md', '# Local blueprint\n');
 
     const upgrade = buildInstallPlan(root, options, injected);
     assert.equal(upgrade.conflicts.length, 0);
@@ -1134,12 +1135,16 @@ test('upgrade from the side-by-side layout removes stock language copies and kee
     assert.deepEqual(retired, {
       ...Object.fromEntries(Object.keys(stock).map((target) => [target, 'remove'])),
       '.squad/agents/pepper/charter.de.md': 'noop',
+      '.github/prompts/BLUEPRINT.md': 'noop',
     });
     const applied = applyPlan(root, upgrade, {}, injected);
     assert.equal(applied.removed.length, Object.keys(stock).length);
     for (const target of Object.keys(stock)) assert.equal(existsSync(path.join(root, target)), false, target);
     assert.equal(existsSync(path.join(root, '.squad/001')), false);
     assert.equal(existsSync(path.join(root, '.squad/agents/pepper/charter.de.md')), true);
+    assert.equal(readFileSync(path.join(root, '.github/prompts/BLUEPRINT.md'), 'utf8'), '# Local blueprint\n');
+    assert.ok(!upgrade.operations.some(({ target, mode }) => mode !== 'remove-obsolete' &&
+      /BLUEPRINT|fixreviewcomments/u.test(target)));
     assert.equal(applyPlan(root, buildInstallPlan(root, options, injected), {}, injected).changed, 0);
   } finally {
     cleanup(root);

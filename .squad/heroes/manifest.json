@@ -113,7 +113,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "8fc9ba953ec555ed5e368c3ec2c1ae8f1210f97a982210cddd23efac36a077fd"
+      "sha256": "f51ef9fdf61a67d7537ccab438dbf2a30e7d89f681e34a0109270c3fb782c00d"
     },
     {
       "id": ".squad:heroes:companion:addon-layers:common.de.md",
@@ -613,34 +613,6 @@
       "sha256": "96cc6bb44f0624cfb8345458d4f2f1fc43eb3535c28bfc1dc13ca845547d10f8"
     },
     {
-      "id": ".squad:heroes:prompts:BLUEPRINT.de.md",
-      "source": ".squad/heroes/prompts/BLUEPRINT.de.md",
-      "target": ".squad/heroes/prompts/BLUEPRINT.de.md",
-      "owner": "plugin",
-      "sha256": "94860fe88efdb88e0e92f9f588f7a8fc07fb402df2336a366541cfb10ad0cb6b"
-    },
-    {
-      "id": ".squad:heroes:prompts:BLUEPRINT.en.md",
-      "source": ".squad/heroes/prompts/BLUEPRINT.en.md",
-      "target": ".squad/heroes/prompts/BLUEPRINT.en.md",
-      "owner": "plugin",
-      "sha256": "5da7453a49613efb71b8d81d8849d51d9f36736d0a84e10cac33cb3374ec0dce"
-    },
-    {
-      "id": ".squad:heroes:prompts:fixreviewcomments.de.md",
-      "source": ".squad/heroes/prompts/fixreviewcomments.de.md",
-      "target": ".squad/heroes/prompts/fixreviewcomments.de.md",
-      "owner": "plugin",
-      "sha256": "9612ad9c427ab2ad4f2ef30b29884c714f1f7326f40f05d21964b5cb0a1c3695"
-    },
-    {
-      "id": ".squad:heroes:prompts:fixreviewcomments.en.md",
-      "source": ".squad/heroes/prompts/fixreviewcomments.en.md",
-      "target": ".squad/heroes/prompts/fixreviewcomments.en.md",
-      "owner": "plugin",
-      "sha256": "a2e752cc8369444c34d19071fb0f639e67d7fd94405bcc93f3aa1145a8f00487"
-    },
-    {
       "id": ".squad:heroes:prompts:gettimes.de.md",
       "source": ".squad/heroes/prompts/gettimes.de.md",
       "target": ".squad/heroes/prompts/gettimes.de.md",
@@ -701,7 +673,7 @@
       "source": ".squad/heroes/retired-files.json",
       "target": ".squad/heroes/retired-files.json",
       "owner": "plugin",
-      "sha256": "30104962659c7b905fa20f407fc9fd4e899f7abba1c800bd1010923a86e896e0"
+      "sha256": "cedbad0bdf1a8685975207fa0396d0f4d4f0ca383a519362f3c08f6398a227dd"
     },
     {
       "id": ".squad:heroes:skills:humanizer:SKILL.md",

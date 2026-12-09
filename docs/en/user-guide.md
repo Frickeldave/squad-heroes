@@ -56,7 +56,7 @@ npm run start-review IS42      # review (by someone else)
 7. **Merge** into the integration branch (the first deployment branch). The sync workflow automatically moves the issue from `In Progress` to `In Review`: it is presented to the team in a review round. If a PR is closed without a merge the status does **not** change; a human decides (`Blocked`, `Cancelled`, back to `Backlog`, or a new PR).
 8. **Close out (human).** After the review round a human sets `Done` (or `Blocked`/`Cancelled`). No flow and no workflow writes these statuses.
 
-For follow-up on review findings and time summaries use the prompts `fixreviewcomments` and `gettimes` under `.github/prompts/` (in Copilot chat as `/fixreviewcomments` and `/gettimes`).
+For time summaries use the prompt `gettimes` under `.github/prompts/` (in Copilot chat as `/gettimes`).
 
 ## Flags and references
 
