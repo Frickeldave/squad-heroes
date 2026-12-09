@@ -113,7 +113,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "fd2ea3b2988e314ea500c105ae614aef58a30f8276614243f579faef47f52b07"
+      "sha256": "64aaa0cabb8bc901ce7c6403c1be7f8561d085e66e44816002c329c53acc6a34"
     },
     {
       "id": ".squad:heroes:companion:agent-layers:bruce.de.md",
@@ -442,7 +442,7 @@
       "source": ".squad/heroes/companion/scripts/heroes-issue-defaults.mjs",
       "target": ".squad/heroes/companion/scripts/heroes-issue-defaults.mjs",
       "owner": "companion",
-      "sha256": "661e9c81a20a5831089652d06e5da9049f235fb1a5d3168a15f7dc505d015172"
+      "sha256": "14df765a479c6bc60caa8f3c91a20452f1e1cc68043611b9bc5dd71090d88cf4"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-labels.mjs",
@@ -571,18 +571,11 @@
       "sha256": "e37a5ff53e466180e3cc0196e92d2de655adf694852b4875d2dc4da06ebb9229"
     },
     {
-      "id": ".squad:heroes:companion:workflows:heroes-issue-defaults.yml",
-      "source": ".squad/heroes/companion/workflows/heroes-issue-defaults.yml",
-      "target": ".squad/heroes/companion/workflows/heroes-issue-defaults.yml",
-      "owner": "companion",
-      "sha256": "fb3cad45ac605a01556b0215242aef17e5f48e847610e5396ceec01e65bc5970"
-    },
-    {
       "id": ".squad:heroes:companion:workflows:heroes-label-enforce.yml",
       "source": ".squad/heroes/companion/workflows/heroes-label-enforce.yml",
       "target": ".squad/heroes/companion/workflows/heroes-label-enforce.yml",
       "owner": "companion",
-      "sha256": "c0a468159a70c29bb9b9d2811cab80e1cfa1c97a8d835b8f95f7ccb09962e3c4"
+      "sha256": "7da16090348274d51a1e23a33fc551ad318b882c68201115d798fe73a4d492ad"
     },
     {
       "id": ".squad:heroes:companion:workflows:heroes-pr-target-guard.yml",
@@ -680,7 +673,7 @@
       "source": ".squad/heroes/retired-files.json",
       "target": ".squad/heroes/retired-files.json",
       "owner": "plugin",
-      "sha256": "45aa19f6da2a2b92f92fde62199ba3a99ffb867d57633690ff826c4e3add3088"
+      "sha256": "a96bdfb15f6fc71770509ae68dc87e3244660ba30ad58ef40f1111d640729f86"
     },
     {
       "id": ".squad:heroes:skills:humanizer:SKILL.md",

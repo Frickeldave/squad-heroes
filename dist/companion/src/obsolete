@@ -11,7 +11,8 @@ export const LEGACY_LAYER_DIR = '.github/prompts/addon-layers';
 const RETIRED_HINTS = ['layer-config'];
 // Paths Heroes wrote in earlier layouts: the .squad/001 profile copy, the side-by-side de/en
 // charters and start prompts, removed prompts, the former prompt layer config and layers, and
-// the former Copilot instructions layer. Nothing else may ever be retired.
+// the former Copilot instructions layer, and the former issue-defaults workflow (now a job of
+// heroes-label-enforce.yml). Nothing else may ever be retired.
 const RETIRED_PATTERNS = [
   /^\.squad\/001\//u,
   /^\.squad\/agents\/[a-z0-9-]+\/charter\.(?:de|en)\.md$/u,
@@ -20,6 +21,7 @@ const RETIRED_PATTERNS = [
   /^\.github\/prompts\/addon\.config\.json$/u,
   /^\.github\/prompts\/addon-layers\/(?:common|startreqeng|startwork|startreview)\.md$/u,
   /^\.github\/instructions\/customizing\.instructions\.md$/u,
+  /^\.github\/workflows\/heroes-issue-defaults\.yml$/u,
 ];
 
 const FILE_NAME = /^[a-z0-9][a-z0-9-]*\.yml$/u;

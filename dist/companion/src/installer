@@ -30,6 +30,7 @@ import {
   PROFILE_ID,
   PROFILE_NAME,
   RUNNER_WORKFLOWS,
+  withoutRetiredRunners,
   runnerLabelsFor,
   validateHeroesConfig,
   validateRunners,
@@ -532,7 +533,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           ...Object.fromEntries(Object.keys(options.explicitModels ?? {}).map((flow) => [flow, options.models[flow]])),
         },
         deploymentBranches: options.branches ?? existing.deploymentBranches,
-        runners: mergeRunners(existing.runners, options.runners ?? undefined),
+        runners: withoutRetiredRunners(mergeRunners(existing.runners, options.runners ?? undefined)),
         defaultIssueLabels: options.defaultIssueLabels
           ? (options.defaultIssueLabels.length ? options.defaultIssueLabels : undefined)
           : existing.defaultIssueLabels,

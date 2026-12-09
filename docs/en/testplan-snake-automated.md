@@ -68,7 +68,7 @@ Phase `project-manual`: the script pauses and explains the manual steps (disable
 
 ## Create the Snake issue
 
-Phase `issue`: create the issue from `docs/en/testplan-snake-issue.md`: the text is the markdown the form `standard.yaml` would produce (`### Goal`, `### Technical description`, … in template order, deliberately rough, containing only the minimal contract `npm run dev`/`npm test`; acceptance criteria and open questions stay empty so that Pepper has something to clarify). Labels `squad`, `squad:<member>` and `go:no`, assignee `@me`, add it to the Project. Expected: exactly the go label `go:no`, board status `Backlog` (if it is not set, the script sets it via API as a fallback). The script also creates a probe issue **without** any label and expects `heroes-issue-defaults.yml` to give it `go:no` (it is closed afterwards).
+Phase `issue`: create the issue from `docs/en/testplan-snake-issue.md`: the text is the markdown the form `standard.yaml` would produce (`### Goal`, `### Technical description`, … in template order, deliberately rough, containing only the minimal contract `npm run dev`/`npm test`; acceptance criteria and open questions stay empty so that Pepper has something to clarify). Labels `squad`, `squad:<member>` and `go:no`, assignee `@me`, add it to the Project. Expected: exactly the go label `go:no`, board status `Backlog` (if it is not set, the script sets it via API as a fallback). The script also creates a probe issue **without** any label and expects the `defaults` job of `heroes-label-enforce.yml` to give it `go:no` (it is closed afterwards).
 
 ## Run the flows
 

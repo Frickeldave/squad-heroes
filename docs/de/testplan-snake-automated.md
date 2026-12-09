@@ -68,7 +68,7 @@ Phase `project-manual`: das Script pausiert und erklärt die manuellen Schritte 
 
 ## Issue anlegen
 
-Phase `issue`: Issue aus `docs/de/testplan-snake-issue.md` anlegen: der Text ist das Markdown, das das Formular `standard.yaml` erzeugen würde (`### Ziel`, `### Technische Beschreibung`, … in der Reihenfolge der Vorlage, bewusst grob, nur der Mindestvertrag `npm run dev`/`npm test` steht darin; Akzeptanzkriterien und offene Fragen bleiben leer, damit Pepper etwas zu klären hat). Labels `squad`, `squad:<member>` und `go:no`, Assignee `@me`, dem Project hinzufügen. Erwartet: genau das go-Label `go:no`, Board-Status `Backlog` (wird er nicht gesetzt, setzt das Script ihn per API als Fallback). Zusätzlich legt das Script ein Prüf-Issue **ohne** Label an und erwartet, dass `heroes-issue-defaults.yml` ihm `go:no` gibt (danach wird es geschlossen).
+Phase `issue`: Issue aus `docs/de/testplan-snake-issue.md` anlegen: der Text ist das Markdown, das das Formular `standard.yaml` erzeugen würde (`### Ziel`, `### Technische Beschreibung`, … in der Reihenfolge der Vorlage, bewusst grob, nur der Mindestvertrag `npm run dev`/`npm test` steht darin; Akzeptanzkriterien und offene Fragen bleiben leer, damit Pepper etwas zu klären hat). Labels `squad`, `squad:<member>` und `go:no`, Assignee `@me`, dem Project hinzufügen. Erwartet: genau das go-Label `go:no`, Board-Status `Backlog` (wird er nicht gesetzt, setzt das Script ihn per API als Fallback). Zusätzlich legt das Script ein Prüf-Issue **ohne** Label an und erwartet, dass der Job `defaults` von `heroes-label-enforce.yml` ihm `go:no` gibt (danach wird es geschlossen).
 
 ## Flows durchlaufen
 

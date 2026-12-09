@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Default labels for new issues: an issue that arrives without any go:* label gets go:no ("not approved yet"), and
 // the project's additional defaultIssueLabels from .squad/heroes.json are added when missing.
-// Runs from the heroes-issue-defaults workflow on `issues: opened`; the issue form's `labels:` list only applies to the web form.
+// Runs in the `defaults` job of heroes-label-enforce.yml on `issues: opened` (default-branch checkout); the issue form's `labels:` list only applies to the web form.
 import { readFileSync } from 'node:fs';
 import { spawnCommandSync } from './heroes-spawn.mjs';
 import { fileURLToPath } from 'node:url';

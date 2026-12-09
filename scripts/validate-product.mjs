@@ -122,4 +122,14 @@ for (const language of ['de', 'en']) {
     throw new Error(`copilot-instructions (${language}) must tell Copilot to read ${INSTRUCTIONS_LAYER} in its first rule`);
   }
 }
+// A pull_request_target run carries a write token; it must never check out or run code from the PR head.
+for (const { source } of catalog.targets.filter(({ target }) => /^\.github\/workflows\/[^/]+\.yml$/u.test(target))) {
+  const workflow = readFileSync(path.join(root, source), 'utf8');
+  if (!/^\s+pull_request_target:/mu.test(workflow)) continue;
+  const checkouts = workflow.split('\n').flatMap((line, index, lines) => (
+    /uses:\s*actions\/checkout@/u.test(line) ? [lines.slice(index + 1, index + 4).join('\n')] : []));
+  if (checkouts.some((step) => !/^\s+ref: \$\{\{ github\.event\.repository\.default_branch \}\}$/mu.test(step))) {
+    throw new Error(`${source} runs on pull_request_target; every checkout must pin ref to the default branch`);
+  }
+}
 console.log(`validated squad-heroes ${plugin.version}: ${catalog.targets.length} companion targets`);

@@ -419,11 +419,6 @@
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/workflows/heroes-issue-defaults.yml",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-issue-defaults.yml",
-      "type": "template"
-    },
-    {
       "source": "dist/companion/.squad/heroes/companion/workflows/heroes-label-enforce.yml",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/workflows/heroes-label-enforce.yml",
       "type": "template"

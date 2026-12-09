@@ -278,6 +278,68 @@ test('runner mapping persists in heroes.json and later runs reuse it without fla
   }
 });
 
+test('heroes-label-enforce runs issue defaults first, write-scoped and only on issues: opened', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    const workflow = readFileSync(path.join(root, '.github/workflows/heroes-label-enforce.yml'), 'utf8');
+    const [head, jobs] = workflow.split('\njobs:\n');
+    assert.match(head, /^ {2}pull_request_target:$/mu);
+    assert.match(head, /\npermissions:\n {2}contents: read\n$/u);
+    const [defaults, exclusive] = jobs.split(/\n(?= {2}exclusive:\n)/u);
+    assert.match(defaults, /if: \$\{\{ github\.event_name == 'issues' && github\.event\.action == 'opened' \}\}/u);
+    assert.match(defaults, /permissions:\n {6}contents: read\n {6}issues: write\n/u);
+    assert.match(defaults, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}\n {10}persist-credentials: false/u);
+    assert.match(defaults, /run: node scripts\/heroes-issue-defaults\.mjs/u);
+    assert.match(exclusive, /needs: defaults\n {4}if: \$\{\{ always\(\) \}\}/u);
+    assert.doesNotMatch(exclusive, /checkout|permissions:|scripts\//u);
+    assert.ok(existsSync(path.join(root, 'scripts/heroes-issue-defaults.mjs')));
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('upgrade removes the stock heroes-issue-defaults workflow, keeps an edited one and drops its runner entry', () => {
+  const retired = '.github/workflows/heroes-issue-defaults.yml';
+  // Byte-identical copy of what the separate workflow installed before it became a job of heroes-label-enforce.
+  const stock = [
+    '# <!-- squad-heroes:workflow:heroes-issue-defaults:begin -->', 'name: Heroes issue defaults', '',
+    '# An issue without any go:* label gets go:no ("not approved yet"). The issue form\'s `labels:` list only applies to issues',
+    '# created through the web form; issues from `gh issue create`, the API or other tools arrive without it. ReqEng later',
+    '# replaces go:no with go:needs-research, Tony (Lead) sets go:yes. Issues opened with the repository GITHUB_TOKEN (for example by',
+    '# another workflow) do not trigger this workflow; create such issues with `--label go:no` yourself.',
+    '# The optional `defaultIssueLabels` from .squad/heroes.json are added as well when missing; a scoped default such as',
+    '# priority:p1 is skipped when the issue already has a label of the same scope (for example priority:p2).',
+    'on:', '  issues:', '    types: [opened]', '', 'permissions:', '  contents: read', '  issues: write', '',
+    'jobs:', '  default-go-label:', '    runs-on: ubuntu-latest', '    steps:', '      - uses: actions/checkout@v4',
+    '      - name: Add go:no and the configured default labels when missing', '        env:',
+    '          GH_REPOSITORY_TOKEN: ${{ github.token }}', '          GH_REPO: ${{ github.repository }}',
+    '          ISSUE_NUMBER: ${{ github.event.issue.number }}',
+    '          ISSUE_LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}',
+    '        run: node scripts/heroes-issue-defaults.mjs', '# <!-- squad-heroes:workflow:heroes-issue-defaults:end -->', '',
+  ].join('\n');
+  for (const edited of [false, true]) {
+    const root = fixture();
+    try {
+      applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+      write(root, retired, edited ? stock.replace('ubuntu-latest', 'self-hosted') : stock);
+      const configPath = path.join(root, '.squad/heroes.json');
+      const config = JSON.parse(readFileSync(configPath, 'utf8'));
+      writeFileSync(configPath, `${JSON.stringify({ ...config, runners: { workflows: { 'heroes-issue-defaults': ['self-hosted'] } } }, null, 2)}\n`);
+      const decisionFile = path.join(root, 'decisions.json');
+      writeFileSync(decisionFile, JSON.stringify({ '.squad/heroes.json': 'use' }));
+      const upgrade = buildInstallPlan(root, options({ decisionFile }), injected);
+      assert.equal(upgrade.config.runners, undefined);
+      assert.equal(upgrade.operations.find(({ target }) => target === retired).action, edited ? 'noop' : 'remove');
+      applyPlan(root, upgrade, {}, injected);
+      assert.equal(existsSync(path.join(root, retired)), edited);
+      assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).runners, undefined);
+    } finally {
+      cleanup(root);
+    }
+  }
+});
+
 test('board workflow and script are absent without opt-in and complete when enabled', () => {
   const root = fixture();
   try {

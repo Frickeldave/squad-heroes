@@ -33,13 +33,14 @@ export const RUNNER_WORKFLOWS = Object.freeze([
   'heroes-ci',
   'heroes-configure',
   'heroes-go-label-sync',
-  'heroes-issue-defaults',
   'heroes-label-enforce',
   'heroes-pr-target-guard',
   'heroes-release-label',
   'heroes-sync-project-board',
   'heroes-update-badges',
 ]);
+// Workflows Heroes no longer ships; a stored runner entry for them stays valid and is dropped on the next apply.
+export const RETIRED_RUNNER_WORKFLOWS = Object.freeze(['heroes-issue-defaults']);
 const RUNNER_LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/u;
 const MAX_RUNNER_LABELS = 10;
 const ALLOWED_TOP_LEVEL = new Set([
@@ -47,7 +48,7 @@ const ALLOWED_TOP_LEVEL = new Set([
   'repository', 'managed', 'recovery', 'extensions', 'reviewBaseline', 'runners', 'badges', 'flowPreflight',
   'defaultIssueLabels',
 ]);
-// Project labels every new issue gets in addition to go:no and squad (issue form `labels:` and heroes-issue-defaults).
+// Project labels every new issue gets in addition to go:no and squad (issue form `labels:` and the defaults job of heroes-label-enforce).
 // Rendered into a single-quoted YAML flow sequence, so quotes, backslashes, commas and control characters are rejected.
 const ISSUE_LABEL = /^[^\s,'"`\\\p{Cc}](?:[^,'"`\\\p{Cc}]{0,48}[^\s,'"`\\\p{Cc}])?$/u;
 const MAX_DEFAULT_ISSUE_LABELS = 10;
@@ -85,7 +86,7 @@ export function validateHeroesConfig(config, { allowProjectPlaceholder = false }
       (typeof config.reviewBaseline !== 'string' || !/^[0-9a-f]{40,64}$/u.test(config.reviewBaseline))) {
     fail('review_baseline', 'reviewBaseline must be an immutable commit ID');
   }
-  if (config.runners !== undefined) validateRunners(config.runners);
+  if (config.runners !== undefined) validateRunners(config.runners, { allowRetired: true });
   if (config.flowPreflight !== undefined) validateFlowPreflight(config.flowPreflight);
   if (config.defaultIssueLabels !== undefined) validateDefaultIssueLabels(config.defaultIssueLabels);
   if (config.badges !== undefined) {
@@ -144,7 +145,7 @@ function validateRunnerLabels(labels, where) {
   }
 }
 
-export function validateRunners(runners) {
+export function validateRunners(runners, { allowRetired = false } = {}) {
   if (!runners || typeof runners !== 'object' || Array.isArray(runners)) {
     fail('runners', 'runners must be an object with optional "default" and "workflows" keys');
   }
@@ -157,7 +158,7 @@ export function validateRunners(runners) {
       fail('runners', 'runners.workflows must map workflow names to runner label arrays');
     }
     for (const [workflow, labels] of Object.entries(runners.workflows)) {
-      if (!RUNNER_WORKFLOWS.includes(workflow)) {
+      if (!RUNNER_WORKFLOWS.includes(workflow) && !(allowRetired && RETIRED_RUNNER_WORKFLOWS.includes(workflow))) {
         fail('runners', `Unknown workflow in runners.workflows: ${workflow} (known: ${RUNNER_WORKFLOWS.join(', ')})`);
       }
       validateRunnerLabels(labels, `runners.workflows.${workflow}`);
@@ -280,4 +281,14 @@ export function buildHeroesConfig({
     return validateHeroesConfig(config, { allowProjectPlaceholder: true });
   }
   return validateHeroesConfig(config);
+}
+
+/** Runner settings without entries for retired workflows; undefined when nothing is left. */
+export function withoutRetiredRunners(runners) {
+  if (!runners?.workflows) return runners;
+  const workflows = Object.fromEntries(Object.entries(runners.workflows)
+    .filter(([workflow]) => !RETIRED_RUNNER_WORKFLOWS.includes(workflow)));
+  const { workflows: _dropped, ...rest } = runners;
+  const result = Object.keys(workflows).length ? { ...rest, workflows } : rest;
+  return Object.keys(result).length ? result : undefined;
 }

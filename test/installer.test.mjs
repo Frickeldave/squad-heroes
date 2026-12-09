@@ -311,7 +311,7 @@ test('wizard asks for runners once and skips the question when a mapping is stor
     'Runner labels for heroes-ci (comma-separated)': 'self-hosted,large',
   });
   assert.deepEqual(first.runners, { default: ['self-hosted', 'linux'], workflows: { 'heroes-ci': ['self-hosted', 'large'] } });
-  assert.equal(first.asked.filter((label) => label.startsWith('Runner labels for heroes-')).length, 9);
+  assert.equal(first.asked.filter((label) => label.startsWith('Runner labels for heroes-')).length, 8);
   const defaults = await run(null, {});
   assert.deepEqual(defaults.runners, { default: ['ubuntu-latest'] });
   const later = await run({ runners: first.runners, language: 'en' }, {});
@@ -1091,7 +1091,7 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     const output = writes.join('');
     assert.match(output, /scripts\/start-work\.mjs/u);
     assert.match(output, /\.github\/workflows\/heroes-ci\.yml/u);
-    assert.match(output, /Plan: 74 add/u);
+    assert.match(output, /Plan: 73 add/u);
     assert.match(output, /Dry run: .+; no changes/u);
     assert.equal((output.match(/^  - /gmu) ?? []).length, 0);
     assert.doesNotMatch(output, /\[\s*\n\s*\{/u);

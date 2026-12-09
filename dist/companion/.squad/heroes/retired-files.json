@@ -236,6 +236,11 @@
       "replacedBy": ".github/copilot-instructions.custom.md (seed-once, configured language, referenced by the managed section in .github/copilot-instructions.md)",
       "moveTo": ".github/copilot-instructions.custom.md",
       "stock": ["a83d05766ff1cd714cde8ea26810c9fc34fe6223e7367b31c7d7a38468efadd2", "e32282fc99ff1aa707e9f53e98a8115fbe56ebd1c367007e88572c7ddb88f2bc"]
+    },
+    {
+      "target": ".github/workflows/heroes-issue-defaults.yml",
+      "replacedBy": ".github/workflows/heroes-label-enforce.yml (job defaults, same script scripts/heroes-issue-defaults.mjs)",
+      "stock": ["f3c1a64f0a86bb7e5716a4d7b006a122db826a3d5a01569a22b28ce9a137b25e", "dab4886a2b47979420391b642f2769eb8774b4776dafd034f7e08b5754145edb"]
     }
   ]
 }

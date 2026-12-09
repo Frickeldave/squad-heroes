@@ -352,13 +352,6 @@
       "section": "workflow:heroes-configure"
     },
     {
-      "id": "workflow-issue-defaults",
-      "source": ".squad/heroes/companion/workflows/heroes-issue-defaults.yml",
-      "target": ".github/workflows/heroes-issue-defaults.yml",
-      "mode": "managed-section",
-      "section": "workflow:heroes-issue-defaults"
-    },
-    {
       "id": "workflow-release",
       "source": ".squad/heroes/companion/workflows/heroes-release-label.yml",
       "target": ".github/workflows/heroes-release-label.yml",

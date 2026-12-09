@@ -82,7 +82,7 @@ gh issue create --repo {owner}/squad-heroes-snake \
 gh project item-add {project-number} --owner {owner} --url <issue-url>
 ```
 
-Expected: an open issue whose sections (`### Goal`, `### Technical description`, …) follow the template `.github/ISSUE_TEMPLATE/standard.yaml`, deliberately rough (acceptance criteria and open questions empty; Pepper clarifies them in the ReqEng run), with the label `go:no` (not approved); remember the number as `{snake-issue}`. An issue without any `go:*` label gets `go:no` from the `heroes-issue-defaults.yml` workflow (probe: `gh issue create --title test --body test`, then `gh issue view <n> --json labels` after a few seconds). Board status `Backlog` (set by "Item added to project" once its target is configured).
+Expected: an open issue whose sections (`### Goal`, `### Technical description`, …) follow the template `.github/ISSUE_TEMPLATE/standard.yaml`, deliberately rough (acceptance criteria and open questions empty; Pepper clarifies them in the ReqEng run), with the label `go:no` (not approved); remember the number as `{snake-issue}`. An issue without any `go:*` label gets `go:no` from the `defaults` job of the `heroes-label-enforce.yml` workflow (probe: `gh issue create --title test --body test`, then `gh issue view <n> --json labels` after a few seconds). Board status `Backlog` (set by "Item added to project" once its target is configured).
 
 ## Run the flows
 
