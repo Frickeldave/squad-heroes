@@ -14,6 +14,9 @@ import {
   linkBoardProject,
   setBoardSyncVariable,
   BOARD_SYNC_VARIABLE,
+  PROJECT_OWNER_VARIABLE,
+  PROJECT_NUMBER_VARIABLE,
+  setProjectVariables,
   BOARD_SYNC_VALUE,
   preflightGithubAccess,
   resolveBoardProject,
@@ -55,6 +58,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const VERSION = parseJsonFile(path.join(ROOT, 'package.json')).version;
 
 const ADDED_TO_PROJECT_WORKFLOW = 'Item added to project';
+const AUTO_ADD_WORKFLOW = /^auto-add to project\b/u;
 const PROJECT_NUMBER_PLACEHOLDER = '{{PROJECT_NUMBER}}';
 
 export function projectManualInstructions(language, { owner, title, active }) {
@@ -684,6 +688,20 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
           name: BOARD_SYNC_VARIABLE,
           value: BOARD_SYNC_VALUE,
         },
+      }, {
+        id: 'project-variables',
+        target: `github-variable:${config.repository}/${PROJECT_OWNER_VARIABLE},${PROJECT_NUMBER_VARIABLE}`,
+        rendered: '',
+        owner: 'github',
+        mode: 'external',
+        externalAction: 'set-project-variables',
+        actionDetails: {
+          state: projectState,
+          deferred: projectState === 'PLANNED_CREATE',
+          repository: config.repository,
+          owner: config.extensions['board-sync'].owner,
+          number: projectCreation ? PROJECT_NUMBER_PLACEHOLDER : config.extensions['board-sync'].number,
+        },
       });
     }
   }
@@ -890,6 +908,11 @@ export function applyPlan(
     setBoardSyncVariable(plan.config.repository, { ...injected, language: plan.config.language });
     assertNotInterrupted(terminal);
   }
+  let projectVariables = null;
+  if (plan.operations.some(({ id }) => id === 'project-variables')) {
+    projectVariables = setProjectVariables(plan.config.repository, externalBoard, { ...injected, language: plan.config.language });
+    assertNotInterrupted(terminal);
+  }
   let changed = 0;
   const removed = [];
   for (const operation of [...plan.operations.filter(({ id }) => id !== 'heroes-state'),
@@ -918,7 +941,7 @@ export function applyPlan(
     assertNotInterrupted(terminal);
     changed += 1;
   }
-  return { changed, removed, plan: summarizePlan(plan.operations) };
+  return { changed, removed, projectVariables, plan: summarizePlan(plan.operations) };
 }
 
 function operationReason(operation, language) {
@@ -972,6 +995,11 @@ export function manualTodo(plan, language, { preview = false, lookupUrl = !previ
   // The workflow's target value (Set: Status -> Backlog) is neither readable nor settable via API.
   const addedDisabled = enabled && !enabled.some((entry) => normalizeName(entry) === normalizeName(ADDED_TO_PROJECT_WORKFLOW));
   items.push([translate(language, addedDisabled ? 'todo_added_workflow_enable' : 'todo_added_workflow').text]);
+  // Heroes never adds issues to the Project itself; the repository filter of Auto-add is not readable via API.
+  const autoAdd = enabled?.some((entry) => AUTO_ADD_WORKFLOW.test(normalizeName(entry)));
+  items.push([translate(language, autoAdd ? 'todo_auto_add_check' : 'todo_auto_add_enable', {
+    repository: plan.config.repository,
+  }).text]);
   // Hidden board columns are not exposed by the GitHub API, so this stays manual.
   items.push([translate(language, 'todo_hide_columns').text]);
   const duplicates = (schema?.duplicateOptions ?? []).flatMap((group) => {
@@ -1053,6 +1081,13 @@ function projectActionText(operation, language) {
   if (operation.externalAction === 'configure-board-view') {
     return translate(language, 'plan_project_board_view_new', {
       field: details.field,
+    }).text;
+  }
+  if (operation.externalAction === 'set-project-variables') {
+    return translate(language, 'plan_project_variables', {
+      owner: details.owner,
+      number: details.state === 'PLANNED_CREATE' ? translate(language, 'plan_project_variables_new').text : details.number,
+      repository: details.repository,
     }).text;
   }
   if (operation.externalAction === 'set-repository-variable') {

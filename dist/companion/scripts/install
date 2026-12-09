@@ -792,6 +792,14 @@ export async function main() {
         const key = labels.error ? 'labels_unreadable' : labels.failed.length ? 'labels_partial' : 'labels_ready';
         process.stdout.write(`${translate(language, key, values).text}\n`);
       }
+      if (result.projectVariables?.failed.length) {
+        process.stdout.write(`${translate(plan.config.language, 'project_variables_failed', {
+          repository: plan.config.repository,
+          owner: result.projectVariables.owner,
+          number: result.projectVariables.number,
+          reason: result.projectVariables.reason,
+        }).text}\n`);
+      }
       const todo = manualTodo(plan, plan.config.language, {
         language: plan.config.language,
         color: true,

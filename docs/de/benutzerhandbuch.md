@@ -156,9 +156,10 @@ Für ein neu vom Companion angelegtes Project konfiguriert der Installer die Sta
 
 1. Sechs Built-in-Workflows **deaktivieren**: „Item closed“, „Item reopened“, „Pull request merged“, „Code review approved“, „Code changes requested“, „Auto-close issue“. Sie würden den führenden Status überschreiben.
 2. „Item added to project“ **aktiv lassen** und das Ziel auf `Set Status → Backlog` setzen; ohne Ziel schlägt der Workflow fehl.
-3. In der Board-Ansicht die Spalten `Done` und `Cancelled` ausblenden.
+3. „Auto-add to project“ für dieses Repository mit dem Filter `is:issue is:open` **aktivieren**. Heroes-Workflows aktualisieren nur Items, die schon auf dem Board sind, und fügen selbst keine Issues hinzu; bestehende Issues einmalig mit `gh project item-add` hinzufügen.
+4. In der Board-Ansicht die Spalten `Done` und `Cancelled` ausblenden.
    Das Feld **Labels** blendet der Installer in der Standardansicht per API ein (`updateProjectV2View`, `visibleFieldIds`) und prüft die Antwort; so ist `go:yes` auf den Karten sichtbar. Fehlt es trotzdem (etwa in einem bestehenden Project), in der Ansicht über „Fields“ einschalten.
-4. Das Repository-Secret `HEROES_PROJECT_TOKEN` setzen (PAT mit `project`); die Variable `HEROES_BOARD_SYNC=enabled` setzt der Installer (Admin-Recht nötig, sonst manuell `gh variable set HEROES_BOARD_SYNC --body enabled`).
+5. Das Repository-Secret `HEROES_PROJECT_TOKEN` setzen (PAT mit `project`); die Variablen `HEROES_BOARD_SYNC=enabled`, `HEROES_PROJECT_OWNER` und `HEROES_PROJECT_NUMBER` setzt der Installer (Admin-Recht nötig, sonst manuell `gh variable set` wie vom Installer ausgegeben).
 
 ## Troubleshooting
 

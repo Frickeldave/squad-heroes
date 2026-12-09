@@ -179,6 +179,7 @@ test('zero Project dry-run plans explicit create and all follow-up operations wi
     assert.equal(plan.projectCreate.ownerType, 'User');
     assert.deepEqual(plan.operations.filter((op) => op.mode === 'external').map((op) => op.externalAction), [
       'create-project', 'configure-project-schema', 'configure-board-view', 'link-repository', 'set-repository-variable',
+      'set-project-variables',
     ]);
     assert.match(JSON.stringify(result.plan), /\{\{PROJECT_NUMBER\}\}/u);
     assert.equal(existsSync(path.join(root, '.squad/heroes.json')), false);
@@ -303,6 +304,11 @@ test('apply creates once, resolves number, configures and persists recovery stat
     assert.ok(gh.calls[boardView].options.input.includes('BOARD_LAYOUT'));
     const boardInput = JSON.parse(gh.calls[boardView].options.input).variables.input;
     assert.deepEqual(boardInput.configuration.visibleFieldIds, ['F-title', 'F-labels']);
+    assert.deepEqual(gh.calls.filter(({ args }) => args[0] === 'variable').map(({ args }) => args.slice(2, 5)), [
+      ['HEROES_BOARD_SYNC', '--body', 'enabled'],
+      ['HEROES_PROJECT_OWNER', '--body', 'example-test'],
+      ['HEROES_PROJECT_NUMBER', '--body', '42'],
+    ]);
     const rerunOptions = { ...structuredClone(base), createProject: false, createProjectApproved: false, projectTitle: null };
     const rerunPlan = buildInstallPlan(root, rerunOptions, gh); const rerun = applyPlan(root, rerunPlan, {}, gh);
     assert.equal(gh.calls.filter(({ args }) => args.join(' ').includes('createProjectV2')).length, 1);

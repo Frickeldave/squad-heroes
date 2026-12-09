@@ -163,6 +163,8 @@ export function assertStartupChecks(repoRoot, options = {}) {
 }
 
 export const BOARD_SYNC_VARIABLE = 'HEROES_BOARD_SYNC';
+export const PROJECT_OWNER_VARIABLE = 'HEROES_PROJECT_OWNER';
+export const PROJECT_NUMBER_VARIABLE = 'HEROES_PROJECT_NUMBER';
 export const BOARD_SYNC_VALUE = 'enabled';
 
 function run(command, args, options = {}) {
@@ -1182,6 +1184,24 @@ export function setBoardSyncVariable(repository, options = {}) {
     });
   }
   return { name: BOARD_SYNC_VARIABLE, value: BOARD_SYNC_VALUE };
+}
+
+// heroes-configure needs owner and number of the board; a missing right only skips with a manual hint.
+export function setProjectVariables(repository, { owner, number }, options = {}) {
+  const set = [];
+  const failed = [];
+  let reason = '';
+  for (const [name, value] of [[PROJECT_OWNER_VARIABLE, owner], [PROJECT_NUMBER_VARIABLE, String(number)]]) {
+    const result = run('gh', ['variable', 'set', name, '--body', value, '--repo', repository], options);
+    if (result.status === 0) {
+      set.push(name);
+      continue;
+    }
+    assertGhInstalled(result, options);
+    failed.push(name);
+    reason ||= safeStatusSummary(result);
+  }
+  return { owner, number, set, failed, reason };
 }
 
 // Aligns the Heroes labels in the repository: creates missing ones and updates the colour/description of existing

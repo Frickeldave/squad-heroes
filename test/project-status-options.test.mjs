@@ -119,16 +119,18 @@ test('TODO block lists project link, built-in workflows and duplicate cleanup as
   for (const name of ['Item closed', 'Item reopened', 'Pull request merged', 'Code review approved',
     'Code changes requested', 'Auto-close issue']) assert.match(en, new RegExp(`^   - ${name}$`, 'mu'));
   assert.match(en, /^3\. .*keep "Item added to project" enabled and set its target: Set Status → Backlog/mu);
-  assert.match(en, /^4\. In the board view hide the columns Done and Cancelled/mu);
-  assert.match(en, /^5\. .*delete the duplicate options.*"In progress"/mu);
+  assert.match(en, /^4\. .*enable "Auto-add to project" for repository o\/r with filter `is:issue is:open`/mu);
+  assert.match(en, /^5\. In the board view hide the columns Done and Cancelled/mu);
+  assert.match(en, /^6\. .*delete the duplicate options.*"In progress"/mu);
   assert.doesNotMatch(en, /"In Progress"/u);
-  assert.match(en, /^6\. Move the 2 items off the Status option "Ready"/mu);
+  assert.match(en, /^7\. Move the 2 items off the Status option "Ready"/mu);
   const de = manualTodo(plan, 'de', { spawn: viewUrl });
   assert.match(de, /^TODO – das musst du noch tun\n1\. Project öffnen:/u);
   assert.match(de, /^3\. .*„Item added to project“ aktiviert lassen.*Set Status → Backlog/mu);
-  assert.match(de, /^4\. In der Board-Ansicht die Spalten Done und Cancelled ausblenden/mu);
-  assert.match(de, /^5\. .*doppelten Optionen/mu);
-  assert.doesNotMatch(manualTodo(todoPlan({ duplicateOptions: [] }), 'en', { spawn: viewUrl }), /^5\./mu);
+  assert.match(de, /^4\. .*„Auto-add to project“ für das Repository o\/r mit dem Filter `is:issue is:open` aktivieren/mu);
+  assert.match(de, /^5\. In der Board-Ansicht die Spalten Done und Cancelled ausblenden/mu);
+  assert.match(de, /^6\. .*doppelten Optionen/mu);
+  assert.doesNotMatch(manualTodo(todoPlan({ duplicateOptions: [] }), 'en', { spawn: viewUrl }), /^6\./mu);
   assert.match(manualTodo(plan, 'en', { preview: true }), /^TODO – what you will have to do after a real run\n1\. Open the Project: o #3\n/u);
 });
 
@@ -161,7 +163,16 @@ test('TODO lists only built-in workflows that are still enabled', () => {
   const done = manualTodo(plan, 'en', { spawn: workflowGh(every.map((name) => ({ name, enabled: name === 'Item added to project' }))) });
   assert.doesNotMatch(done, /built-in workflows/u);
   assert.match(done, /^2\. .*keep "Item added to project" enabled and set its target: Set Status → Backlog/mu);
-  assert.match(done, /^3\. In the board view hide the columns Done and Cancelled/mu);
+  assert.match(done, /^3\. .*enable "Auto-add to project"/mu);
+  assert.match(done, /^4\. In the board view hide the columns Done and Cancelled/mu);
+
+  const autoAdded = manualTodo(plan, 'en', { spawn: workflowGh([
+    { name: 'Item added to project', enabled: true },
+    { name: 'Auto-add to project', enabled: true },
+  ]) });
+  assert.match(autoAdded, /^3\. .*check that "Auto-add to project" covers repository o\/r/mu);
+  const subIssuesOnly = manualTodo(plan, 'en', { spawn: workflowGh([{ name: 'Auto-add sub-issues to project', enabled: true }]) });
+  assert.match(subIssuesOnly, /enable "Auto-add to project"/u);
 
   const disabled = manualTodo(plan, 'en', { spawn: workflowGh(every.map((name) => ({ name, enabled: false }))) });
   assert.match(disabled, /enable "Item added to project" and set its target: Set Status → Backlog/u);

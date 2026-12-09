@@ -183,7 +183,7 @@ test('planned Project creation survives conflict re-planning and stores the real
   } finally { cleanup(root); }
 });
 
-test('board sync sets the repository variable HEROES_BOARD_SYNC; dry-run, opt-out and flag do not', () => {
+test('board sync sets the repository variables HEROES_BOARD_SYNC and HEROES_PROJECT_OWNER/NUMBER; dry-run, opt-out and flag do not', () => {
   const { root, run, state } = workspace();
   const variableCalls = () => readFileSync(path.join(root, 'gh.log'), 'utf8').split('\n')
     .filter((line) => line.includes('"variable"'));
@@ -192,18 +192,34 @@ test('board sync sets the repository variable HEROES_BOARD_SYNC; dry-run, opt-ou
     const dry = run(...board, '--conflict-policy', 'merge', '--dry-run');
     assert.equal(dry.status, 0, dry.stderr);
     assert.match(dry.stdout, /HEROES_BOARD_SYNC=enabled/u);
+    assert.match(dry.stdout, /HEROES_PROJECT_OWNER=example-test and HEROES_PROJECT_NUMBER=3 in example-test\/snake/u);
     assert.equal(variableCalls().length, 0);
 
     const real = run(...board, '--conflict-policy', 'merge', '--yes');
     assert.equal(real.status, 0, real.stderr);
-    const calls = variableCalls();
-    assert.equal(calls.length, 1);
-    assert.deepEqual(JSON.parse(calls[0]).args, ['variable', 'set', 'HEROES_BOARD_SYNC', '--body', 'enabled', '--repo', 'example-test/snake']);
+    assert.deepEqual(variableCalls().map((line) => JSON.parse(line).args), [
+      ['variable', 'set', 'HEROES_BOARD_SYNC', '--body', 'enabled', '--repo', 'example-test/snake'],
+      ['variable', 'set', 'HEROES_PROJECT_OWNER', '--body', 'example-test', '--repo', 'example-test/snake'],
+      ['variable', 'set', 'HEROES_PROJECT_NUMBER', '--body', '3', '--repo', 'example-test/snake'],
+    ]);
+    assert.doesNotMatch(real.stdout, /HEROES_PROJECT_OWNER\/HEROES_PROJECT_NUMBER/u);
 
     const optOutFlag = run(...board, '--no-board-sync-variable', '--conflict-policy', 'merge', '--yes');
     assert.equal(optOutFlag.status, 0, optOutFlag.stderr);
-    assert.equal(variableCalls().length, 1);
-    assert.doesNotMatch(optOutFlag.stdout, /HEROES_BOARD_SYNC/u);
+    assert.equal(variableCalls().length, 3);
+    assert.doesNotMatch(optOutFlag.stdout, /HEROES_(BOARD_SYNC|PROJECT_)/u);
+  } finally { cleanup(root); }
+});
+
+test('missing admin rights for HEROES_PROJECT_OWNER/NUMBER skip them with a manual hint instead of failing', () => {
+  const { root, run, state } = workspace();
+  try {
+    writeFileSync(state, JSON.stringify({ options: [...STATUS_OPTION_NAMES], variableDenied: ['HEROES_PROJECT_OWNER', 'HEROES_PROJECT_NUMBER'] }));
+    const real = run(...board, '--conflict-policy', 'merge', '--yes');
+    assert.equal(real.status, 0, real.stderr);
+    assert.match(real.stdout, /Could not set the repository variables HEROES_PROJECT_OWNER\/HEROES_PROJECT_NUMBER in example-test\/snake \(.*403.*\); skipped\./u);
+    assert.match(real.stdout, /gh variable set HEROES_PROJECT_OWNER --body example-test --repo example-test\/snake && gh variable set HEROES_PROJECT_NUMBER --body 3 --repo example-test\/snake/u);
+    assert.match(real.stdout, /TODO/u);
   } finally { cleanup(root); }
 });
 

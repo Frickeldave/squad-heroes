@@ -156,9 +156,10 @@ For a Project newly created by Companion, the installer automatically configures
 
 1. **Disable** the six built-in workflows: "Item closed", "Item reopened", "Pull request merged", "Code review approved", "Code changes requested", "Auto-close issue". They would overwrite the leading status.
 2. **Keep** "Item added to project" enabled and set its target to `Set Status → Backlog`; without a target the workflow fails.
-3. Hide the `Done` and `Cancelled` columns in the board view.
+3. **Enable** "Auto-add to project" for this repository with filter `is:issue is:open`. Heroes workflows only update items already on the board and never add issues themselves; add existing issues once with `gh project item-add`.
+4. Hide the `Done` and `Cancelled` columns in the board view.
    The installer shows the **Labels** field in the default view via the API (`updateProjectV2View`, `visibleFieldIds`) and verifies the response, so `go:yes` is visible on the cards. If it is missing anyway (for example in an existing Project), switch it on under "Fields" in the view.
-4. Set the repository secret `HEROES_PROJECT_TOKEN` (PAT with `project`); the installer sets the variable `HEROES_BOARD_SYNC=enabled` (needs admin rights, otherwise run `gh variable set HEROES_BOARD_SYNC --body enabled` manually).
+5. Set the repository secret `HEROES_PROJECT_TOKEN` (PAT with `project`); the installer sets the variables `HEROES_BOARD_SYNC=enabled`, `HEROES_PROJECT_OWNER` and `HEROES_PROJECT_NUMBER` (needs admin rights, otherwise run `gh variable set` manually as printed by the installer).
 
 ## Troubleshooting
 

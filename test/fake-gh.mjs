@@ -20,7 +20,11 @@ else if (args[0] === 'api' && String(args[1]).startsWith('repos/') && state.repo
   process.stderr.write('gh: Not Found (HTTP 404)\n');
   process.exitCode = 1;
 } else if (args[0] === 'api' && String(args[1]).startsWith('repos/')) out({ id: 1, pull: true, push: true });
-else if (args[0] === 'label' && args[1] === 'list') {
+else if (args[0] === 'variable' && (state.variableDenied ?? []).includes(args[2])) {
+  // state.variableDenied: variable names whose `gh variable set` fails like a missing admin right
+  process.stderr.write('HTTP 403: Resource not accessible by integration\n');
+  process.exitCode = 1;
+} else if (args[0] === 'label' && args[1] === 'list') {
   // state.labels: names (no colour/description) or { name, color, description }
   out((state.labels ?? []).map((label) => (typeof label === 'string' ? { name: label } : label)));
 } else if (args[0] === 'label' && (args[1] === 'create' || args[1] === 'edit')) {
