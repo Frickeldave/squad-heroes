@@ -236,7 +236,7 @@ if (args[0] === 'auth') {
 } else if (text.includes('repositoryOwner')) {
   console.log(JSON.stringify({ data: { repositoryOwner: {
     id: kind === 'organization' ? 'O_OWNER' : 'U_OWNER',
-    login: 'frickeldave-test',
+    login: 'example-test',
     __typename: kind === 'organization' ? 'Organization' : 'User',
   } } }));
 } else if (text.includes('projectV2(number:')) {
@@ -256,7 +256,7 @@ if (args[0] === 'auth') {
       path: kind === 'auth-error' ? [branch] : [opposite],
       message: kind === 'auth-error'
         ? 'Bad credentials'
-        : \`Could not resolve to a \${oppositeName} with the login of frickeldave-test.\`,
+        : \`Could not resolve to a \${oppositeName} with the login of example-test.\`,
     }],
   };
   console.log(JSON.stringify(payload));
@@ -283,7 +283,7 @@ if (args[0] === 'auth') {
           GH_PROJECT_TOKEN: 'project-only-token',
           HEROES_CHECK_ONLY: 'true',
           HEROES_CONFIGURE_PROJECT: 'true',
-          HEROES_PROJECT_OWNER: 'frickeldave-test',
+          HEROES_PROJECT_OWNER: 'example-test',
           HEROES_PROJECT_NUMBER: '3',
         },
       });
@@ -899,7 +899,7 @@ test('organization projects_v2_item payloads (direct or forwarded as client_payl
     action: 'edited',
     projects_v2_item: { node_id: 'PVTI_1', content_node_id: 'I_1', content_type: 'Issue', ...item },
     changes: { field_value: { field_name: 'Status', project_number: 7, from: { name: 'Backlog' }, to: { name: 'Needs Research' }, ...change } },
-    sender: { login: 'david', type: 'User' },
+    sender: { login: 'example-user', type: 'User' },
     ...extra,
   });
   assert.deepEqual(parseProjectItemEvent(payload(), { projectNumber: '7' }), { relevant: true, from: 'Backlog', to: 'Needs Research', contentNodeId: 'I_1' });

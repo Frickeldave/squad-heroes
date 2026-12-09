@@ -176,16 +176,16 @@ test('GitHub preflight uses one permissions check and returns booleans only', ()
 
 test('GitHub preflight accepts enterprise-managed logins with underscores', () => {
   const fixture = ghFixture({ status: 0, stdout: '{"pull":true,"push":true}' }, {
-    account: { status: 0, stdout: 'david-koenig_adessose\n', stderr: '' },
+    account: { status: 0, stdout: 'example-user\n', stderr: '' },
     auth: {
       status: 0,
-      stdout: "Logged in to github.com account david-koenig_adessose\n- Token scopes: 'repo', 'project'\n",
+      stdout: "Logged in to github.com account example-user\n- Token scopes: 'repo', 'project'\n",
       stderr: '',
     },
   });
 
   const authentication = assertGithubAuthentication({ spawn: fixture.spawn });
-  assert.equal(authentication.account, 'david-koenig_adessose');
+  assert.equal(authentication.account, 'example-user');
   assert.deepEqual(authentication.scopes, ['repo', 'project']);
 });
 
@@ -258,7 +258,7 @@ test('GitHub Project scope and access failures are actionable and localized', ()
 });
 
 const projectAuthentication = {
-  account: 'frickeldave-test',
+  account: 'example-test',
   projectScope: true,
   scopes: ['project'],
   scopeStatus: 'project granted',
@@ -292,10 +292,10 @@ test('Project write verification accepts only matching partial GraphQL NOT_FOUND
       errors: [{
         type: 'NOT_FOUND',
         path: [item.opposite],
-        message: `Could not resolve to a ${item.oppositeName} with the login of 'frickeldave-test'.`,
+        message: `Could not resolve to a ${item.oppositeName} with the login of 'example-test'.`,
       }],
     };
-    const result = assertProjectWriteAccess('frickeldave-test/repository', {
+    const result = assertProjectWriteAccess('example-test/repository', {
       number: 3,
       ownerType: item.ownerType,
     }, {
@@ -323,10 +323,10 @@ test('Project write verification rejects partial status without a valid writable
         errors: [{
           type: 'NOT_FOUND',
           path: ['organization'],
-          message: "Could not resolve to an Organization with the login of 'frickeldave-test'.",
+          message: "Could not resolve to an Organization with the login of 'example-test'.",
         }],
       }),
-      stderr: "gh: Could not resolve to an Organization with the login of 'frickeldave-test'.",
+      stderr: "gh: Could not resolve to an Organization with the login of 'example-test'.",
     },
     {
       status: 1,
@@ -350,7 +350,7 @@ test('Project write verification rejects partial status without a valid writable
     },
   ];
   for (const denied of deniedPayloads) {
-    assert.throws(() => assertProjectWriteAccess('frickeldave-test/repository', {
+    assert.throws(() => assertProjectWriteAccess('example-test/repository', {
       number: 3,
       ownerType: 'User',
     }, {

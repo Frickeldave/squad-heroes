@@ -16,7 +16,7 @@ npm run e2e -- --stage real            # echtes Modell mai-code-2
 | `--preflight-only` | nur Voraussetzungen prüfen, nichts anlegen |
 | `--keep` | Repo, Project und Arbeitsverzeichnis behalten |
 | `--resume NAME`, `--only PHASE` | Lauf fortsetzen bzw. nur eine Phase ausführen (`--only` braucht `--resume`) |
-| `--account NAME`, `--switch-account` | erwarteter gh-Account (Standard: `DEFAULT_ACCOUNT` in `scripts/e2e-helpers.mjs`); mit `--switch-account` führt das Script bei falschem aktivem Account selbst `gh auth switch -u NAME` aus (ohne: Rückfrage im TTY, sonst ist der Preflight rot) |
+| `--account NAME`, `--switch-account` | erwarteter gh-Account (ohne Schalter: Umgebungsvariable `HEROES_E2E_ACCOUNT`; fehlt beides, bricht das Script mit Exit-Code 64 ab, einen eingebauten Standard gibt es nicht); mit `--switch-account` führt das Script bei falschem aktivem Account selbst `gh auth switch -u NAME` aus (ohne: Rückfrage im TTY, sonst ist der Preflight rot) |
 | `--language de\|en` | Sprache von Companion und Issue-Vorlage (Standard `de`) |
 | `--reviewer-account NAME` | zweiter Account für Review und Approve (ohne: Kommentar-Review und manueller Merge-Schritt) |
 | `--admin` | Merge mit `gh pr merge --admin` |
@@ -94,7 +94,7 @@ Ziel: das ganze Szenario gegen GitHub mit der **echten Copilot CLI** durchspiele
 **1. Voraussetzungen (einmalig)**
 
 - Im Produkt-Repo arbeiten: `cd /pfad/zum/squad-heroes`. Node ≥ 20, git, gh, `squad --version` ≥ 2.0.0; tmux ist optional (ist es installiert, startet ein Flow eine tmux-Sitzung `IS<n>`; mit `npm run start-… -- --notmux IS<n>` läuft er im Vordergrund).
-- gh-Accounts: der E2E-Account (Standard: `DEFAULT_ACCOUNT` in `scripts/e2e-helpers.mjs`) legt Repo und Project an und braucht die Scopes `repo`, `project`, `workflow`, `delete_repo` (fehlen sie: `gh auth refresh -h github.com -s <scopes>` selbst ausführen; das Script tut es nie). Für Review und Approve ein **zweiter** Account (`--reviewer-account`, z. B. `<Reviewer-Account>`); er muss in gh angemeldet sein (`gh auth status`), weil das Script `gh auth token -u <Account>` nutzt, und er muss die Einladung ins Testrepo annehmen.
+- gh-Accounts: der E2E-Account (`--account` oder dauerhaft `export HEROES_E2E_ACCOUNT=<E2E-Account>`, z. B. im Shell-Profil) legt Repo und Project an und braucht die Scopes `repo`, `project`, `workflow`, `delete_repo` (fehlen sie: `gh auth refresh -h github.com -s <scopes>` selbst ausführen; das Script tut es nie). Für Review und Approve ein **zweiter** Account (`--reviewer-account`, z. B. `<Reviewer-Account>`); er muss in gh angemeldet sein (`gh auth status`), weil das Script `gh auth token -u <Account>` nutzt, und er muss die Einladung ins Testrepo annehmen.
 - Copilot CLI: `copilot --version` muss laufen und angemeldet sein (Copilot-Lizenz des Accounts; der Reviewer-Account braucht sie ebenfalls, weil `start-review` mit seinem Token läuft). Der Preflight prüft im Stage `real`, ob `copilot` existiert, **nicht** ob die Modelle verfügbar sind. Der Installer schreibt in `.squad/heroes.json`: ReqEng `mai-code-2`, Work `claude-sonnet-5.5`, Review `gpt-6.1-terra`; der Mensch startet die Flows ohne `--model`, also gelten diese Werte. Ist eines nicht verfügbar: den Flow mit `npm run start-<flow> -- --model <ID> IS<n>` selbst starten (Flags brauchen `--`).
 - Ein echtes Terminal (TTY) mit Platz für zwei Fenster: eines für das Script, eines für die Flows im Haupt-Checkout des Testrepos.
 
@@ -181,7 +181,7 @@ Sicherheit: Angefasst werden nur Namen, die **exakt** auf `squad-heroes-e2e-<YYY
 | `--only NAME` | nur diesen Versuch (mehrfach oder kommagetrennt) |
 | `--older-than DAUER` | nur Versuche älter als `30m`, `12h`, `2d`, `1w` (Alter laut Zeitstempel im Namen) |
 | `--local-only`, `--remote-only` | nur lokale bzw. nur Remote-Spuren |
-| `--account NAME`, `--switch-account` | E2E-Account (Standard: `DEFAULT_ACCOUNT` in `scripts/e2e-helpers.mjs`); bei falschem aktivem Account selbst `gh auth switch -u NAME` ausführen und danach den vorherigen Account wiederherstellen |
+| `--account NAME`, `--switch-account` | E2E-Account (ohne Schalter: `HEROES_E2E_ACCOUNT`; fehlt beides, geht nur `--local-only`, sonst Exit-Code 64); bei falschem aktivem Account selbst `gh auth switch -u NAME` ausführen und danach den vorherigen Account wiederherstellen |
 
 Der Account braucht die Scopes `repo`, `project` und `delete_repo`; fehlen sie, nennt das Script nur den Befehl (`gh auth refresh` führt es nie aus) und löscht nichts. Exit-Code: 0 ok, 1 etwas blieb übrig (Aufruf wiederholen, das Script ist idempotent), 2 Voraussetzung rot, 64 Aufruffehler.
 

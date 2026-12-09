@@ -23,7 +23,7 @@ function workspace({ env = {} } = {}) {
   writeFileSync(log, '');
   const run = (...flags) => spawnSync(process.execPath, [
     path.join(productRoot, 'scripts/install.mjs'),
-    '--target', root, '--repository', 'frickeldave-test/snake', '--project-type', '001', '--language', 'en',
+    '--target', root, '--repository', 'example-test/snake', '--project-type', '001', '--language', 'en',
     '--deployment-branches', '1', '--deployment-branch-1', 'main',
     '--model-reqeng', 'mai-code-2', '--model-work', 'claude-sonnet-5.5', '--model-review', 'gpt-6.1-terra',
     ...flags,
@@ -41,7 +41,7 @@ test('non-TTY run without required switches names them and writes nothing', () =
   const { root } = workspace();
   try {
     const result = spawnSync(process.execPath, [path.join(productRoot, 'scripts/install.mjs'),
-      '--target', root, '--repository', 'frickeldave-test/snake', '--language', 'en'], {
+      '--target', root, '--repository', 'example-test/snake', '--language', 'en'], {
       encoding: 'utf8',
       env: { ...process.env, PATH: `${path.join(root, 'bin')}:${process.env.PATH}`, FAKE_GH_STATE: path.join(root, 's.json'), FAKE_GH_LOG: path.join(root, 'gh.log') },
     });
@@ -126,7 +126,7 @@ test('startup preflight reports Squad and gh problems together before anything e
     writeFileSync(path.join(root, '.github/agents/squad.agent.md'), '# emptied\n');
     for (const extra of [[], ['--dry-run']]) {
       const result = spawnSync(process.execPath, [path.join(productRoot, 'scripts/install.mjs'),
-        '--target', root, '--repository', 'frickeldave-test/snake', '--language', 'en', ...extra], {
+        '--target', root, '--repository', 'example-test/snake', '--language', 'en', ...extra], {
         encoding: 'utf8',
         env: { ...process.env, PATH: path.join(root, 'no-tools'), NO_COLOR: '1' },
       });
@@ -174,7 +174,7 @@ test('board sync sets the repository variable HEROES_BOARD_SYNC; dry-run, opt-ou
     assert.equal(real.status, 0, real.stderr);
     const calls = variableCalls();
     assert.equal(calls.length, 1);
-    assert.deepEqual(JSON.parse(calls[0]).args, ['variable', 'set', 'HEROES_BOARD_SYNC', '--body', 'enabled', '--repo', 'frickeldave-test/snake']);
+    assert.deepEqual(JSON.parse(calls[0]).args, ['variable', 'set', 'HEROES_BOARD_SYNC', '--body', 'enabled', '--repo', 'example-test/snake']);
 
     const optOutFlag = run(...board, '--no-board-sync-variable', '--conflict-policy', 'merge', '--yes');
     assert.equal(optOutFlag.status, 0, optOutFlag.stderr);
@@ -208,7 +208,7 @@ test('every gh call of the installer uses the resolved host: GITHUB_SERVER_URL, 
   const remote = workspace({ env: { GITHUB_SERVER_URL: '', GH_HOST: '' } });
   try {
     spawnSync('git', ['init', '-q'], { cwd: remote.root });
-    spawnSync('git', ['remote', 'add', 'origin', 'git@ghes.example.com:frickeldave-test/snake.git'], { cwd: remote.root });
+    spawnSync('git', ['remote', 'add', 'origin', 'git@ghes.example.com:example-test/snake.git'], { cwd: remote.root });
     const result = remote.run('--no-board-sync', '--conflict-policy', 'merge', '--yes');
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual([...new Set(calls(remote.root).map(({ host }) => host))], ['ghes.example.com']);

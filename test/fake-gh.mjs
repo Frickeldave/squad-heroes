@@ -29,7 +29,7 @@ else if (args[0] === 'label' && args[1] === 'create') {
   // state.empty: no Project until createProjectV2 ran (then the new one is number 7)
   out({ projects: state.empty && !state.created ? [] : [{ number: projectNumber, title: state.title ?? 'board', owner: { type: 'User' } }] });
 } else if (args[0] === 'project' && args[1] === 'view') {
-  out({ number: projectNumber, id: `P${projectNumber}`, url: `https://github.com/users/frickeldave-test/projects/${projectNumber}` });
+  out({ number: projectNumber, id: `P${projectNumber}`, url: `https://github.com/users/example-test/projects/${projectNumber}` });
 } else if (args[0] === 'project' && args[1] === 'field-list') {
   out({ fields: [{
     id: 'F1', name: 'Status', type: 'ProjectV2SingleSelectField',
@@ -58,7 +58,7 @@ else if (args[0] === 'api' && args[1] === 'graphql') {
       configuration: { visibleFields: { nodes: [{ id: 'F-title', name: 'Title' }] } },
     }] } } } });
   } else if (text.includes('isViewer')) {
-    out({ data: { organization: null, user: { id: 'U1', login: 'frickeldave-test', __typename: 'User', isViewer: true } } });
+    out({ data: { organization: null, user: { id: 'U1', login: 'example-test', __typename: 'User', isViewer: true } } });
   } else if (text.includes('projectV2(number:')) {
     out({ data: { user: { projectV2: { id: `P${projectNumber}`, number: projectNumber, viewerCanUpdate: true } } } });
   } else if (text.includes('repository(owner:')) out({ data: { repository: { id: 'R1' } } });

@@ -107,13 +107,13 @@ test('accepts exactly one to three distinct branch refs without normalization', 
 
 test('board state remains valid after Project number resolution', () => {
   const config = buildHeroesConfig({
-    repository: 'frickeldave-test/squad-heroes-snake',
+    repository: 'example-test/squad-heroes-snake',
     language: 'en',
     modelDefaults: { reqeng: 'a', work: 'b', review: 'c' },
     branches: ['main'],
     boardSync: true,
     board: {
-      owner: 'frickeldave-test',
+      owner: 'example-test',
       number: 42,
     },
   });

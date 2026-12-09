@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { retryTransient } from '../.squad/heroes/companion/scripts/flow-gates.mjs';
 import { heroesLabels, rosterSlugs } from '../.squad/heroes/companion/scripts/heroes-labels.mjs';
 import {
-  BUILTIN_WORKFLOWS, E2E_RELEASE_LABEL, HELP, ISSUE_STATUS_QUERY, MODEL, PHASES, PROJECT_SETTINGS_QUERY, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
+  BUILTIN_WORKFLOWS, E2E_RELEASE_LABEL, HELP, MISSING_ACCOUNT, ISSUE_STATUS_QUERY, MODEL, PHASES, PROJECT_SETTINGS_QUERY, UsageError, addIssueToProject, defaultRun, guardCleanupTarget,
   parseArgs, preflightPassed, projectSettingsProblems, redact, removeLock, renderPreflight, renderResults, runPreflight, statusFromIssueQuery,
   configureRunProblem, missingLabels, packageProblem, teamMemberSlug, timestampName, updateMainCheckout, waitForFreshReleaseRun, verifyGoLabelAfterMove, reqengGoLabelProblem, writeLock,
 } from './e2e-helpers.mjs';
@@ -760,6 +760,7 @@ async function main() {
   if (options.help) { console.log(HELP); return 0; }
   const unusable = interactiveProblem(options, process.stdin.isTTY);
   if (unusable) { console.error(unusable); return 64; }
+  if (!options.account) { console.error(MISSING_ACCOUNT); return 64; }
   if (options.resume && !existsSync(statePath(options.resume))) {
     console.error(`Kein Lauf ${options.resume}: ${statePath(options.resume)} fehlt.`);
     return 64;

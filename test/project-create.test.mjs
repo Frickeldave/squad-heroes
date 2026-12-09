@@ -9,7 +9,7 @@ import { STATUS_OPTION_NAMES } from '../src/config.mjs';
 import { cleanup, commandResult, fixture } from './helpers.mjs';
 
 const base = {
-  repository: 'frickeldave-test/squad-heroes-snake',
+  repository: 'example-test/squad-heroes-snake',
   profile: '001',
   language: 'en',
   branches: ['main'],
@@ -55,7 +55,7 @@ function githubFixture({
       const text = `${args.join(' ')} ${options?.input ?? ''}`;
       if (text.includes('isViewer')) {
         return commandResult(JSON.stringify({ data: { organization: null, user: {
-          id: 'U_OWNER', login: 'frickeldave-test', __typename: 'User', isViewer: !denyCreate,
+          id: 'U_OWNER', login: 'example-test', __typename: 'User', isViewer: !denyCreate,
         } } }));
       }
       if (text.includes('createProjectV2')) {
@@ -114,14 +114,14 @@ test('Project creation owner resolution accepts user and organization partial Gr
     const [type, branch, opposite, oppositeName, isViewer, viewerCanAdminister] = item;
     const identity = {
       id: `${type}_OWNER`,
-      login: 'frickeldave-test',
+      login: 'example-test',
       __typename: type,
       ...(isViewer !== undefined ? { isViewer } : {}),
       ...(viewerCanAdminister !== undefined ? { viewerCanAdminister } : {}),
     };
-    const result = resolveProjectOwnerForCreate('frickeldave-test/repository', 'fixture', {
+    const result = resolveProjectOwnerForCreate('example-test/repository', 'fixture', {
       authentication: {
-        account: 'frickeldave-test',
+        account: 'example-test',
         projectScope: true,
         scopes: ['project'],
       },
@@ -132,10 +132,10 @@ test('Project creation owner resolution accepts user and organization partial Gr
           errors: [{
             type: 'NOT_FOUND',
             path: [opposite],
-            message: `Could not resolve to a ${oppositeName} with the login of 'frickeldave-test'.`,
+            message: `Could not resolve to a ${oppositeName} with the login of 'example-test'.`,
           }],
         }),
-        stderr: `gh: Could not resolve to a ${oppositeName} with the login of 'frickeldave-test'.`,
+        stderr: `gh: Could not resolve to a ${oppositeName} with the login of 'example-test'.`,
       }),
     });
     assert.equal(result.ownerType, type);
@@ -144,9 +144,9 @@ test('Project creation owner resolution accepts user and organization partial Gr
 });
 
 test('Project creation owner resolution rejects auth errors despite valid partial data', () => {
-  assert.throws(() => resolveProjectOwnerForCreate('frickeldave-test/repository', 'fixture', {
+  assert.throws(() => resolveProjectOwnerForCreate('example-test/repository', 'fixture', {
     authentication: {
-      account: 'frickeldave-test',
+      account: 'example-test',
       projectScope: true,
       scopes: ['project'],
     },
@@ -155,7 +155,7 @@ test('Project creation owner resolution rejects auth errors despite valid partia
       stdout: JSON.stringify({
         data: { user: {
           id: 'U_OWNER',
-          login: 'frickeldave-test',
+          login: 'example-test',
           __typename: 'User',
           isViewer: true,
         } },
@@ -174,7 +174,7 @@ test('zero Project dry-run plans explicit create and all follow-up operations wi
     const result = applyPlan(root, plan, { dryRun: true }, gh);
     assert.equal(result.changed, 0);
     assert.ok(plan.projectCreate);
-    assert.equal(plan.projectCreate.owner, 'frickeldave-test');
+    assert.equal(plan.projectCreate.owner, 'example-test');
     assert.equal(plan.projectCreate.title, 'squad-heroes-snake');
     assert.equal(plan.projectCreate.ownerType, 'User');
     assert.deepEqual(plan.operations.filter((op) => op.mode === 'external').map((op) => op.externalAction), [
@@ -234,7 +234,7 @@ test('zero Project interactive flow collects planned config without a token prom
       board: {},
     }, null, async (label, fallback) => {
       asked.push(label);
-      if (label.includes('owner') && label.includes('frickeldave-test')) return 'y';
+      if (label.includes('owner') && label.includes('example-test')) return 'y';
       return answers.get(label) ?? fallback;
     }, async (_label, choices) => choices[0], gh);
     assert.ok(gh.calls.some(({ args }) => args[0] === 'project' && args[1] === 'list'));
@@ -268,10 +268,10 @@ test('zero Project menu offers concrete manual and cancel recovery without mutat
           return choices[selectedIndex];
         }, gh), (error) => {
           const message = String(error.message);
-          assert.match(message, /frickeldave-test/u);
+          assert.match(message, /example-test/u);
           assert.match(message, /squad-heroes-snake/u);
-          assert.match(message, /gh project create --owner frickeldave-test --title squad-heroes-snake/u);
-          assert.match(message, /gh project list --owner frickeldave-test --limit 100 --format json/u);
+          assert.match(message, /gh project create --owner example-test --title squad-heroes-snake/u);
+          assert.match(message, /gh project list --owner example-test --limit 100 --format json/u);
           assert.match(message, /--project-number <number>/u);
           assert.match(message, /HEROES_PROJECT_TOKEN/u);
           assert.match(message, /--dry-run/u);
@@ -330,7 +330,7 @@ test('denied create and partial schema failure fail closed with recovery guidanc
   try {
     assert.throws(() => buildInstallPlan(denied, structuredClone(base), deniedGh), (error) => {
       assert.match(error.message, /403|creation.*denied/iu);
-      assert.match(error.message, /gh project create --owner frickeldave-test --title squad-heroes-snake/u);
+      assert.match(error.message, /gh project create --owner example-test --title squad-heroes-snake/u);
       assert.doesNotMatch(error.message, /ghp_|token=/u);
       return true;
     });
@@ -342,7 +342,7 @@ test('denied create and partial schema failure fail closed with recovery guidanc
     const plan = buildInstallPlan(partial, structuredClone(base), partialGh);
     assert.throws(() => applyPlan(partial, plan, {}, partialGh), (error) => {
       assert.match(error.message, /partially|schema|field|recover/iu);
-      assert.match(error.message, /gh project list --owner frickeldave-test --limit 100 --format json/u);
+      assert.match(error.message, /gh project list --owner example-test --limit 100 --format json/u);
       assert.doesNotMatch(error.message, /gh project create --owner/u);
       assert.match(error.message, /No local Companion state was written/u);
       assert.doesNotMatch(error.message, /ghp_|token=/u);
@@ -358,8 +358,8 @@ test('denied create and partial schema failure fail closed with recovery guidanc
     const plan = buildInstallPlan(failedCreate, structuredClone(base), failedCreateGh);
     assert.throws(() => applyPlan(failedCreate, plan, {}, failedCreateGh), (error) => {
       assert.match(error.message, /Project may nevertheless already exist/u);
-      assert.match(error.message, /gh project list --owner frickeldave-test --limit 100 --format json/u);
-      assert.match(error.message, /gh project create --owner frickeldave-test --title squad-heroes-snake/u);
+      assert.match(error.message, /gh project list --owner example-test --limit 100 --format json/u);
+      assert.match(error.message, /gh project create --owner example-test --title squad-heroes-snake/u);
       assert.doesNotMatch(error.message, /creation failed|ghp_|token=/u);
       return true;
     });
@@ -469,14 +469,14 @@ const wizardOptions = (extra = {}) => ({
 
 test('Project detection classifies exact, adaptable and Status-less Projects read-only', () => {
   const gh = githubFixture({ projects: detectionProjects, fields: detectionFields });
-  const detected = detectBoardProjects('frickeldave-test/squad-heroes-snake', {
+  const detected = detectBoardProjects('example-test/squad-heroes-snake', {
   }, { ...gh, projectCatalog: detectionProjects });
   assert.deepEqual(detected.map(({ number, kind }) => [number, kind]), [[7, 'exact'], [8, 'adaptable'], [9, 'adaptable']]);
   assert.deepEqual(detected[0].extraOptions, ['Extra']);
   assert.deepEqual(detected[1].missingOptions, ['Backlog', 'Needs Research', 'Ready to Implement', 'In Review', 'Blocked', 'Cancelled']);
   assert.equal(detected[2].missingOptions.length, targetNames.length);
   assert.equal(writes(gh).length, 0);
-  assert.throws(() => detectBoardProjects('frickeldave-test/squad-heroes-snake', {
+  assert.throws(() => detectBoardProjects('example-test/squad-heroes-snake', {
   }, { spawn: () => ({ error: { code: 'ENOENT' } }), projectCatalog: detectionProjects, language: 'en' }),
   (error) => error.code === 'gh_cli_missing');
 });

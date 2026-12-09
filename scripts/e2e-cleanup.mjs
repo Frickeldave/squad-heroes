@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { retryTransient } from '../.squad/heroes/companion/scripts/flow-gates.mjs';
-import { DEFAULT_ACCOUNT, UsageError, defaultRun, formatDuration, guardCleanupTarget, pidAlive, readLock, redact, refreshCommand } from './e2e-helpers.mjs';
+import { ACCOUNT_ENV, MISSING_ACCOUNT, UsageError, envAccount, defaultRun, formatDuration, guardCleanupTarget, pidAlive, readLock, redact, refreshCommand } from './e2e-helpers.mjs';
 
 export const ATTEMPT_PATTERN = /^squad-heroes-e2e-\d{14}$/u;
 const LOG_FILE = /^(squad-heroes-e2e-\d{14})\.log$/u;
@@ -30,7 +30,7 @@ Ablauf: finden → Plan anzeigen → Rückfrage [j/N] (Standard Nein) → lösch
   --older-than DAUER    nur Versuche älter als DAUER (z. B. 30m, 12h, 2d, 1w; Alter laut Zeitstempel im Namen)
   --local-only          nur lokale Spuren (kein gh-Zugriff)
   --remote-only         nur Remote-Spuren (Repos, Projects)
-  --account NAME        E2E-Account (Standard ${DEFAULT_ACCOUNT})
+  --account NAME        E2E-Account (Standard: Umgebungsvariable ${ACCOUNT_ENV}; ohne beides nur mit --local-only)
   --switch-account      bei falschem aktivem gh-Account selbst 'gh auth switch -u NAME' ausführen und danach den vorherigen Account wiederherstellen
   --help
 
@@ -54,8 +54,8 @@ export function attemptTime(name) {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day && date.getUTCHours() === hour ? date : null;
 }
 
-export function parseCleanupArgs(argv) {
-  const options = { dryRun: false, yes: false, only: [], olderThan: null, localOnly: false, remoteOnly: false, account: DEFAULT_ACCOUNT, switchAccount: false, help: false };
+export function parseCleanupArgs(argv, env = process.env) {
+  const options = { dryRun: false, yes: false, only: [], olderThan: null, localOnly: false, remoteOnly: false, account: envAccount(env), switchAccount: false, help: false };
   const value = (index, flag) => {
     const next = argv[index + 1];
     if (next === undefined || next.startsWith('--')) throw new UsageError(`${flag} braucht einen Wert.`);
@@ -165,7 +165,7 @@ export function discover({ run = defaultRun, logDir, workRoot, cwd = process.cwd
   for (const attempt of [...attempts.values()].sort((a, b) => a.name.localeCompare(b.name))) {
     if (options.only.length && !options.only.includes(attempt.name)) continue;
     const owner = attempt.state?.owner;
-    if (owner && owner.toLowerCase() !== options.account.toLowerCase()) warnings.push(`${attempt.name}: State nennt Owner ${owner} – Remote-Spuren dieses Accounts werden nie angefasst.`);
+    if (owner && options.account && owner.toLowerCase() !== options.account.toLowerCase()) warnings.push(`${attempt.name}: State nennt Owner ${owner} – Remote-Spuren dieses Accounts werden nie angefasst.`);
     if (attempt.lock && isAlive(attempt.lock.pid)) { skipped.push({ name: attempt.name, reason: `läuft noch (PID ${attempt.lock.pid})` }); continue; }
     if (options.olderThan) {
       const time = attemptTime(attempt.name);
@@ -302,12 +302,16 @@ export async function cleanupMain({
   isAlive = pidAlive, retry = {}, signals = false,
 } = {}) {
   let options;
-  try { options = parseCleanupArgs(argv); } catch (error) {
+  try { options = parseCleanupArgs(argv, env); } catch (error) {
     if (!(error instanceof UsageError)) throw error;
     console.error(`${error.message}\n\n${CLEANUP_HELP}`);
     return 64;
   }
   if (options.help) { say(CLEANUP_HELP); return 0; }
+  if (!options.localOnly && !options.account) {
+    console.error(MISSING_ACCOUNT);
+    return 64;
+  }
   if (!options.dryRun && !options.yes && !isTTY) {
     console.error('Rückfrage ohne TTY: --yes setzen (oder --dry-run zum Auflisten).');
     return 64;

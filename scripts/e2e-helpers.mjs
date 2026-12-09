@@ -5,7 +5,9 @@ import { accessSync, constants, existsSync, readFileSync, rmSync, statfsSync, wr
 import path from 'node:path';
 import { retryTransient } from '../.squad/heroes/companion/scripts/flow-gates.mjs';
 
-export const DEFAULT_ACCOUNT = 'Frickeldave';
+// The E2E account has no built-in default: --account NAME, otherwise this environment variable.
+export const ACCOUNT_ENV = 'HEROES_E2E_ACCOUNT';
+export const MISSING_ACCOUNT = `E2E-Account fehlt: --account NAME angeben oder die Umgebungsvariable ${ACCOUNT_ENV} setzen.`;
 export const REQUIRED_SCOPES = ['repo', 'project', 'delete_repo', 'workflow'];
 export const MODEL = 'mai-code-2';
 export const STAGES = ['stubs', 'real', 'all'];
@@ -32,9 +34,13 @@ export function defaultRun(command, args, options = {}) {
   return { status: result.status ?? (result.error ? 127 : 1), stdout: result.stdout ?? '', stderr: result.stderr ?? '', error: result.error };
 }
 
-export function parseArgs(argv) {
+export function envAccount(env = process.env) {
+  return env[ACCOUNT_ENV]?.trim() || null;
+}
+
+export function parseArgs(argv, env = process.env) {
   const options = {
-    stage: 'stubs', account: DEFAULT_ACCOUNT, keep: false, preflightOnly: false, help: false,
+    stage: 'stubs', account: envAccount(env), keep: false, preflightOnly: false, help: false,
     assumeManual: false, interactive: false, admin: false, switchAccount: false, reviewerAccount: null, resume: null, only: null,
     timeoutMinutes: 20, name: null, language: 'de',
   };
@@ -86,7 +92,7 @@ Läuft NICHT in npm run check und nicht in CI.
   --keep                   Repo, Project und Arbeitsverzeichnis am Ende behalten
   --resume NAME            vorhandenen Lauf (e2e-logs/state-NAME.json) fortsetzen
   --only PHASE             nur diese Phase ausführen (braucht --resume); Phasen: ${PHASES.join(', ')}
-  --account NAME           erwarteter gh-Account (Standard ${DEFAULT_ACCOUNT})
+  --account NAME           erwarteter gh-Account (Standard: Umgebungsvariable ${ACCOUNT_ENV}; ohne beides Abbruch mit Exit 64)
   --switch-account         bei falschem aktivem Account selbst 'gh auth switch -u NAME' ausführen
   --reviewer-account NAME  zweiter gh-Account für Review/Approve (ohne: start-review wird als PR-Autor ausgeführt und vom Gate abgelehnt, ersatzweise Kommentar-Review)
   --admin                  PR mit 'gh pr merge --admin' mergen
