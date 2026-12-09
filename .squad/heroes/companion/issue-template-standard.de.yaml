@@ -45,7 +45,9 @@ body:
       label: Betroffene Komponenten
       description: Welche Komponenten von der Änderung betroffen sind.
       options:
-        - label: Anwendungscode
+        - label: Frontend
+        - label: Backend
+        - label: Security
         - label: Infrastruktur
         - label: CI/CD-Workflow
         - label: Entwicklungsautomatisierung

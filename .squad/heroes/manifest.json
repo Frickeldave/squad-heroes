@@ -309,14 +309,14 @@
       "source": ".squad/heroes/companion/issue-template-standard.de.yaml",
       "target": ".squad/heroes/companion/issue-template-standard.de.yaml",
       "owner": "companion",
-      "sha256": "0c87200655e364cc6e782dfa4fc5de1fed5cfc8489c9d91853e491c45faec299"
+      "sha256": "f7402a6af5cab21b8c347400264a173e330adb7caf3c16fbd0c182e2d872e89d"
     },
     {
       "id": ".squad:heroes:companion:issue-template-standard.en.yaml",
       "source": ".squad/heroes/companion/issue-template-standard.en.yaml",
       "target": ".squad/heroes/companion/issue-template-standard.en.yaml",
       "owner": "companion",
-      "sha256": "c7f48640551c96cf1028ece2364e688917c6a1521ab45235ec94809bd20c85d7"
+      "sha256": "e9dcf148b484c9fc019085f3ec4ba0ee1d919918d9b4dd9ad9a8756fdbb17780"
     },
     {
       "id": ".squad:heroes:companion:pr-requirements.de.md",

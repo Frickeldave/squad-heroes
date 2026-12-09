@@ -45,7 +45,9 @@ body:
       label: Affected components
       description: Which components are affected by the change.
       options:
-        - label: Application code
+        - label: Frontend
+        - label: Backend
+        - label: Security
         - label: Infrastructure
         - label: CICD workflow
         - label: Dev automation

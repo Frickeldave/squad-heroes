@@ -20,7 +20,9 @@ Einzelspieler-Snake im Browser: Spielfeld, Steuerung, Futter, Punktestand, Spiel
 
 ### Betroffene Komponenten
 
-- [x] Anwendungscode
+- [x] Frontend
+- [ ] Backend
+- [ ] Security
 - [ ] Infrastruktur
 - [ ] CI/CD-Workflow
 - [ ] Dev-Automatisierung
