@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { STATUS_OPTION_NAMES } from '../src/config.mjs';
@@ -276,6 +276,52 @@ test('--verify without --dry-run after an install checks the plan and writes not
     assert.match(verify.stdout, /Verification complete: the plan applies without conflicts; nothing was written\./u);
     assert.doesNotMatch(verify.stdout, /Installation complete/u);
     assert.equal(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'), before);
+  } finally { cleanup(root); }
+});
+
+test('CLI install in either language leaves no language copies, profile copy or retired prompt files in the project tree', () => {
+  const retired = /(?:^|\/)(?:[^/]+\.(?:de|en)\.md|BLUEPRINT\.md|fixreviewcomments\.prompt\.md|addon\.config\.json|customizing\.instructions\.md)$|^\.github\/prompts\/addon-layers\/|^\.squad\/001\//u;
+  const files = (root, dir = '') => readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
+    const relative = dir ? `${dir}/${entry.name}` : entry.name;
+    if (['.git', 'node_modules', 'bin'].includes(relative)) return [];
+    return entry.isDirectory() ? files(root, relative) : [relative];
+  });
+  for (const language of ['de', 'en']) {
+    const { root, run } = workspace();
+    try {
+      const fresh = run('--no-board-sync', '--conflict-policy', 'merge', '--yes', '--language', language);
+      assert.equal(fresh.status, 0, fresh.stderr);
+      const installed = files(root);
+      assert.deepEqual(installed.filter((file) => retired.test(file)), [], language);
+      for (const seed of ['.github/prompts/common.custom.md', '.github/prompts/startreqeng.custom.md', '.github/prompts/startwork.custom.md',
+        '.github/prompts/startreview.custom.md', '.github/copilot-instructions.custom.md', '.github/PR_REQUIREMENTS.md', '.github/PULL_REQUEST_TEMPLATE.md']) {
+        assert.ok(installed.includes(seed), `${language}: ${seed}`);
+      }
+      const rerun = run('--no-board-sync', '--conflict-policy', 'merge', '--yes', '--language', language);
+      assert.equal(rerun.status, 0, rerun.stderr);
+      assert.match(rerun.stdout, language === 'de' ? /Installation abgeschlossen: 0 Dateien geschrieben\./u : /Installation complete: 0 files written\./u);
+    } finally { cleanup(root); }
+  }
+});
+
+test('--verify never writes a conflicting file: exit 1 without a decision, exit 0 with --conflict-policy merge', () => {
+  const { root, run } = workspace();
+  try {
+    const fresh = run('--no-board-sync', '--conflict-policy', 'merge', '--yes');
+    assert.equal(fresh.status, 0, fresh.stderr);
+    const target = path.join(root, '.github/prompts/startwork.prompt.md');
+    const edited = `${readFileSync(target, 'utf8')}local edit\n`;
+    writeFileSync(target, edited);
+
+    const unresolved = run('--no-board-sync', '--verify');
+    assert.equal(unresolved.status, 1);
+    assert.match(unresolved.stderr + unresolved.stdout, /--conflict-policy/u);
+    assert.equal(readFileSync(target, 'utf8'), edited);
+
+    const resolved = run('--no-board-sync', '--verify', '--conflict-policy', 'merge');
+    assert.equal(resolved.status, 0, resolved.stderr);
+    assert.match(resolved.stdout, /Verification complete/u);
+    assert.equal(readFileSync(target, 'utf8'), edited);
   } finally { cleanup(root); }
 });
 
