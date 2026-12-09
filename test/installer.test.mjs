@@ -1706,19 +1706,22 @@ test('agent customizing layers are seeded once and survive charter upgrades', ()
   }
 });
 
-test('copilot instructions customizing layer is seeded once, auto-loadable and referenced by the managed section', () => {
-  const layerTarget = '.github/instructions/customizing.instructions.md';
+test('copilot-instructions.custom.md is seeded once and the managed section tells Copilot to read it', () => {
+  const layerTarget = '.github/copilot-instructions.custom.md';
   for (const language of ['de', 'en']) {
     const root = fixture();
     const languageOptions = { ...options, language };
     try {
       applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected);
       const seeded = readFileSync(path.join(root, layerTarget), 'utf8');
-      assert.match(seeded, /^---\napplyTo: "\*\*"\n---\n# /u, language);
+      assert.equal(seeded, readFileSync(path.join(productRoot, `.squad/heroes/companion/copilot-instructions.custom.${language}.md`), 'utf8'));
+      assert.match(seeded, /^# /u, language);
+      assert.equal(existsSync(path.join(root, '.github/instructions')), false, language);
       const instructions = readFileSync(path.join(root, '.github/copilot-instructions.md'), 'utf8');
-      assert.ok(instructions.includes(layerTarget), language);
+      const firstRule = instructions.split('\n').find((line) => line.startsWith('- '));
+      assert.ok(firstRule.includes(`\`${layerTarget}\``), language);
 
-      const localLayer = '---\napplyTo: "**"\n---\n# Project rules\nRun the project linter.\n';
+      const localLayer = '# Project rules\nRun the project linter.\n';
       write(root, layerTarget, localLayer);
       for (const policy of ['heroes', 'merge']) {
         const plan = buildInstallPlan(root, { ...languageOptions, conflictPolicy: policy }, injected);
@@ -1730,6 +1733,45 @@ test('copilot instructions customizing layer is seeded once, auto-loadable and r
       applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected);
       assert.equal(readFileSync(path.join(root, layerTarget), 'utf8'), seeded, 'deleted layer is recreated');
       assert.equal(applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected).changed, 0);
+    } finally {
+      cleanup(root);
+    }
+  }
+});
+
+test('upgrade removes the stock .github/instructions layer and its empty folder, and keeps an edited one with a move note', () => {
+  const legacy = '.github/instructions/customizing.instructions.md';
+  // Byte-identical copy of what the former layout seeded for English.
+  const stock = [
+    '---', 'applyTo: "**"', '---',
+    '# Copilot instructions — project customizing layer', '',
+    'Owned by the project. The installer creates this file only when it is missing',
+    'and never overwrites it. Copilot loads it automatically in addition to',
+    '`.github/copilot-instructions.md`. It supplements the Heroes section there,',
+    'but never weakens its rules or gates. Never store credentials.', '',
+    '## Project context', '', '<!-- Example: Purpose of the project, domain, main components -->', '',
+    '## Build, test and lint', '', '<!-- Example: Commands for build, unit tests, linters; local environment prerequisites -->', '',
+    '## Code conventions', '', '<!-- Example: Directory layout, naming conventions, preferred libraries -->', '',
+    '## Documentation and language', '', '<!-- Example: Language of docs and comments, authoritative documents -->', '',
+    '## Additional rules', '', '<!-- Example: Security or operational rules that apply to every task -->', '',
+  ].join('\n');
+  for (const edited of [false, true]) {
+    const root = fixture();
+    try {
+      applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
+      write(root, legacy, edited ? `${stock}Use pnpm.\n` : stock);
+      const upgrade = buildInstallPlan(root, options, injected);
+      assert.equal(upgrade.conflicts.length, 0);
+      const operation = upgrade.operations.find(({ target }) => target === legacy);
+      assert.equal(operation.action, edited ? 'noop' : 'remove');
+      const printed = capture(() => printPlan(upgrade, 'de', { dryRun: true }));
+      const note = translate('de', 'plan_retired_move', { target: legacy, moveTo: '.github/copilot-instructions.custom.md' }).text;
+      assert.equal(printed.includes(note), edited);
+      applyPlan(root, upgrade, {}, injected);
+      assert.equal(existsSync(path.join(root, legacy)), edited);
+      assert.equal(existsSync(path.join(root, '.github/instructions')), edited);
+      assert.ok(existsSync(path.join(root, '.github/copilot-instructions.custom.md')));
+      assert.equal(applyPlan(root, buildInstallPlan(root, options, injected), {}, injected).changed, 0);
     } finally {
       cleanup(root);
     }

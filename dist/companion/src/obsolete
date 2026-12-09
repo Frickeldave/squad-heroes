@@ -8,8 +8,8 @@ export const OBSOLETE_MODE = 'remove-obsolete';
 export const OBSOLETE_CATALOG = '.squad/heroes/obsolete-workflows.json';
 export const RETIRED_CATALOG = '.squad/heroes/retired-files.json';
 // Paths Heroes wrote in earlier layouts: the .squad/001 profile copy, the side-by-side de/en
-// charters and start prompts, removed prompts and the former prompt layer config and layers.
-// Nothing else may ever be retired.
+// charters and start prompts, removed prompts, the former prompt layer config and layers, and
+// the former Copilot instructions layer. Nothing else may ever be retired.
 const RETIRED_PATTERNS = [
   /^\.squad\/001\//u,
   /^\.squad\/agents\/[a-z0-9-]+\/charter\.(?:de|en)\.md$/u,
@@ -17,6 +17,7 @@ const RETIRED_PATTERNS = [
   /^\.github\/prompts\/(?:BLUEPRINT\.md|fixreviewcomments\.prompt\.md)$/u,
   /^\.github\/prompts\/addon\.config\.json$/u,
   /^\.github\/prompts\/addon-layers\/(?:common|startreqeng|startwork|startreview)\.md$/u,
+  /^\.github\/instructions\/customizing\.instructions\.md$/u,
 ];
 
 const FILE_NAME = /^[a-z0-9][a-z0-9-]*\.yml$/u;

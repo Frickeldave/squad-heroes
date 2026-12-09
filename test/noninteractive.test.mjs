@@ -234,7 +234,7 @@ test('every gh call of the installer uses the resolved host: GITHUB_SERVER_URL, 
 
 test('CLI end to end: fresh install, consumer edits to README and custom layers survive re-runs, unchanged re-run is a no-op', () => {
   const { root, run } = workspace();
-  const tracked = ['README.md', '.github/prompts/common.custom.md', '.github/prompts/startwork.custom.md', '.squad/agents/bruce/customizing.md'];
+  const tracked = ['README.md', '.github/prompts/common.custom.md', '.github/prompts/startwork.custom.md', '.github/copilot-instructions.custom.md', '.squad/agents/bruce/customizing.md'];
   const snapshot = () => Object.fromEntries(tracked.map((file) => [file, readFileSync(path.join(root, file), 'utf8')]));
   try {
     writeFileSync(path.join(root, 'README.md'), '# Consumer project\n\nProject description.\n\n## Status\n\nStable.\n');
@@ -247,6 +247,7 @@ test('CLI end to end: fresh install, consumer edits to README and custom layers 
       'README.md': `${installed}\n## Consumer appendix\n`,
       '.github/prompts/common.custom.md': '# Consumer rules\nAnswer in the project glossary terms.\n',
       '.github/prompts/startwork.custom.md': '# Consumer rules\nAlways run the project linter.\n',
+      '.github/copilot-instructions.custom.md': '# Consumer instructions\nUse pnpm.\n',
       '.squad/agents/bruce/customizing.md': '# Bruce project layer\nDatabase: none.\n',
     };
     for (const [file, content] of Object.entries(edits)) writeFileSync(path.join(root, file), content);

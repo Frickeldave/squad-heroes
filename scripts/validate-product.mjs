@@ -101,14 +101,21 @@ for (const flow of ['startreqeng', 'startwork', 'startreview']) {
 if (catalog.targets.some(({ target }) => target === '.github/prompts/addon.config.json' || target.startsWith('.github/prompts/addon-layers/'))) {
   throw new Error('prompt layers are resolved by naming convention; addon.config.json and addon-layers/ are retired');
 }
-const INSTRUCTIONS_LAYER = '.github/instructions/customizing.instructions.md';
+// Copilot does not load the project instructions file on its own, so the managed section must tell it to.
+const INSTRUCTIONS_LAYER = '.github/copilot-instructions.custom.md';
 const instructionsLayer = catalog.targets.find(({ target }) => target === INSTRUCTIONS_LAYER);
 if (instructionsLayer?.mode !== 'seed-once') throw new Error(`${INSTRUCTIONS_LAYER} needs a seed-once target`);
+if (catalog.targets.some(({ target }) => target.startsWith('.github/instructions/'))) {
+  throw new Error('.github/instructions/ is retired; project instructions live in .github/copilot-instructions.custom.md');
+}
 const copilotInstructions = catalog.targets.find(({ id }) => id === 'copilot-instructions');
 for (const language of ['de', 'en']) {
   const seed = readFileSync(path.join(root, instructionsLayer.source.replaceAll('{{language}}', language)), 'utf8');
-  if (!/^---\napplyTo: "\*\*"\n---\n/u.test(seed)) throw new Error(`${INSTRUCTIONS_LAYER} seed (${language}) needs applyTo "**" front matter`);
+  if (seed.startsWith('---\n')) throw new Error(`${INSTRUCTIONS_LAYER} seed (${language}) must not carry front matter`);
   const managed = readFileSync(path.join(root, copilotInstructions.source.replaceAll('{{language}}', language)), 'utf8');
-  if (!managed.includes(INSTRUCTIONS_LAYER)) throw new Error(`copilot-instructions (${language}) must reference ${INSTRUCTIONS_LAYER}`);
+  const firstRule = managed.split('\n').find((line) => line.startsWith('- '));
+  if (!firstRule?.includes(`\`${INSTRUCTIONS_LAYER}\``)) {
+    throw new Error(`copilot-instructions (${language}) must tell Copilot to read ${INSTRUCTIONS_LAYER} in its first rule`);
+  }
 }
 console.log(`validated squad-heroes ${plugin.version}: ${catalog.targets.length} companion targets`);

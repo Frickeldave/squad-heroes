@@ -1,12 +1,10 @@
----
-applyTo: "**"
----
-# Copilot-Instructions — Customizing-Layer des Projekts
+# Copilot-Instructions — projektspezifische Regeln
 
 Gehört dem Projekt. Der Installer legt diese Datei nur an, wenn sie fehlt,
-und überschreibt sie nie. Copilot lädt sie automatisch zusätzlich zu
-`.github/copilot-instructions.md`. Sie ergänzt den Heroes-Abschnitt dort,
-schwächt aber nie dessen Regeln oder Gates. Nie Zugangsdaten ablegen.
+und überschreibt sie nie. Copilot lädt sie nicht automatisch: Der
+Heroes-Abschnitt in `.github/copilot-instructions.md` weist Copilot an, sie
+zu lesen. Sie verfeinert die dortigen Regeln, schwächt aber nie eine
+Governance-, Sicherheits- oder Gate-Regel. Nie Zugangsdaten ablegen.
 
 ## Projektkontext
 

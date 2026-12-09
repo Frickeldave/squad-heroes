@@ -1,12 +1,10 @@
----
-applyTo: "**"
----
-# Copilot instructions — project customizing layer
+# Copilot instructions — project-specific rules
 
 Owned by the project. The installer creates this file only when it is missing
-and never overwrites it. Copilot loads it automatically in addition to
-`.github/copilot-instructions.md`. It supplements the Heroes section there,
-but never weakens its rules or gates. Never store credentials.
+and never overwrites it. Copilot does not load it automatically: the Heroes
+section in `.github/copilot-instructions.md` tells Copilot to read it. It
+refines the rules there but never weakens a governance, safety or gate rule.
+Never store credentials.
 
 ## Project context
 

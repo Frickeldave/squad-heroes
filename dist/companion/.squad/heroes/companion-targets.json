@@ -149,9 +149,9 @@
       "mode": "seed-once"
     },
     {
-      "id": "layer-copilot-instructions",
-      "source": ".squad/heroes/companion/instruction-layers/customizing.{{language}}.md",
-      "target": ".github/instructions/customizing.instructions.md",
+      "id": "copilot-instructions-custom",
+      "source": ".squad/heroes/companion/copilot-instructions.custom.{{language}}.md",
+      "target": ".github/copilot-instructions.custom.md",
       "mode": "seed-once"
     },
     {

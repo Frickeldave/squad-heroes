@@ -24,7 +24,7 @@
     { "id": "prompt-custom-reqeng", "source": ".squad/heroes/companion/custom-prompts/startreqeng.{{language}}.md", "target": ".github/prompts/startreqeng.custom.md", "mode": "seed-once" },
     { "id": "prompt-custom-work", "source": ".squad/heroes/companion/custom-prompts/startwork.{{language}}.md", "target": ".github/prompts/startwork.custom.md", "mode": "seed-once" },
     { "id": "prompt-custom-review", "source": ".squad/heroes/companion/custom-prompts/startreview.{{language}}.md", "target": ".github/prompts/startreview.custom.md", "mode": "seed-once" },
-    { "id": "layer-copilot-instructions", "source": ".squad/heroes/companion/instruction-layers/customizing.{{language}}.md", "target": ".github/instructions/customizing.instructions.md", "mode": "seed-once" },
+    { "id": "copilot-instructions-custom", "source": ".squad/heroes/companion/copilot-instructions.custom.{{language}}.md", "target": ".github/copilot-instructions.custom.md", "mode": "seed-once" },
     { "id": "layer-agent-tony", "source": ".squad/heroes/companion/agent-layers/tony.{{language}}.md", "target": ".squad/agents/tony/customizing.md", "mode": "seed-once" },
     { "id": "layer-agent-pepper", "source": ".squad/heroes/companion/agent-layers/pepper.{{language}}.md", "target": ".squad/agents/pepper/customizing.md", "mode": "seed-once" },
     { "id": "layer-agent-bruce", "source": ".squad/heroes/companion/agent-layers/bruce.{{language}}.md", "target": ".squad/agents/bruce/customizing.md", "mode": "seed-once" },
