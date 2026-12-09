@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import {
@@ -1069,7 +1069,7 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     const output = writes.join('');
     assert.match(output, /scripts\/start-work\.mjs/u);
     assert.match(output, /\.github\/workflows\/heroes-ci\.yml/u);
-    assert.match(output, /Plan: 74 add/u);
+    assert.match(output, /Plan: 73 add/u);
     assert.match(output, /Dry run: .+; no changes/u);
     assert.equal((output.match(/^  - /gmu) ?? []).length, 0);
     assert.doesNotMatch(output, /\[\s*\n\s*\{/u);
@@ -1115,13 +1115,15 @@ test('upgrade from the side-by-side layout removes stock language copies and kee
   try {
     applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
     const source = (relative) => readFileSync(path.join(productRoot, '.squad/heroes', relative), 'utf8');
+    // The side-by-side prompts predate the custom layer bullet in the inputs section.
+    const formerPrompt = (relative) => source(relative).replace(/^- (?:Projekt-Layer|Project layers): .*\n(?: {2}.*\n){2}/mu, '');
     const stock = {
       '.squad/001/profile.json': source('001/profile.json'),
       '.squad/001/agents/tony.de.md': source('001/agents/tony.de.md'),
       '.squad/agents/tony/charter.de.md': source('001/agents/tony.de.md'),
       '.squad/agents/tony/charter.en.md': source('001/agents/tony.en.md'),
-      '.github/prompts/startwork.de.md': source('prompts/startwork.de.md'),
-      '.github/prompts/startreview.en.md': source('prompts/startreview.en.md'),
+      '.github/prompts/startwork.de.md': formerPrompt('prompts/startwork.de.md'),
+      '.github/prompts/startreview.en.md': formerPrompt('prompts/startreview.en.md'),
     };
     for (const [target, content] of Object.entries(stock)) write(root, target, content);
     write(root, '.squad/agents/pepper/charter.de.md', `${source('001/agents/pepper.de.md')}local note\n`);
@@ -1587,31 +1589,90 @@ test('unchanged managed baselines update without conflict while local drift fail
   }
 });
 
-test('consumer addon config and layers survive reinstall under every conflict policy', () => {
+test('prompt custom layers are seeded once in the configured language and survive reinstall under every conflict policy', () => {
+  const flows = ['common', 'startreqeng', 'startwork', 'startreview'];
+  for (const language of ['de', 'en']) {
+    const root = fixture();
+    const languageOptions = { ...options, language };
+    try {
+      applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected);
+      for (const flow of flows) {
+        const target = `.github/prompts/${flow}.custom.md`;
+        assert.equal(readFileSync(path.join(root, target), 'utf8'),
+          readFileSync(path.join(productRoot, `.squad/heroes/companion/custom-prompts/${flow}.${language}.md`), 'utf8'), target);
+      }
+      for (const legacy of ['.github/prompts/addon.config.json', '.github/prompts/addon-layers']) {
+        assert.equal(existsSync(path.join(root, legacy)), false, legacy);
+      }
+      const layerTarget = '.github/prompts/startwork.custom.md';
+      const missingTarget = '.github/prompts/startreview.custom.md';
+      const localLayer = '# Consumer rules\nAlways run the project linter.\n';
+      write(root, layerTarget, localLayer);
+      rmSync(path.join(root, missingTarget));
+      for (const policy of ['heroes', 'merge']) {
+        const decisions = { [layerTarget]: policy === 'heroes' ? 'use' : 'merge' };
+        const plan = buildInstallPlan(root, { ...languageOptions, conflictPolicy: policy, decisions }, injected);
+        assert.equal(plan.conflicts.length, 0);
+        applyPlan(root, plan, {}, injected);
+        assert.equal(readFileSync(path.join(root, layerTarget), 'utf8'), localLayer);
+        assert.ok(existsSync(path.join(root, missingTarget)), 'missing custom layer is recreated');
+      }
+      assert.equal(applyPlan(root, buildInstallPlan(root, languageOptions, injected), {}, injected).changed, 0);
+    } finally {
+      cleanup(root);
+    }
+  }
+});
+
+test('upgrade from addon layers removes stock copies, keeps edited ones with a move note and seeds the custom layers', () => {
   const root = fixture();
   try {
-    const configTarget = '.github/prompts/addon.config.json';
-    const layerTarget = '.github/prompts/addon-layers/startwork.md';
-    const missingTarget = '.github/prompts/addon-layers/startreview.md';
     applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
-    for (const target of [configTarget, layerTarget, missingTarget]) {
-      assert.ok(existsSync(path.join(root, target)), `seed not created: ${target}`);
-    }
-    const localConfig = '{\n  "schemaVersion": 1,\n  "flows": { "work": [".github/prompts/addon-layers/startwork.md"] }\n}\n';
-    const localLayer = '# Consumer rules\nAlways run the project linter.\n';
-    write(root, configTarget, localConfig);
-    write(root, layerTarget, localLayer);
-    rmSync(path.join(root, missingTarget));
+    for (const flow of ['common', 'startreqeng', 'startwork', 'startreview']) rmSync(path.join(root, `.github/prompts/${flow}.custom.md`));
+    // Byte-identical copies of what the former layout seeded.
+    write(root, '.github/prompts/addon.config.json', [
+      '{',
+      '  "schemaVersion": 1,',
+      '  "flows": {',
+      '    "reqeng": [".github/prompts/addon-layers/common.md", ".github/prompts/addon-layers/startreqeng.md"],',
+      '    "work": [".github/prompts/addon-layers/common.md", ".github/prompts/addon-layers/startwork.md"],',
+      '    "review": [".github/prompts/addon-layers/common.md", ".github/prompts/addon-layers/startreview.md"]',
+      '  }',
+      '}', '',
+    ].join('\n'));
+    write(root, '.github/prompts/addon-layers/common.md', [
+      '# Projekt-Overlay', '',
+      'Projektspezifische Hinweise gehören hierher. Die harten Gates der Basis bleiben',
+      'unverändert, hier nie Zugangsdaten ablegen und jede geladene Datei explizit in',
+      '`addon.config.json` eintragen.', '',
+    ].join('\n'));
+    write(root, '.github/prompts/addon-layers/startreqeng.md', '# ReqEng overlay\n\nProject-specific terminology and owners belong here as additive guidance.\n');
+    write(root, '.github/prompts/addon-layers/startwork.md', '# Work overlay\nRun the project linter.\n');
 
-    for (const policy of ['heroes', 'merge']) {
-      const decisions = { [configTarget]: 'use', [layerTarget]: policy === 'heroes' ? 'use' : 'merge' };
-      const plan = buildInstallPlan(root, { ...options, conflictPolicy: policy, decisions }, injected);
-      assert.equal(plan.conflicts.length, 0);
-      applyPlan(root, plan, {}, injected);
-      assert.equal(readFileSync(path.join(root, configTarget), 'utf8'), localConfig);
-      assert.equal(readFileSync(path.join(root, layerTarget), 'utf8'), localLayer);
-      assert.ok(existsSync(path.join(root, missingTarget)), 'missing Heroes layer is recreated');
+    const upgrade = buildInstallPlan(root, options, injected);
+    assert.equal(upgrade.conflicts.length, 0);
+    const retired = Object.fromEntries(upgrade.operations
+      .filter(({ obsolete }) => obsolete?.kind === 'retired')
+      .map(({ target, action }) => [target, action]));
+    assert.deepEqual(retired, {
+      '.github/prompts/addon.config.json': 'remove',
+      '.github/prompts/addon-layers/common.md': 'remove',
+      '.github/prompts/addon-layers/startreqeng.md': 'remove',
+      '.github/prompts/addon-layers/startwork.md': 'noop',
+    });
+    for (const language of ['de', 'en']) {
+      const printed = capture(() => printPlan(upgrade, language, { dryRun: true }));
+      assert.ok(printed.includes(translate(language, 'plan_retired_move', {
+        target: '.github/prompts/addon-layers/startwork.md',
+        moveTo: '.github/prompts/startwork.custom.md',
+      }).text), language);
     }
+    applyPlan(root, upgrade, {}, injected);
+    for (const flow of ['common', 'startreqeng', 'startwork', 'startreview']) {
+      assert.ok(existsSync(path.join(root, `.github/prompts/${flow}.custom.md`)), flow);
+    }
+    assert.equal(existsSync(path.join(root, '.github/prompts/addon.config.json')), false);
+    assert.deepEqual(readdirSync(path.join(root, '.github/prompts/addon-layers')), ['startwork.md']);
     assert.equal(applyPlan(root, buildInstallPlan(root, options, injected), {}, injected).changed, 0);
   } finally {
     cleanup(root);
@@ -1709,7 +1770,7 @@ test('switching the language updates Heroes-owned text but never a seeded consum
   const root = fixture();
   try {
     applyPlan(root, buildInstallPlan(root, { ...options, language: 'en' }, injected), {}, injected);
-    const layer = '.github/prompts/addon-layers/common.md';
+    const layer = '.github/prompts/common.custom.md';
     const seeded = readFileSync(path.join(root, layer), 'utf8');
     const german = { ...options, language: 'de' };
     assert.deepEqual(buildInstallPlan(root, german, injected).conflicts.map(({ target }) => target), ['.squad/heroes.json']);
@@ -1734,7 +1795,7 @@ test('switching the language updates Heroes-owned text but never a seeded consum
 test('a changed Heroes seed and a former whole-file baseline produce a notice, never an overwrite', () => {
   const root = fixture();
   try {
-    const layerTarget = '.github/prompts/addon-layers/common.md';
+    const layerTarget = '.github/prompts/common.custom.md';
     applyPlan(root, buildInstallPlan(root, options, injected), {}, injected);
     const localLayer = '# Consumer overlay\n';
     write(root, layerTarget, localLayer);

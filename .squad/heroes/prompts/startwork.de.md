@@ -19,6 +19,9 @@ Tests, die das Verhalten belegen, eine PR-Beschreibung nach dem PR-Template und 
 - `RUNTIME_CONTEXT` mit Branch, Basis-Branch, Worktree-Pfad und dem unveränderlichen Modell.
 - Team und Routing: `.squad/team.md`, `.squad/routing.md`.
 - Projektvorgaben: `.github/copilot-instructions.md`, `.github/PR_REQUIREMENTS.md`.
+- Projekt-Layer: Lies zusätzlich `.github/prompts/common.custom.md` und `.github/prompts/startwork.custom.md`, falls vorhanden;
+  sie ergänzen diese Regeln, überschreiben aber keine Sicherheits- oder Gate-Regeln. Hat das Start-Skript sie bereits
+  unter `PROJECT_LAYER: <Pfad>` an diesen Prompt angehängt, nutze diesen Inhalt und lies die Dateien nicht erneut.
 
 ## Gates (vom Start-Skript erzwungen, prüfen und nie umgehen)
 

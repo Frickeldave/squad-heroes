@@ -19,6 +19,9 @@ change outside the approved scope.
 - `RUNTIME_CONTEXT` with branch, base branch, worktree path and the immutable model.
 - Team and routing: `.squad/team.md`, `.squad/routing.md`.
 - Project guidance: `.github/copilot-instructions.md`, `.github/PR_REQUIREMENTS.md`.
+- Project layers: also read `.github/prompts/common.custom.md` and `.github/prompts/startwork.custom.md` if present;
+  they supplement these rules but never override safety or gate rules. If the start script already appended
+  them below this prompt as `PROJECT_LAYER: <path>`, use that content and do not read the files again.
 
 ## Gates (already enforced by the start script, verify and never bypass)
 

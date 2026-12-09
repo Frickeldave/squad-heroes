@@ -200,6 +200,36 @@
       "target": ".github/prompts/fixreviewcomments.prompt.md",
       "replacedBy": "nothing; the prompt was removed",
       "stock": ["9612ad9c427ab2ad4f2ef30b29884c714f1f7326f40f05d21964b5cb0a1c3695", "a2e752cc8369444c34d19071fb0f639e67d7fd94405bcc93f3aa1145a8f00487"]
+    },
+    {
+      "target": ".github/prompts/addon.config.json",
+      "replacedBy": "nothing; the start scripts find .github/prompts/common.custom.md and .github/prompts/<flow>.custom.md by name",
+      "moveTo": ".github/prompts/common.custom.md",
+      "stock": ["411b0972792f2b6bbec7cc91d0863f35887ff2a405c97b9a3654fd09c42158b6"]
+    },
+    {
+      "target": ".github/prompts/addon-layers/common.md",
+      "replacedBy": ".github/prompts/common.custom.md (seed-once, configured language)",
+      "moveTo": ".github/prompts/common.custom.md",
+      "stock": ["3e77afb0d4e5a9bda0343969497a8f6e55dbfc4d5145d271c751049d92365c8d", "fa1477dfcf89f1ebf33187598b959ef39705a3bd87ba0ffce514c609efc06b83"]
+    },
+    {
+      "target": ".github/prompts/addon-layers/startreqeng.md",
+      "replacedBy": ".github/prompts/startreqeng.custom.md (seed-once, configured language)",
+      "moveTo": ".github/prompts/startreqeng.custom.md",
+      "stock": ["a0cc0941eddf7faa3ef4c27a7b434fa847293d990a89fd871911a9f14049e9db", "b94511a4150d6bb0791383bc3b2a4e99bd8c3ff84d41aea8735703582284a433"]
+    },
+    {
+      "target": ".github/prompts/addon-layers/startwork.md",
+      "replacedBy": ".github/prompts/startwork.custom.md (seed-once, configured language)",
+      "moveTo": ".github/prompts/startwork.custom.md",
+      "stock": ["7d0cab7cbfaa44683ee27bd62c4b7377e7f4ef4b9d7e3477a757d7d6fbeee11d", "cd43b50aafdfa18ba1d3eb20df5fffa0443df500f7e8fb33c799c2c98da46240"]
+    },
+    {
+      "target": ".github/prompts/addon-layers/startreview.md",
+      "replacedBy": ".github/prompts/startreview.custom.md (seed-once, configured language)",
+      "moveTo": ".github/prompts/startreview.custom.md",
+      "stock": ["6d7dc8128315719a5b75494c7e72d96e8cd4a94596ee3cb458717763d123227d", "9939ff4d105c7a7a56dd2e7415f7da01c088353cdef516f59089aac85cbf5204"]
     }
   ]
 }

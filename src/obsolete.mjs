@@ -8,12 +8,15 @@ export const OBSOLETE_MODE = 'remove-obsolete';
 export const OBSOLETE_CATALOG = '.squad/heroes/obsolete-workflows.json';
 export const RETIRED_CATALOG = '.squad/heroes/retired-files.json';
 // Paths Heroes wrote in earlier layouts: the .squad/001 profile copy, the side-by-side de/en
-// charters and start prompts, and removed prompts. Nothing else may ever be retired.
+// charters and start prompts, removed prompts and the former prompt layer config and layers.
+// Nothing else may ever be retired.
 const RETIRED_PATTERNS = [
   /^\.squad\/001\//u,
   /^\.squad\/agents\/[a-z0-9-]+\/charter\.(?:de|en)\.md$/u,
   /^\.github\/prompts\/start(?:reqeng|work|review)\.(?:de|en)\.md$/u,
   /^\.github\/prompts\/(?:BLUEPRINT\.md|fixreviewcomments\.prompt\.md)$/u,
+  /^\.github\/prompts\/addon\.config\.json$/u,
+  /^\.github\/prompts\/addon-layers\/(?:common|startreqeng|startwork|startreview)\.md$/u,
 ];
 
 const FILE_NAME = /^[a-z0-9][a-z0-9-]*\.yml$/u;
@@ -41,6 +44,7 @@ export function loadRetiredCatalog(productRoot) {
   for (const entry of catalog.files) {
     if (typeof entry.target !== 'string' || !safeRelativePath(entry.target) ||
         !RETIRED_PATTERNS.some((pattern) => pattern.test(entry.target)) ||
+        (entry.moveTo !== undefined && (typeof entry.moveTo !== 'string' || !safeRelativePath(entry.moveTo))) ||
         !Array.isArray(entry.stock) || entry.stock.length === 0 ||
         !entry.stock.every((hash) => /^[0-9a-f]{64}$/u.test(hash))) {
       fail('obsolete_catalog', `Invalid retired file entry: ${entry.target}`);
@@ -109,7 +113,8 @@ export function obsoleteWorkflowOperations(repoRoot, productRoot, { choice, deci
 }
 
 // Files Heroes itself installed in an earlier layout. Unchanged copies are removed;
-// locally modified copies stay, because nothing replaces them at the same path.
+// locally modified copies stay, because nothing replaces them at the same path. moveTo names
+// the project-owned file that now takes over a retired layer's content.
 export function retiredFileOperations(repoRoot, productRoot) {
   const operations = [];
   for (const entry of loadRetiredCatalog(productRoot).files) {
@@ -127,7 +132,12 @@ export function retiredFileOperations(repoRoot, productRoot) {
       action: stock ? 'remove' : 'noop',
       content: '',
       before,
-      obsolete: { kind: 'retired', state: stock ? 'stock' : 'modified', ...(stock ? {} : { retained: 'modified' }) },
+      obsolete: {
+        kind: 'retired',
+        state: stock ? 'stock' : 'modified',
+        ...(stock ? {} : { retained: 'modified' }),
+        ...(entry.moveTo ? { moveTo: entry.moveTo } : {}),
+      },
     });
   }
   return operations;

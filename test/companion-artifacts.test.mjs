@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { applyPlan, buildInstallPlan } from '../src/installer.mjs';
@@ -236,39 +236,6 @@ test('board workflow and script are absent without opt-in and complete when enab
       },
     });
 
-    test('prompt resolver rejects traversal, duplicates, symlinks and credential-shaped content', () => {
-      const root = fixture();
-      try {
-        applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
-        const invoke = () => spawnSync(process.execPath, ['-e', [
-          "import { resolvePrompt } from './scripts/resolve-heroes-prompt.mjs';",
-          "console.log(resolvePrompt('reqeng', 'en'));",
-        ].join(' ')], { cwd: root, encoding: 'utf8' });
-        assert.equal(invoke().status, 0);
-
-        const config = path.join(root, '.github/prompts/addon.config.json');
-        const parsed = JSON.parse(readFileSync(config, 'utf8'));
-        parsed.flows.reqeng.push(parsed.flows.reqeng[0]);
-        process.getBuiltinModule('node:fs').writeFileSync(config, `${JSON.stringify(parsed)}\n`);
-        assert.notEqual(invoke().status, 0);
-
-        parsed.flows.reqeng = ['.github/prompts/../outside.md'];
-        process.getBuiltinModule('node:fs').writeFileSync(config, `${JSON.stringify(parsed)}\n`);
-        assert.notEqual(invoke().status, 0);
-
-        process.getBuiltinModule('node:fs').writeFileSync(
-          path.join(root, '.github/prompts/addon.config.json'),
-          readFileSync(path.resolve('.squad/heroes/companion/addon.config.json'), 'utf8')
-        );
-        process.getBuiltinModule('node:fs').appendFileSync(
-          path.join(root, '.github/prompts/addon-layers/common.md'),
-          '\nghp_abcdefghijklmnopqrstuvwxyz1234567890\n'
-        );
-        assert.notEqual(invoke().status, 0);
-      } finally {
-        cleanup(root);
-      }
-    });
     const planned = buildInstallPlan(root, enabled, injected);
     assert.ok(planned.conflicts.some(({ target }) => target === '.squad/heroes.json'));
     const decisionFile = path.join(root, 'board-decisions.json');
@@ -326,6 +293,52 @@ test('board workflow and script are absent without opt-in and complete when enab
 function awaitImport() {
   return process.getBuiltinModule('node:fs');
 }
+
+test('prompt resolver appends the custom layers by convention, skips missing ones and rejects unsafe ones', () => {
+  const root = fixture();
+  try {
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    const invoke = (flow = 'work') => spawnSync(process.execPath, ['--input-type=module', '-e', [
+      "import { resolvePrompt } from './scripts/resolve-heroes-prompt.mjs';",
+      `process.stdout.write(resolvePrompt('${flow}', 'en'));`,
+    ].join(' ')], { cwd: root, encoding: 'utf8' });
+    const read = (target) => readFileSync(path.join(root, target), 'utf8');
+    const separator = '\n\n---\n\n';
+    const common = '.github/prompts/common.custom.md';
+    const work = '.github/prompts/startwork.custom.md';
+
+    const resolved = invoke();
+    assert.equal(resolved.status, 0, resolved.stderr);
+    assert.equal(resolved.stdout, [
+      read('.github/prompts/startwork.prompt.md'),
+      'LANGUAGE=en',
+      `PROJECT_LAYER: ${common}\n\n${read(common)}`,
+      `PROJECT_LAYER: ${work}\n\n${read(work)}`,
+    ].join(separator));
+    assert.ok(read('.github/prompts/startwork.prompt.md').includes(`\`${work}\``));
+    const review = invoke('review');
+    assert.ok(review.stdout.includes('PROJECT_LAYER: .github/prompts/startreview.custom.md'));
+    assert.ok(!review.stdout.includes(work));
+
+    rmSync(path.join(root, common));
+    rmSync(path.join(root, work));
+    const bare = invoke();
+    assert.equal(bare.status, 0, bare.stderr);
+    assert.equal(bare.stdout, `${read('.github/prompts/startwork.prompt.md')}${separator}LANGUAGE=en`);
+
+    symlinkSync(path.join(root, 'README.md'), path.join(root, work));
+    assert.match(invoke().stderr, /invalid prompt file: \.github\/prompts\/startwork\.custom\.md/u);
+    rmSync(path.join(root, work));
+    writeFileSync(path.join(root, common), Buffer.from([0x23, 0x20, 0xff, 0x0a]));
+    assert.notEqual(invoke().status, 0, 'invalid UTF-8');
+    writeFileSync(path.join(root, common), 'x'.repeat(262_145));
+    assert.match(invoke().stderr, /invalid prompt file/u);
+    writeFileSync(path.join(root, common), `# Rules\n${['ghp', '_'].join('')}abcdefghijklmnopqrstuvwxyz1234567890\n`);
+    assert.match(invoke().stderr, /credential-shaped value/u);
+  } finally {
+    cleanup(root);
+  }
+});
 
 test('installer creates package.json for a fresh repository, plans it in dry-run and is idempotent', () => {
   const root = fixture();

@@ -94,51 +94,6 @@
       "type": "template"
     },
     {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/common.de.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/common.de.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/common.en.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/common.en.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/startreqeng.de.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startreqeng.de.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/startreqeng.en.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startreqeng.en.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/startreview.de.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startreview.de.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/startreview.en.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startreview.en.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/startwork.de.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startwork.de.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/companion/addon-layers/startwork.en.md",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon-layers/startwork.en.md",
-      "type": "template"
-    },
-    {
-      "source": "dist/companion/.squad/heroes/companion/addon.config.json",
-      "target": "templates/squad-heroes/companion/.squad/heroes/companion/addon.config.json",
-      "type": "template"
-    },
-    {
       "source": "dist/companion/.squad/heroes/companion/agent-layers/bruce.de.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/agent-layers/bruce.de.md",
       "type": "template"
@@ -216,6 +171,46 @@
     {
       "source": "dist/companion/.squad/heroes/companion/copilot-instructions.en.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/copilot-instructions.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/common.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/common.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/common.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/common.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/startreqeng.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/startreqeng.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/startreqeng.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/startreqeng.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/startreview.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/startreview.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/startreview.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/startreview.en.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/startwork.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/startwork.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/custom-prompts/startwork.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/custom-prompts/startwork.en.md",
       "type": "template"
     },
     {

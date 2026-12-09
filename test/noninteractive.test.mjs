@@ -232,9 +232,9 @@ test('every gh call of the installer uses the resolved host: GITHUB_SERVER_URL, 
   } finally { cleanup(invalid.root); }
 });
 
-test('CLI end to end: fresh install, consumer edits to README, addon and layers survive re-runs, unchanged re-run is a no-op', () => {
+test('CLI end to end: fresh install, consumer edits to README and custom layers survive re-runs, unchanged re-run is a no-op', () => {
   const { root, run } = workspace();
-  const tracked = ['README.md', '.github/prompts/addon.config.json', '.github/prompts/addon-layers/startwork.md', '.squad/agents/bruce/customizing.md'];
+  const tracked = ['README.md', '.github/prompts/common.custom.md', '.github/prompts/startwork.custom.md', '.squad/agents/bruce/customizing.md'];
   const snapshot = () => Object.fromEntries(tracked.map((file) => [file, readFileSync(path.join(root, file), 'utf8')]));
   try {
     writeFileSync(path.join(root, 'README.md'), '# Consumer project\n\nProject description.\n\n## Status\n\nStable.\n');
@@ -245,8 +245,8 @@ test('CLI end to end: fresh install, consumer edits to README, addon and layers 
 
     const edits = {
       'README.md': `${installed}\n## Consumer appendix\n`,
-      '.github/prompts/addon.config.json': '{\n  "schemaVersion": 1,\n  "flows": { "work": [".github/prompts/addon-layers/startwork.md"] }\n}\n',
-      '.github/prompts/addon-layers/startwork.md': '# Consumer rules\nAlways run the project linter.\n',
+      '.github/prompts/common.custom.md': '# Consumer rules\nAnswer in the project glossary terms.\n',
+      '.github/prompts/startwork.custom.md': '# Consumer rules\nAlways run the project linter.\n',
       '.squad/agents/bruce/customizing.md': '# Bruce project layer\nDatabase: none.\n',
     };
     for (const [file, content] of Object.entries(edits)) writeFileSync(path.join(root, file), content);

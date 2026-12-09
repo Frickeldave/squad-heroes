@@ -207,6 +207,7 @@
   "plan_retired_heading_dry": "Dry-Run: {remove} veraltete Heroes-Dateien würden entfernt, {keep} bleiben (lokal geändert); es wird nichts gelöscht.",
   "plan_retired_remove": "  - entfernen {target} (Standardinhalt)",
   "plan_retired_keep": "  - behalten {target} (lokal geändert; bei Bedarf manuell löschen)",
+  "plan_retired_move": "  - behalten {target} (lokal geändert; wird nicht mehr gelesen: Inhalt nach {moveTo} übertragen, danach {target} löschen)",
   "retired_removed": "Veraltete Heroes-Datei {target} entfernt (Standardinhalt).",
   "affirmative_default_token": "j",
   "labels_ready": "Labels in {repository}: {created} angelegt, {existing} waren schon vorhanden.",

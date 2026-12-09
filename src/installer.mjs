@@ -1059,8 +1059,12 @@ function retiredPlanLines(retired, language, dryRun) {
       remove: remove.length,
       keep: retired.length - remove.length,
     }).text,
-    ...retired.map(({ action, target }) => translate(language,
-      action === 'remove' ? 'plan_retired_remove' : 'plan_retired_keep', { target }).text),
+    ...retired.map(({ action, target, obsolete }) => {
+      if (action === 'remove') return translate(language, 'plan_retired_remove', { target }).text;
+      return obsolete.moveTo
+        ? translate(language, 'plan_retired_move', { target, moveTo: obsolete.moveTo }).text
+        : translate(language, 'plan_retired_keep', { target }).text;
+    }),
   ];
 }
 

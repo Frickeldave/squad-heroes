@@ -187,7 +187,7 @@ test('seed-once targets are created once and local content survives every decisi
   const root = fixture();
   try {
     const seed = '# Project overlay\n';
-    const item = { id: 'layer-common', target: '.github/prompts/addon-layers/common.md', rendered: seed, mode: 'seed-once' };
+    const item = { id: 'prompt-custom-common', target: '.github/prompts/common.custom.md', rendered: seed, mode: 'seed-once' };
     const created = classifyOperation(root, item);
     assert.equal(created.action, 'create');
     assert.equal(created.content, seed);
@@ -214,8 +214,8 @@ test('seed-once reports a changed seed and migrates former whole-file baselines 
   try {
     const oldSeed = '# Project overlay v1\n';
     const newSeed = '# Project overlay v2\n';
-    const local = '{ "schemaVersion": 1, "flows": { "work": [] } }\n';
-    const item = { id: 'prompt-config', target: '.github/prompts/addon.config.json', rendered: newSeed, mode: 'seed-once' };
+    const local = '# Project overlay\nLocal consumer rule.\n';
+    const item = { id: 'prompt-custom-work', target: '.github/prompts/startwork.custom.md', rendered: newSeed, mode: 'seed-once' };
     write(root, item.target, local);
     // A whole-file baseline is the hash of the file as written by the former install.
     const migrated = classifyOperation(root, { ...item, baselineHash: sha256(oldSeed) }, { [item.target]: 'use' });

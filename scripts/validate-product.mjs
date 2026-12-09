@@ -82,6 +82,25 @@ for (const { target } of loadRetiredCatalog(root).files) {
 for (const target of activeTargets) {
   if (/\.(?:de|en)\.[a-z]+$/u.test(target)) throw new Error(`target ${target} is a pinned language variant`);
 }
+// Prompt custom layers are seed-once project files found by naming convention; every base prompt
+// names them so a direct Copilot invocation without the start script reads them too.
+for (const flow of ['startreqeng', 'startwork', 'startreview']) {
+  const layers = ['.github/prompts/common.custom.md', `.github/prompts/${flow}.custom.md`];
+  for (const layer of layers) {
+    if (catalog.targets.find(({ target }) => target === layer)?.mode !== 'seed-once') throw new Error(`${layer} needs a seed-once target`);
+  }
+  const base = catalog.targets.find(({ target }) => target === `.github/prompts/${flow}.prompt.md`);
+  for (const language of ['de', 'en']) {
+    const prompt = readFileSync(path.join(root, base.source.replaceAll('{{language}}', language)), 'utf8');
+    for (const layer of layers) {
+      if (!prompt.includes(`\`${layer}\``)) throw new Error(`${flow} prompt (${language}) must name ${layer}`);
+    }
+    if (!prompt.includes('PROJECT_LAYER:')) throw new Error(`${flow} prompt (${language}) must explain appended PROJECT_LAYER sections`);
+  }
+}
+if (catalog.targets.some(({ target }) => target === '.github/prompts/addon.config.json' || target.startsWith('.github/prompts/addon-layers/'))) {
+  throw new Error('prompt layers are resolved by naming convention; addon.config.json and addon-layers/ are retired');
+}
 const INSTRUCTIONS_LAYER = '.github/instructions/customizing.instructions.md';
 const instructionsLayer = catalog.targets.find(({ target }) => target === INSTRUCTIONS_LAYER);
 if (instructionsLayer?.mode !== 'seed-once') throw new Error(`${INSTRUCTIONS_LAYER} needs a seed-once target`);

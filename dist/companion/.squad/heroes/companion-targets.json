@@ -125,33 +125,27 @@
       "mode": "whole-file"
     },
     {
-      "id": "prompt-config",
-      "source": ".squad/heroes/companion/addon.config.json",
-      "target": ".github/prompts/addon.config.json",
+      "id": "prompt-custom-common",
+      "source": ".squad/heroes/companion/custom-prompts/common.{{language}}.md",
+      "target": ".github/prompts/common.custom.md",
       "mode": "seed-once"
     },
     {
-      "id": "layer-common",
-      "source": ".squad/heroes/companion/addon-layers/common.{{language}}.md",
-      "target": ".github/prompts/addon-layers/common.md",
+      "id": "prompt-custom-reqeng",
+      "source": ".squad/heroes/companion/custom-prompts/startreqeng.{{language}}.md",
+      "target": ".github/prompts/startreqeng.custom.md",
       "mode": "seed-once"
     },
     {
-      "id": "layer-reqeng",
-      "source": ".squad/heroes/companion/addon-layers/startreqeng.{{language}}.md",
-      "target": ".github/prompts/addon-layers/startreqeng.md",
+      "id": "prompt-custom-work",
+      "source": ".squad/heroes/companion/custom-prompts/startwork.{{language}}.md",
+      "target": ".github/prompts/startwork.custom.md",
       "mode": "seed-once"
     },
     {
-      "id": "layer-work",
-      "source": ".squad/heroes/companion/addon-layers/startwork.{{language}}.md",
-      "target": ".github/prompts/addon-layers/startwork.md",
-      "mode": "seed-once"
-    },
-    {
-      "id": "layer-review",
-      "source": ".squad/heroes/companion/addon-layers/startreview.{{language}}.md",
-      "target": ".github/prompts/addon-layers/startreview.md",
+      "id": "prompt-custom-review",
+      "source": ".squad/heroes/companion/custom-prompts/startreview.{{language}}.md",
+      "target": ".github/prompts/startreview.custom.md",
       "mode": "seed-once"
     },
     {

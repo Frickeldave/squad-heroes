@@ -207,6 +207,7 @@
   "plan_retired_heading_dry": "Dry run: would remove {remove} retired Heroes files and keep {keep} (locally modified); nothing is deleted.",
   "plan_retired_remove": "  - remove {target} (stock content)",
   "plan_retired_keep": "  - keep {target} (locally modified; delete it manually if no longer needed)",
+  "plan_retired_move": "  - keep {target} (locally modified; no longer read: move its content into {moveTo}, then delete {target})",
   "retired_removed": "Removed retired Heroes file {target} (stock content).",
   "affirmative_default_token": "y",
   "labels_ready": "Labels in {repository}: {created} created, {existing} already existed.",
