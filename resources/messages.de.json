@@ -33,6 +33,7 @@
   "banner_plan_next": "Lokale und externe Vorgänge prüfen; danach werden Konflikte gelöst.",
   "banner_conflict": "Konfliktprüfung",
   "banner_conflict_next": "Wähle einen Umgang für alle Konfliktdateien; danach folgt die ausdrückliche Apply-Freigabe.",
+  "banner_conflict_next_readonly": "Wähle einen Umgang für alle Konfliktdateien; danach folgt das Prüfergebnis, es wird nichts geschrieben.",
   "banner_apply": "Apply",
   "banner_apply_next": "Freigegebenen Plan anwenden; Strg+C stoppt vor dem nächsten Schritt.",
   "picker_tty_required": "Interaktive Auswahl benötigt ein TTY. Für nicht-interaktive Nutzung alle Installations-Flags angeben, einschließlich --model-reqeng, --model-work, --model-review sowie entweder --project-number oder --create-project zusammen mit --project-title bei Board-Sync.",
@@ -190,7 +191,7 @@
   "project_adapt_confirm": "Project #{number} braucht Änderungen am Status-Feld. Diese beim Installieren anwenden: {changes} (j/N)",
   "project_adapt_declined": "Project #{number} wurde nicht angepasst. Keine Änderung vorgenommen; anderes Project wählen oder die Anpassung freigeben.",
   "noninteractive_missing_flags": "Kein TTY: Der Installer kann nicht nachfragen. Diese Schalter fehlen: {flags}. Jede Wizard-Frage hat einen Schalter; siehe --help.",
-  "conflict_policy_required": "Installation gestoppt: {count} vorhandene Dateien stehen im Konflikt und es gibt kein TTY zum Nachfragen. Übergib --conflict-policy merge|heroes|keep|cancel (oder dateiweise --decisions <json-datei>).\\n{targets}",
+  "conflict_policy_required": "Installation gestoppt: {count} vorhandene Dateien stehen im Konflikt und es gibt kein TTY zum Nachfragen. Übergib --conflict-policy merge|heroes|keep|cancel (oder dateiweise --decisions <json-datei>).\n{targets}",
   "plan_board_variable": "Repository-Variable {name}={value} in {repository} setzen (schaltet den Board-Sync-Workflow ein).",
   "board_variable_failed": "Die Repository-Variable {name} in {repository} konnte nicht gesetzt werden ({reason}). Setze sie manuell: gh variable set {name} --body enabled --repo {repository} (erfordert Admin-Rechte am Repository). Sonst wurde nichts geändert.",
   "plan_obsolete_heading": "Veraltete Squad-Workflows, von Heroes ersetzt: {remove} werden entfernt, {keep} bleiben. Das Entfernen braucht keine Bestätigung.",
@@ -219,5 +220,6 @@
   "model_family_unresolved": "Warnung: {spec} für {flow} ist derzeit nicht auflösbar ({error}). Die Flows lösen es bei jedem Start neu auf.",
   "pr_template_duplicate": "Warnung: GitHub verwendet nur eine Pull-Request-Vorlage. Heroes pflegt {managed}; zusätzlich gefunden: {paths}. Bitte das Duplikat im Projekt löschen (der Installer löscht es nicht).",
   "verify_complete": "Prüfung abgeschlossen: Der Plan lässt sich ohne Konflikte anwenden; es wurde nichts geschrieben.",
+  "verify_complete_resolved": "Prüfung abgeschlossen: Der Plan lässt sich mit dem gewählten Umgang für {count} Konfliktdateien anwenden; es wurde nichts geschrieben.",
   "error_category_unexpected": "unerwartet"
 }

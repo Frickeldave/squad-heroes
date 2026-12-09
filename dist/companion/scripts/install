@@ -701,6 +701,7 @@ export async function main() {
     if (options.jsonPlan) return;
     const writes = !options.dryRun && !options.verify;
     let resolvedConflicts = false;
+    const conflictCount = plan.conflicts.length;
     if (plan.conflicts.length > 0 && !options.conflictPolicy && !supportsArrowKeyPicker()) {
       throw localizedFailure(translate(plan.config.language, 'conflict_policy_required', {
         count: plan.conflicts.length,
@@ -708,7 +709,7 @@ export async function main() {
       }).text);
     }
     if (plan.conflicts.length > 0) {
-      showInstallerSection(terminal, plan.config.language, 'conflict');
+      showInstallerSection(terminal, plan.config.language, 'conflict', { readOnly: !writes });
       const record = {};
       const decisions = await resolveConflictDecisions(plan, (label, choices, current) =>
         selectWithArrowKeys(label, choices, current, {
@@ -758,8 +759,11 @@ export async function main() {
     assertNotInterrupted(terminal);
     if (writes) showInstallerSection(terminal, plan.config.language, 'apply');
     const result = applyPlan(repoRoot, plan, options, { terminalSession: terminal });
-    if (options.verify && !options.dryRun) {
-      process.stdout.write(`${translate(plan.config.language, 'verify_complete').text}\n`);
+    if (options.verify) {
+      const message = resolvedConflicts
+        ? translate(plan.config.language, 'verify_complete_resolved', { count: conflictCount })
+        : translate(plan.config.language, 'verify_complete');
+      process.stdout.write(`${message.text}\n`);
     }
     if (!options.jsonPlan && writes) {
       const removedLines = [

@@ -335,12 +335,13 @@ export function showInstallerWelcome(session, language, { unicode, color, env = 
   return true;
 }
 
-export function showInstallerSection(session, language, step) {
+// readOnly (--verify or --dry-run) uses a detail text that promises no apply step.
+export function showInstallerSection(session, language, step, { readOnly = false } = {}) {
   if (!session || session.closed || session.interrupted || !session.output.isTTY) return;
   if (!SECTION_KEYS.has(step) || session.sections.has(step)) return;
   session.sections.add(step);
   const title = translate(language, `banner_${step}`).text;
-  const detail = translate(language, `banner_${step}_next`).text;
+  const detail = translate(language, readOnly && step === 'conflict' ? 'banner_conflict_next_readonly' : `banner_${step}_next`).text;
   const text = `${title} — ${detail}`;
   const width = Number.isInteger(session.output.columns) && session.output.columns > 0
     ? session.output.columns

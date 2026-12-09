@@ -502,6 +502,20 @@ test('English welcome explains the plugin and installer steps', () => {
   assert.match(text, /\.squad\/heroes\.json/u);
 });
 
+test('the conflict section promises no apply approval in --verify and --dry-run', () => {
+  for (const language of ['de', 'en']) {
+    for (const readOnly of [false, true]) {
+      const output = { isTTY: true, columns: 200, writes: [], write(chunk) { this.writes.push(String(chunk)); return true; } };
+      const session = createTerminalSession({ input: pickerTerminal().input, output, registerSignals: false, activate: false });
+      showInstallerSection(session, language, 'conflict', { readOnly });
+      const text = output.writes.join('');
+      assert.equal(text.includes(translate(language, 'banner_conflict_next').text), !readOnly, `${language} ${readOnly}`);
+      assert.equal(text.includes(translate(language, 'banner_conflict_next_readonly').text), readOnly, `${language} ${readOnly}`);
+      session.close();
+    }
+  }
+});
+
 test('affirmative default token is localized', () => {
   assert.equal(translate('de', 'affirmative_default_token').text, 'j');
   assert.equal(translate('en', 'affirmative_default_token').text, 'y');

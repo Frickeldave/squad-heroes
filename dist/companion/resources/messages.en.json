@@ -33,6 +33,7 @@
   "banner_plan_next": "Review the local and external operations; next: resolve any conflicts.",
   "banner_conflict": "Conflict review",
   "banner_conflict_next": "Choose one handling for all conflicting files; next: explicit apply approval.",
+  "banner_conflict_next_readonly": "Choose one handling for all conflicting files; next: the check result, nothing is written.",
   "banner_apply": "Apply",
   "banner_apply_next": "Apply the approved plan; use Ctrl+C to stop before a later stage begins.",
   "picker_tty_required": "Interactive selection requires a TTY. For noninteractive use pass all installation flags, including --model-reqeng, --model-work, --model-review, and either --project-number or both --create-project and --project-title when board sync is enabled.",
@@ -190,7 +191,7 @@
   "project_adapt_confirm": "Project #{number} needs changes to its Status field. Apply these when installing: {changes} (y/N)",
   "project_adapt_declined": "Project #{number} was not adapted. No change made; choose another Project or approve the adaptation.",
   "noninteractive_missing_flags": "No TTY: the installer cannot ask. These switches are missing: {flags}. Every wizard question has a switch; see --help.",
-  "conflict_policy_required": "Installation stopped: {count} existing files conflict and no TTY is available to ask. Pass --conflict-policy merge|heroes|keep|cancel (or per-file --decisions <json-file>).\\n{targets}",
+  "conflict_policy_required": "Installation stopped: {count} existing files conflict and no TTY is available to ask. Pass --conflict-policy merge|heroes|keep|cancel (or per-file --decisions <json-file>).\n{targets}",
   "plan_board_variable": "Set repository variable {name}={value} in {repository} (enables the board sync workflow).",
   "board_variable_failed": "Could not set the repository variable {name} in {repository} ({reason}). Set it manually: gh variable set {name} --body enabled --repo {repository} (needs repository admin rights). Nothing else was changed.",
   "plan_obsolete_heading": "Obsolete Squad workflows superseded by Heroes: {remove} to remove, {keep} to keep. Removal needs no confirmation.",
@@ -219,5 +220,6 @@
   "model_family_unresolved": "Warning: {spec} for {flow} cannot be resolved right now ({error}). The flows resolve it again at every start.",
   "pr_template_duplicate": "Warning: GitHub uses only one pull request template. Heroes manages {managed}; also found: {paths}. Delete the duplicate in the project (the installer does not delete it).",
   "verify_complete": "Verification complete: the plan applies without conflicts; nothing was written.",
+  "verify_complete_resolved": "Verification complete: the plan applies with the chosen handling for {count} conflicting files; nothing was written.",
   "error_category_unexpected": "unexpected"
 }

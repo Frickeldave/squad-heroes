@@ -310,18 +310,28 @@ test('--verify never writes a conflicting file: exit 1 without a decision, exit 
     const fresh = run('--no-board-sync', '--conflict-policy', 'merge', '--yes');
     assert.equal(fresh.status, 0, fresh.stderr);
     const target = path.join(root, '.github/prompts/startwork.prompt.md');
-    const edited = `${readFileSync(target, 'utf8')}local edit\n`;
+    const original = readFileSync(target, 'utf8');
+    const edited = `${original}local edit\n`;
     writeFileSync(target, edited);
 
     const unresolved = run('--no-board-sync', '--verify');
     assert.equal(unresolved.status, 1);
     assert.match(unresolved.stderr + unresolved.stdout, /--conflict-policy/u);
+    assert.match(unresolved.stderr + unresolved.stdout, /<json-file>\)\.\n {2}- \.github\/prompts\/startwork\.prompt\.md/u);
+    assert.doesNotMatch(unresolved.stderr + unresolved.stdout, /\\n/u);
     assert.equal(readFileSync(target, 'utf8'), edited);
 
-    const resolved = run('--no-board-sync', '--verify', '--conflict-policy', 'merge');
-    assert.equal(resolved.status, 0, resolved.stderr);
-    assert.match(resolved.stdout, /Verification complete/u);
-    assert.equal(readFileSync(target, 'utf8'), edited);
+    for (const extra of [[], ['--dry-run']]) {
+      const resolved = run('--no-board-sync', '--verify', '--conflict-policy', 'merge', ...extra);
+      assert.equal(resolved.status, 0, resolved.stderr);
+      assert.match(resolved.stdout, /Verification complete: the plan applies with the chosen handling for 1 conflicting files; nothing was written\./u, extra.join(' '));
+      assert.doesNotMatch(resolved.stdout, /without conflicts/u);
+      assert.equal(readFileSync(target, 'utf8'), edited);
+    }
+    writeFileSync(target, original);
+    const clean = run('--no-board-sync', '--verify', '--dry-run');
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.match(clean.stdout, /Verification complete: the plan applies without conflicts; nothing was written\./u);
   } finally { cleanup(root); }
 });
 

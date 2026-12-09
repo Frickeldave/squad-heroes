@@ -1,9 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolveLanguage, translate, validateMessageCatalogs } from '../src/messages.mjs';
 
 test('German and English catalogs have key and placeholder parity', () => {
   assert.doesNotThrow(validateMessageCatalogs);
+});
+
+test('no message contains a literal backslash-n instead of a line break', () => {
+  for (const language of ['de', 'en']) {
+    const catalog = JSON.parse(readFileSync(new URL(`../resources/messages.${language}.json`, import.meta.url), 'utf8'));
+    for (const [key, value] of Object.entries(catalog)) assert.ok(!value.includes('\\n'), `${language}: ${key}`);
+  }
 });
 
 test('language priority is CLI then project config then locale', () => {
