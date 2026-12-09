@@ -6,7 +6,7 @@
 - Das Plugin besitzt die Distribution unter `.squad/templates/squad-heroes/companion/`.
 - Der Companion besitzt nur explizit katalogisierte aktive Ziele.
 - Profilquellen liegen nur im installierten Plugin (`.squad/templates/squad-heroes/`); aktive Agenten werden in der konfigurierten Sprache nach `.squad/agents/` materialisiert.
-- Prompt-Layer stammen ausschließlich aus `.github/prompts/addon.config.json`.
+- Prompt-Layer stammen ausschließlich aus `.github/prompts/common.custom.md` und `.github/prompts/<flow>.custom.md` (feste Namen, keine Konfigurationsdatei); Symlinks, Pfade außerhalb des Arbeitsverzeichnisses, ungültiges UTF-8, Dateien über 256 KiB und Zugangsdaten-Muster stoppen den Flow.
 
 Plugin-Befehle ändern keine aktiven Companion-Dateien. Der Companion ändert sein Plugin-Bundle nicht. Dieselbe Datei gehört nie zwei Ownern gleichzeitig.
 
@@ -18,7 +18,7 @@ Dry-run und Erstaktivierung schreiben kein Project. Board-Mutation erfordert Opt
 
 ## Konflikte
 
-Aktive Konflikte zeigen Basis, lokalen Stand, eingehende Fassung und Ergebnis. Interaktiv gilt eine einzige Entscheidung für alle Konfliktdateien; bei `merge` werden Heroes-eigene Ganzdateien (kein Merge möglich) durch die Heroes-Fassung ersetzt; Seed-Dateien (`addon.config.json`, `addon-layers/*`, `.squad/agents/<name>/customizing.md`, `.github/instructions/customizing.instructions.md`) sind nie Teil eines Konflikts und werden nie überschrieben. Erlaubt sind nur `use`, `keep`, `merge` und `abort`. Merge wird erneut validiert; `history.md` bleibt append-only. Ungeklärte Konflikte stoppen vor Writes.
+Aktive Konflikte zeigen Basis, lokalen Stand, eingehende Fassung und Ergebnis. Interaktiv gilt eine einzige Entscheidung für alle Konfliktdateien; bei `merge` werden Heroes-eigene Ganzdateien (kein Merge möglich) durch die Heroes-Fassung ersetzt; Seed-Dateien (`.github/prompts/*.custom.md`, `.github/copilot-instructions.custom.md`, `.squad/agents/<name>/customizing.md`) sind nie Teil eines Konflikts und werden nie überschrieben. Erlaubt sind nur `use`, `keep`, `merge` und `abort`. Merge wird erneut validiert; `history.md` bleibt append-only. Ungeklärte Konflikte stoppen vor Writes.
 
 ## Flows und Governance
 

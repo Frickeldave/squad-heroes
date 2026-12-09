@@ -6,7 +6,7 @@
 - The plugin owns the distribution below `.squad/templates/squad-heroes/companion/`.
 - The Companion owns only explicitly cataloged active targets.
 - Profile sources live only in the installed plugin (`.squad/templates/squad-heroes/`); active agents are materialized in the configured language under `.squad/agents/`.
-- Prompt layers come only from `.github/prompts/addon.config.json`.
+- Prompt layers come only from `.github/prompts/common.custom.md` and `.github/prompts/<flow>.custom.md` (fixed names, no configuration file); symlinks, paths outside the working directory, invalid UTF-8, files over 256 KiB, and credential patterns stop the flow.
 
 Plugin commands do not change active Companion files. The Companion does not change its plugin bundle. No file has two concurrent owners.
 
@@ -18,7 +18,7 @@ Dry-run and initial activation do not write a Project. Board mutation requires o
 
 ## Conflicts
 
-Active conflicts show base, local, incoming, and result. Interactively, one single decision applies to all conflicting files; under `merge`, Heroes-owned whole files (no merge possible) are replaced with the Heroes version; seed files (`addon.config.json`, `addon-layers/*`, `.squad/agents/<name>/customizing.md`, `.github/instructions/customizing.instructions.md`) are never part of a conflict and never overwritten. Only `use`, `keep`, `merge`, and `abort` are valid. Merge is revalidated; `history.md` remains append-only. Unresolved conflicts stop before writes.
+Active conflicts show base, local, incoming, and result. Interactively, one single decision applies to all conflicting files; under `merge`, Heroes-owned whole files (no merge possible) are replaced with the Heroes version; seed files (`.github/prompts/*.custom.md`, `.github/copilot-instructions.custom.md`, `.squad/agents/<name>/customizing.md`) are never part of a conflict and never overwritten. Only `use`, `keep`, `merge`, and `abort` are valid. Merge is revalidated; `history.md` remains append-only. Unresolved conflicts stop before writes.
 
 ## Flows and governance
 

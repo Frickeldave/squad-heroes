@@ -92,19 +92,41 @@ Each list allows at most 50 unique entries. Invalid values stop the installer an
 
 ## Prompt layers
 
-Only paths listed in `.github/prompts/addon.config.json` load. Their order and additive combination are binding; base gates cannot be weakened. Symlinks, traversal, globs, invalid UTF-8, and files over 256 KiB are rejected.
+Every start flow appends up to two project-owned files to its base prompt, found by name only: first `.github/prompts/common.custom.md` (for all flows), then `.github/prompts/<flow>.custom.md` (`startreqeng`, `startwork`, or `startreview`). Every appended layer starts with the line `PROJECT_LAYER: <path>`. A missing file is skipped silently. There is no configuration file; no other file names are ever loaded. The flow stops on symlinks, files that are not regular files, invalid UTF-8, files over 256 KiB, content that looks like credentials (GitHub tokens, private keys), and paths whose real path lies outside the working directory.
 
-`addon.config.json` and the four layers in `.github/prompts/addon-layers/` are seed files: the installer creates them only when they are missing and never overwrites them afterwards, regardless of `--conflict-policy` or `--decisions`. A deleted Heroes layer is created again. When the Heroes template of a seed file changes, the plan only prints a notice; compare with `.squad/templates/squad-heroes/companion/.squad/heroes/companion/` and adopt changes manually. Additional layer files of your own are never touched; list them in `addon.config.json`.
+The base prompts name both files themselves. When you invoke a prompt directly in Copilot (without a start script), Copilot therefore reads the layers too. When the start script has already appended them as `PROJECT_LAYER`, Copilot does not read them again. Layers supplement the base rules but never weaken a gate.
+
+The four `*.custom.md` files are seed files: the installer creates them in the configured language when they are missing and never overwrites them afterwards, regardless of `--conflict-policy` or `--decisions`. The next installer run creates a deleted file again. When the Heroes template of a seed file changes, the plan only prints a notice; compare with `.squad/templates/squad-heroes/companion/.squad/heroes/companion/` and adopt changes manually.
 
 Every agent also has a customizing layer `.squad/agents/<name>/customizing.md` with the same seed rules. The charter is generic and points to it; project-specific paths, tools, target values, and additional rules belong only in the layer. It supplements the charter but never weakens its gates.
 
-Copilot gets the same seed mechanism: `.github/instructions/customizing.instructions.md` (front matter `applyTo: "**"`) is owned by the project and holds project-specific instructions (context, build/test/lint, code conventions, documentation language, additional rules). Copilot CLI and VS Code load files under `.github/instructions/` automatically in addition to `.github/copilot-instructions.md`; the Heroes section there points to the layer. Content outside the Heroes section of `.github/copilot-instructions.md` is kept as well, but the layer is the intended place.
+Project-wide Copilot rules (context, build/test/lint, code conventions, documentation language, additional rules) belong in `.github/copilot-instructions.custom.md`, also a seed file. Copilot does not load it automatically: the first rule of the Heroes section in `.github/copilot-instructions.md` tells Copilot to read it before every task. On a conflict, the governance, security, and gate rules of the Heroes section win. Content outside the Heroes section of `.github/copilot-instructions.md` is kept as well, but the custom file is the intended place.
 
 | Files | Owner | On reinstall |
 | --- | --- | --- |
-| `addon.config.json`, `addon-layers/*`, `.squad/agents/<name>/customizing.md`, `.github/instructions/customizing.instructions.md` | project | created once, then kept |
+| `.github/prompts/common.custom.md`, `.github/prompts/<flow>.custom.md`, `.github/copilot-instructions.custom.md`, `.squad/agents/<name>/customizing.md` | project | created once, then kept |
 | `.squad/team.md`, `.squad/routing.md`, agent charters, `README.md`, `.github/copilot-instructions.md`, `.github/PULL_REQUEST_TEMPLATE.md`, workflows | shared | only the Heroes marker section is managed; edit outside the markers |
-| prompts, scripts, skills, `PR_REQUIREMENTS.md`, issue form, `.husky/pre-push` | Heroes | replaced; do not edit locally |
+| prompts (`*.prompt.md`), scripts, skills, `PR_REQUIREMENTS.md`, issue form, `.husky/pre-push` | Heroes | replaced; do not edit locally |
+
+Earlier layouts used `.github/prompts/addon.config.json`, `.github/prompts/addon-layers/*.md`, and `.github/instructions/customizing.instructions.md`. These files are no longer read. When they match Heroes stock content, the installer removes them (along with folders that become empty). Locally modified files stay, and the plan names where their content belongs on every run until you delete them:
+
+| Old file | Move content into |
+| --- | --- |
+| `.github/prompts/addon-layers/common.md` | `.github/prompts/common.custom.md` |
+| `.github/prompts/addon-layers/<flow>.md` | `.github/prompts/<flow>.custom.md` |
+| `.github/prompts/addon.config.json` | `.github/prompts/common.custom.md` or `<flow>.custom.md`: the content of your own layer files listed there (the list itself goes away) |
+| `.github/instructions/customizing.instructions.md` | `.github/copilot-instructions.custom.md` (without front matter) |
+
+Move the content, then delete the old file and run the installer again.
+
+## Pull request files
+
+| File | Purpose | Management |
+| --- | --- | --- |
+| `.github/PR_REQUIREMENTS.md` | rules every PR must meet (issue reference, target branch, scope, tests, draft) | whole file, owned by Heroes, replaced |
+| `.github/PULL_REQUEST_TEMPLATE.md` | form for the PR description; GitHub fills it into every new PR | only the Heroes marker section is managed |
+
+GitHub uses only one PR template. When another spelling sits next to `.github/PULL_REQUEST_TEMPLATE.md` in the root, `.github/`, or `docs/` (for example a lowercase `pull_request_template.md` or a `pull_request_template/` folder), the installer warns in the plan and apply output. It deletes nothing and does not abort. Move your own additions outside the Heroes section into `.github/PULL_REQUEST_TEMPLATE.md` and delete the duplicate in the project.
 
 ## Board sync
 

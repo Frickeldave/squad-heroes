@@ -26,7 +26,7 @@ Profilquellen liegen nur im installierten Plugin unter `.squad/templates/squad-h
 
 ## Companion nicht aktiviert
 
-Symptom: Nach `squad plugin install` fehlen `.squad/agents/<name>/customizing.md`, `.github/instructions/customizing.instructions.md` und `.squad/heroes.json`; `git status` zeigt nur Änderungen unter `.squad/plugins/` und `.squad/templates/squad-heroes/companion/`. Ursache: Der Plugin-Lifecycle kopiert nur die Distribution, der Companion wurde nicht ausgeführt. Kein Fehler im Installer.
+Symptom: Nach `squad plugin install` fehlen `.squad/agents/<name>/customizing.md`, `.github/copilot-instructions.custom.md`, `.github/prompts/*.custom.md` und `.squad/heroes.json`; `git status` zeigt nur Änderungen unter `.squad/plugins/` und `.squad/templates/squad-heroes/companion/`. Ursache: Der Plugin-Lifecycle kopiert nur die Distribution, der Companion wurde nicht ausgeführt. Kein Fehler im Installer.
 
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" --dry-run

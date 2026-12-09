@@ -92,19 +92,41 @@ Je Liste sind höchstens 50 eindeutige Einträge erlaubt. Ungültige Werte stopp
 
 ## Prompt-Layer
 
-Nur Pfade aus `.github/prompts/addon.config.json` werden geladen. Ihre Reihenfolge und additive Kombination sind bindend; Basis-Gates dürfen nicht abgeschwächt werden. Symlinks, Traversal, Globs, ungültiges UTF-8 und Dateien über 256 KiB werden abgelehnt.
+Jeder Start-Flow hängt an seinen Basis-Prompt bis zu zwei projekteigene Dateien an, die er allein über ihren Namen findet: zuerst `.github/prompts/common.custom.md` (für alle Flows), danach `.github/prompts/<flow>.custom.md` (`startreqeng`, `startwork` oder `startreview`). Jeder angehängte Layer beginnt mit der Zeile `PROJECT_LAYER: <Pfad>`. Eine fehlende Datei wird still übersprungen. Eine Konfigurationsdatei gibt es nicht; andere Dateinamen werden nie geladen. Der Flow bricht ab bei Symlinks, Dateien, die keine regulären Dateien sind, ungültigem UTF-8, Dateien über 256 KiB, Inhalten, die wie Zugangsdaten aussehen (GitHub-Tokens, private Schlüssel), und Pfaden, deren Realpath außerhalb des Arbeitsverzeichnisses liegt.
 
-`addon.config.json` und die vier Layer in `.github/prompts/addon-layers/` sind Seed-Dateien: Der Installer legt sie nur an, wenn sie fehlen, und überschreibt sie danach nie, unabhängig von `--conflict-policy` oder `--decisions`. Ein gelöschter Heroes-Layer wird neu angelegt. Ändert sich die Heroes-Vorlage einer Seed-Datei, zeigt der Plan nur einen Hinweis; mit `.squad/templates/squad-heroes/companion/.squad/heroes/companion/` vergleichen und Änderungen manuell übernehmen. Eigene zusätzliche Layer-Dateien werden nie angefasst; sie gehören in `addon.config.json`.
+Die Basis-Prompts nennen beide Dateien selbst. Rufst du einen Prompt direkt in Copilot auf (ohne Start-Skript), liest Copilot die Layer deshalb ebenfalls. Hat das Start-Skript sie schon als `PROJECT_LAYER` angehängt, liest Copilot sie nicht erneut. Layer ergänzen die Basisregeln, schwächen aber nie ein Gate.
+
+Die vier `*.custom.md`-Dateien sind Seed-Dateien: Der Installer legt sie in der konfigurierten Sprache an, wenn sie fehlen, und überschreibt sie danach nie, unabhängig von `--conflict-policy` oder `--decisions`. Eine gelöschte Datei legt der nächste Installer-Lauf neu an. Ändert sich die Heroes-Vorlage einer Seed-Datei, zeigt der Plan nur einen Hinweis; mit `.squad/templates/squad-heroes/companion/.squad/heroes/companion/` vergleichen und Änderungen manuell übernehmen.
 
 Jeder Agent hat zusätzlich einen Customizing-Layer `.squad/agents/<name>/customizing.md` mit denselben Seed-Regeln. Die Charter ist generisch und verweist darauf; projektspezifische Pfade, Werkzeuge, Zielwerte und zusätzliche Regeln stehen nur im Layer. Er ergänzt die Charter, schwächt aber nie ihre Gates.
 
-Für Copilot gibt es denselben Seed-Mechanismus: `.github/instructions/customizing.instructions.md` (Front Matter `applyTo: "**"`) gehört dem Projekt und nimmt projektspezifische Anweisungen auf (Kontext, Build/Test/Lint, Code-Konventionen, Doku-Sprache, zusätzliche Regeln). Copilot CLI und VS Code laden Dateien unter `.github/instructions/` automatisch zusätzlich zu `.github/copilot-instructions.md`; der Heroes-Abschnitt dort verweist auf den Layer. Inhalt außerhalb des Heroes-Abschnitts in `.github/copilot-instructions.md` bleibt ebenfalls erhalten, der Layer ist aber der vorgesehene Ort.
+Projektweite Copilot-Regeln (Kontext, Build/Test/Lint, Code-Konventionen, Doku-Sprache, zusätzliche Regeln) gehören in `.github/copilot-instructions.custom.md`, ebenfalls eine Seed-Datei. Copilot lädt sie nicht automatisch: Die erste Regel des Heroes-Abschnitts in `.github/copilot-instructions.md` weist Copilot an, sie vor jeder Aufgabe zu lesen. Bei einem Widerspruch gelten die Governance-, Sicherheits- und Gate-Regeln des Heroes-Abschnitts. Inhalt außerhalb des Heroes-Abschnitts in `.github/copilot-instructions.md` bleibt ebenfalls erhalten, die Custom-Datei ist aber der vorgesehene Ort.
 
 | Dateien | Eigentümer | Bei Neuinstallation |
 | --- | --- | --- |
-| `addon.config.json`, `addon-layers/*`, `.squad/agents/<name>/customizing.md`, `.github/instructions/customizing.instructions.md` | Projekt | einmal angelegt, dann beibehalten |
+| `.github/prompts/common.custom.md`, `.github/prompts/<flow>.custom.md`, `.github/copilot-instructions.custom.md`, `.squad/agents/<name>/customizing.md` | Projekt | einmal angelegt, dann beibehalten |
 | `.squad/team.md`, `.squad/routing.md`, Agenten-Charters, `README.md`, `.github/copilot-instructions.md`, `.github/PULL_REQUEST_TEMPLATE.md`, Workflows | geteilt | nur der Heroes-Marker-Abschnitt wird verwaltet; außerhalb der Marker anpassen |
-| Prompts, Skripte, Skills, `PR_REQUIREMENTS.md`, Issue-Formular, `.husky/pre-push` | Heroes | ersetzt; nicht lokal ändern |
+| Prompts (`*.prompt.md`), Skripte, Skills, `PR_REQUIREMENTS.md`, Issue-Formular, `.husky/pre-push` | Heroes | ersetzt; nicht lokal ändern |
+
+Ältere Layouts nutzten `.github/prompts/addon.config.json`, `.github/prompts/addon-layers/*.md` und `.github/instructions/customizing.instructions.md`. Diese Dateien werden nicht mehr gelesen. Entsprechen sie dem Heroes-Standardinhalt, entfernt der Installer sie (leer gewordene Ordner mit). Lokal geänderte Dateien bleiben stehen, und der Plan nennt bei jedem Lauf, wohin ihr Inhalt gehört, bis du sie löschst:
+
+| Alte Datei | Inhalt übernehmen in |
+| --- | --- |
+| `.github/prompts/addon-layers/common.md` | `.github/prompts/common.custom.md` |
+| `.github/prompts/addon-layers/<flow>.md` | `.github/prompts/<flow>.custom.md` |
+| `.github/prompts/addon.config.json` | `.github/prompts/common.custom.md` bzw. `<flow>.custom.md`: Inhalt eigener, dort gelisteter Layer-Dateien (die Liste selbst entfällt) |
+| `.github/instructions/customizing.instructions.md` | `.github/copilot-instructions.custom.md` (ohne Front Matter) |
+
+Inhalt übernehmen, dann die alte Datei löschen und den Installer erneut ausführen.
+
+## Pull-Request-Dateien
+
+| Datei | Zweck | Verwaltung |
+| --- | --- | --- |
+| `.github/PR_REQUIREMENTS.md` | Regeln, die jeder PR erfüllen muss (Issue-Bezug, Ziel-Branch, Umfang, Tests, Draft) | Ganzdatei, gehört Heroes, wird ersetzt |
+| `.github/PULL_REQUEST_TEMPLATE.md` | Formular für die PR-Beschreibung; GitHub füllt es in jeden neuen PR ein | nur der Heroes-Marker-Abschnitt wird verwaltet |
+
+GitHub verwendet nur eine PR-Vorlage. Liegt neben `.github/PULL_REQUEST_TEMPLATE.md` eine weitere Schreibweise im Root, in `.github/` oder `docs/` (z. B. `pull_request_template.md` in Kleinschreibung oder ein Ordner `pull_request_template/`), warnt der Installer in Plan und Apply-Ausgabe. Er löscht nichts und bricht nicht ab. Eigene Ergänzungen außerhalb des Heroes-Abschnitts in `.github/PULL_REQUEST_TEMPLATE.md` übernehmen und das Duplikat im Projekt löschen.
 
 ## Board-Sync
 

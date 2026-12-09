@@ -26,7 +26,7 @@ Profile sources live only in the installed plugin under `.squad/templates/squad-
 
 ## Companion not activated
 
-Symptom: after `squad plugin install`, `.squad/agents/<name>/customizing.md`, `.github/instructions/customizing.instructions.md`, and `.squad/heroes.json` are missing; `git status` shows changes only under `.squad/plugins/` and `.squad/templates/squad-heroes/companion/`. Cause: the plugin lifecycle only copies the distribution; the Companion was not run. This is not an installer bug.
+Symptom: after `squad plugin install`, `.squad/agents/<name>/customizing.md`, `.github/copilot-instructions.custom.md`, `.github/prompts/*.custom.md`, and `.squad/heroes.json` are missing; `git status` shows changes only under `.squad/plugins/` and `.squad/templates/squad-heroes/companion/`. Cause: the plugin lifecycle only copies the distribution; the Companion was not run. This is not an installer bug.
 
 ```bash
 node .squad/templates/squad-heroes/companion/scripts/install --target "$PWD" --dry-run
