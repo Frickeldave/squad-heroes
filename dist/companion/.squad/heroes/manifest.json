@@ -421,7 +421,7 @@
       "source": ".squad/heroes/companion/scripts/heroes-configure",
       "target": ".squad/heroes/companion/scripts/heroes-configure",
       "owner": "companion",
-      "sha256": "e25813a7b5ec8bf33aaab460a339bf8b86d99063f29ca9d943ff008912cbe759"
+      "sha256": "bb043d97a534c2e2eb8d5990c2bfaed4c552782fb92e1d533f1b45a4e1599e49"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-flow-preflight",
@@ -449,7 +449,7 @@
       "source": ".squad/heroes/companion/scripts/heroes-labels",
       "target": ".squad/heroes/companion/scripts/heroes-labels",
       "owner": "companion",
-      "sha256": "871a52aa6bfdfbe515aa5a0e34d2960d5c326fbcd3a6726dd3163566fcd2b271"
+      "sha256": "496253d3fd2e4d917f14b03e3ae47994dd23f5d98a3b25cae0bf21c59654b257"
     },
     {
       "id": ".squad:heroes:companion:scripts:heroes-models",

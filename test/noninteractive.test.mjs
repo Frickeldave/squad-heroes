@@ -91,6 +91,30 @@ test('--dry-run with all switches writes nothing, a full flag run installs, adap
   } finally { cleanup(root); }
 });
 
+test('the label step previews creations and drift in --dry-run and aligns only Heroes labels on apply', () => {
+  const { root, run, state } = workspace();
+  try {
+    const foreign = { name: 'type:bug', color: 'ff0422', description: 'Something broken' };
+    writeFileSync(state, JSON.stringify({
+      options: [...STATUS_OPTION_NAMES],
+      labels: [{ name: 'go:yes', color: 'FBCA04', description: 'Ready to implement' }, foreign],
+    }));
+    const dry = run('--no-board-sync', '--conflict-policy', 'merge', '--dry-run');
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /Labels in example-test\/snake \(dry run, nothing changed\): create: [^;]*go:no[^;]*; align colour\/description: go:yes\./u);
+    const labelsAfterDry = JSON.parse(readFileSync(state, 'utf8')).labels;
+    assert.equal(labelsAfterDry.find(({ name }) => name === 'go:yes').color, 'FBCA04');
+    assert.equal(labelsAfterDry.length, 2);
+
+    const real = run('--no-board-sync', '--conflict-policy', 'merge', '--yes');
+    assert.equal(real.status, 0, real.stderr);
+    assert.match(real.stdout, /Labels in example-test\/snake: \d+ created, 1 aligned \(colour\/description\), 0 already up to date\./u);
+    const labels = JSON.parse(readFileSync(state, 'utf8')).labels;
+    assert.equal(labels.find(({ name }) => name === 'go:yes').color, '0e8a16');
+    assert.deepEqual(labels.find(({ name }) => name === 'type:bug'), foreign);
+  } finally { cleanup(root); }
+});
+
 test('--conflict-policy keep preserves the local file and unknown policies are rejected', () => {
   const { root, run } = workspace();
   try {

@@ -452,24 +452,67 @@ test('startup checks collect Node, target and Squad problems in one error', () =
     /target directory does not exist/u.test(error.message));
 });
 
-test('installer label step lists once, creates only the missing Heroes labels without --force and reports failures', () => {
+test('installer label step lists once, creates only the missing Heroes labels without --force and reports failures', async () => {
+  const { heroesLabels } = await import('../.squad/heroes/companion/scripts/heroes-labels.mjs');
+  const definitions = new Map(heroesLabels(['nick']).map((label) => [label.name, label]));
   const team = ['| Name | Role |', '| --- | --- |', '| Nick | DevOps |', ''].join('\n');
   const calls = [];
   const spawn = (_command, args) => {
     calls.push(args.join(' '));
-    if (args[1] === 'list') return { status: 0, stdout: '[{"name":"squad"},{"name":"go:no"}]', stderr: '' };
+    if (args[1] === 'list') {
+      return { status: 0, stdout: JSON.stringify([definitions.get('squad'), definitions.get('go:no')]), stderr: '' };
+    }
     if (args[2] === 'release:no') return { status: 1, stdout: '', stderr: 'denied' };
     return { status: 0, stdout: '', stderr: '' };
   };
   const result = ensureRepositoryLabels('o/r', team, { spawn });
   assert.deepEqual(result.existing, ['squad', 'go:no']);
+  assert.deepEqual(result.updated, []);
   assert.deepEqual(result.failed, ['release:no']);
   assert.deepEqual(result.created.sort(), ['go:needs-research', 'go:yes', 'release:yes', 'squad:nick']);
   assert.equal(calls.filter((call) => call.startsWith('label list')).length, 1);
-  assert.ok(calls.every((call) => !call.includes('--force')));
+  assert.ok(calls[0].endsWith('--json name,color,description'), calls[0]);
+  assert.ok(calls.every((call) => !call.includes('--force') && !call.startsWith('label edit')));
   assert.ok(calls.some((call) => /^label create release:yes --repo o\/r --color \w{6} --description /u.test(call)));
 
   const unreadable = ensureRepositoryLabels('o/r', team, { spawn: () => ({ status: 1, stdout: '', stderr: 'no access' }) });
   assert.ok(unreadable.error);
   assert.deepEqual(unreadable.created, []);
+});
+
+test('installer label step aligns drifted Heroes labels, never touches foreign labels and only reports in dry-run', async () => {
+  const { heroesLabels } = await import('../.squad/heroes/companion/scripts/heroes-labels.mjs');
+  const team = ['| Name | Role |', '| --- | --- |', '| Nick | DevOps |', ''].join('\n');
+  const repository = [
+    ...heroesLabels(['nick']).filter(({ name }) => !['go:yes', 'go:no', 'squad:nick'].includes(name)),
+    { name: 'go:yes', color: 'FBCA04', description: 'Ready to implement' },
+    { name: 'go:no', color: 'B60205', description: 'Not approved yet (default for new issues); ReqEng replaces it' },
+    { name: 'squad:nick', color: '0366d6', description: 'Old text' },
+    { name: 'go:done', color: '8b949e', description: 'Done' },
+    { name: 'priority:p1', color: 'd93f0b', description: 'This sprint' },
+  ];
+  const calls = [];
+  const spawn = (_command, args) => {
+    calls.push(args);
+    return args[1] === 'list'
+      ? { status: 0, stdout: JSON.stringify(repository), stderr: '' }
+      : { status: 0, stdout: '', stderr: '' };
+  };
+
+  const preview = ensureRepositoryLabels('o/r', team, { spawn, dryRun: true });
+  assert.deepEqual(preview.updated.sort(), ['go:yes', 'squad:nick']);
+  assert.deepEqual(preview.created, []);
+  assert.ok(preview.existing.includes('go:no'), 'colour comparison is case-insensitive');
+  assert.deepEqual(calls.map((args) => args[1]), ['list']);
+
+  calls.length = 0;
+  const applied = ensureRepositoryLabels('o/r', team, { spawn });
+  assert.deepEqual(applied.updated.sort(), ['go:yes', 'squad:nick']);
+  const edits = calls.filter((args) => args[1] === 'edit');
+  assert.deepEqual(edits.map((args) => args[2]).sort(), ['go:yes', 'squad:nick']);
+  const yes = edits.find((args) => args[2] === 'go:yes');
+  assert.equal(yes[yes.indexOf('--color') + 1], '0e8a16');
+  assert.match(yes[yes.indexOf('--description') + 1], /Set by Tony/u);
+  assert.ok(calls.every((args) => !['go:done', 'priority:p1'].includes(args[2])));
+  assert.ok(calls.every((args) => args[1] !== 'create' && args[1] !== 'delete'));
 });

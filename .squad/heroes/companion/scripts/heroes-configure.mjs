@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from 'node:fs';
 import { spawnCommandSync } from './heroes-spawn.mjs';
-import { heroesLabels, rosterSlugs } from './heroes-labels.mjs';
+import { heroesLabels, planLabelChanges, rosterSlugs } from './heroes-labels.mjs';
 import { currentGhHost, ghOptions } from './heroes-gh-host.mjs';
 
 function projectCommand(args) {
@@ -160,18 +160,32 @@ const slugs = rosterSlugs(source);
 if (slugs.length === 0) throw new Error('roster has no valid member table rows');
 const checkOnly = process.env.HEROES_CHECK_ONLY === 'true';
 const projectConfig = projectConfiguration();
-const current = new Set(JSON.parse(gh(['label', 'list', '--limit', '1000', '--json', 'name'])).map(({ name }) => name));
-// One failing label must not stop the others: every missing label is attempted, failures are reported at the end.
+const current = JSON.parse(gh(['label', 'list', '--limit', '1000', '--json', 'name,color,description']));
+const labelPlan = planLabelChanges(heroesLabels(slugs), current);
+// One failing label must not stop the others: every missing or drifted label is attempted, failures are reported at the end.
 const failedLabels = [];
-for (const label of heroesLabels(slugs)) {
-  const { name, color, description } = label;
-  if (current.has(name)) continue;
+for (const { name, color, description } of labelPlan.create) {
   console.log(`${checkOnly ? 'would create' : 'creating'} label ${name}`);
   if (checkOnly) continue;
   try {
     gh(['label', 'create', name, '--color', color, '--description', description]);
   } catch (error) {
     console.error(`label ${name} could not be created: ${error.message}`);
+    failedLabels.push(name);
+  }
+}
+// Heroes owns these labels: colour and description drift is aligned; labels Heroes does not define are never touched.
+for (const { name, color, description, from } of labelPlan.update) {
+  const changes = [
+    from.color !== color ? `color ${from.color || '(none)'} -> ${color}` : null,
+    from.description !== description ? 'description' : null,
+  ].filter(Boolean).join(', ');
+  console.log(`${checkOnly ? 'would update' : 'updating'} label ${name} (${changes})`);
+  if (checkOnly) continue;
+  try {
+    gh(['label', 'edit', name, '--color', color, '--description', description]);
+  } catch (error) {
+    console.error(`label ${name} could not be updated: ${error.message}`);
     failedLabels.push(name);
   }
 }
@@ -203,4 +217,4 @@ if (projectConfig) {
   }
   console.log('Project configuration validated.');
 }
-if (failedLabels.length) throw new Error(`Labels could not be created: ${failedLabels.join(', ')}`);
+if (failedLabels.length) throw new Error(`Labels could not be created or updated: ${failedLabels.join(', ')}`);

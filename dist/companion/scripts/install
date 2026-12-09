@@ -765,6 +765,18 @@ export async function main() {
         : translate(plan.config.language, 'verify_complete');
       process.stdout.write(`${message.text}\n`);
     }
+    if (!options.jsonPlan && options.dryRun && options.labels !== false && plan.config.repository) {
+      // Preview only: unreadable labels stay silent here; the apply run reports them with the fallback.
+      const labels = ensureRepositoryLabels(plan.config.repository, readRoster(repoRoot), { terminalSession: terminal, dryRun: true });
+      if (!labels.error && (labels.created.length || labels.updated.length)) {
+        const none = translate(plan.config.language, 'labels_dry_run_none').text;
+        process.stdout.write(`${translate(plan.config.language, 'labels_dry_run', {
+          repository: plan.config.repository,
+          create: labels.created.join(', ') || none,
+          update: labels.updated.join(', ') || none,
+        }).text}\n`);
+      }
+    }
     if (!options.jsonPlan && writes) {
       const removedLines = [
         ...removedWorkflowLines(result.removed, plan.config.language),
@@ -776,7 +788,7 @@ export async function main() {
       if (options.labels !== false && plan.config.repository) {
         const labels = ensureRepositoryLabels(plan.config.repository, readRoster(repoRoot), { terminalSession: terminal });
         const language = plan.config.language;
-        const values = { repository: plan.config.repository, created: labels.created.length, existing: labels.existing.length, failed: labels.failed.join(', '), reason: labels.error ?? '' };
+        const values = { repository: plan.config.repository, created: labels.created.length, updated: labels.updated.length, existing: labels.existing.length, failed: labels.failed.join(', '), reason: labels.error ?? '' };
         const key = labels.error ? 'labels_unreadable' : labels.failed.length ? 'labels_partial' : 'labels_ready';
         process.stdout.write(`${translate(language, key, values).text}\n`);
       }

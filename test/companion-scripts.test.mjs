@@ -972,6 +972,50 @@ esac
   }
 });
 
+test('configure script aligns colour and description of drifted Heroes labels only, and only reports with check_only', () => {
+  const root = installed();
+  try {
+    write(root, '.squad/team.md', ['| Name | Role |', '| --- | --- |', '| Nick | DevOps |', ''].join('\n'));
+    write(root, 'bin/gh', `#!/bin/sh
+case "$*" in
+  *"label list"*) cat "$LABELS_JSON" ;;
+  *"label create"*|*"label edit"*) printf '%s\\n' "$*" >> "$GH_LOG" ;;
+esac
+`);
+    chmodSync(path.join(root, 'bin/gh'), 0o755);
+    const definitions = JSON.parse(spawnSync(process.execPath, ['--input-type=module', '-e',
+      "import { heroesLabels } from './scripts/heroes-labels.mjs'; console.log(JSON.stringify(heroesLabels(['nick'])));"],
+    { cwd: root, encoding: 'utf8' }).stdout);
+    const labels = definitions.map((label) => (label.name === 'go:needs-research'
+      ? { ...label, color: 'd73a4a', description: 'Needs investigation' }
+      : label));
+    labels.push({ name: 'go:done', color: '8b949e', description: 'Done' });
+    write(root, 'labels.json', JSON.stringify(labels));
+    const log = path.join(root, 'gh.log');
+    const env = {
+      ...process.env,
+      PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
+      GH_LOG: log,
+      LABELS_JSON: path.join(root, 'labels.json'),
+      GH_REPOSITORY_TOKEN: 'repository-token',
+    };
+    const check = spawnSync(process.execPath, ['scripts/heroes-configure.mjs'], {
+      cwd: root, encoding: 'utf8', env: { ...env, HEROES_CHECK_ONLY: 'true' },
+    });
+    assert.equal(check.status, 0, check.stderr);
+    assert.match(check.stdout, /would update label go:needs-research \(color d73a4a -> fbca04, description\)/u);
+    assert.equal(existsSync(log), false);
+
+    const result = spawnSync(process.execPath, ['scripts/heroes-configure.mjs'], { cwd: root, encoding: 'utf8', env });
+    assert.equal(result.status, 0, result.stderr);
+    const calls = readFileSync(log, 'utf8').split('\n').filter(Boolean);
+    assert.deepEqual(calls.map((line) => line.split(' ').slice(0, 3).join(' ')), ['label edit go:needs-research']);
+    assert.match(calls[0], /--color fbca04 --description ReqEng is clarifying/u);
+  } finally {
+    cleanup(root);
+  }
+});
+
 test('configure script keeps creating labels when one fails and then exits non-zero naming it (release:* must not be skipped)', () => {
   const root = installed();
   try {

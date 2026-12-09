@@ -4,7 +4,7 @@ import path from 'node:path';
 import { HeroesError, INCOMPATIBLE_SQUAD_EXIT, fail } from './errors.mjs';
 import { STATUS_FIELD_NAME, STATUS_OPTION_NAMES } from './config.mjs';
 import { readUtf8 } from './io.mjs';
-import { heroesLabels, rosterSlugs } from '../.squad/heroes/companion/scripts/heroes-labels.mjs';
+import { heroesLabels, planLabelChanges, rosterSlugs } from '../.squad/heroes/companion/scripts/heroes-labels.mjs';
 import {
   isFamilySpec, parseModelCatalog, resolveModelSpec,
 } from '../.squad/heroes/companion/scripts/heroes-models.mjs';
@@ -1184,23 +1184,33 @@ export function setBoardSyncVariable(repository, options = {}) {
   return { name: BOARD_SYNC_VARIABLE, value: BOARD_SYNC_VALUE };
 }
 
-// Creates the Heroes labels that are missing in the repository (never overwrites existing ones). Not fatal: a repository
-// without admin/triage rights is told to run the heroes-configure workflow instead.
+// Aligns the Heroes labels in the repository: creates missing ones and updates the colour/description of existing
+// Heroes labels that drifted. Labels Heroes does not define are never touched. With `dryRun` it only reads and returns
+// what would change. Not fatal: a repository without admin/triage rights is told to run the heroes-configure workflow.
 export function ensureRepositoryLabels(repository, teamSource, options = {}) {
   const slugs = rosterSlugs(teamSource);
-  const listed = run('gh', ['label', 'list', '--repo', repository, '--limit', '1000', '--json', 'name'], options);
-  if (listed.status !== 0) return { created: [], existing: [], failed: [], error: safeStatusSummary(listed) };
-  let existing;
+  const empty = { created: [], updated: [], existing: [], failed: [], error: null };
+  const listed = run('gh', ['label', 'list', '--repo', repository, '--limit', '1000', '--json', 'name,color,description'], options);
+  if (listed.status !== 0) return { ...empty, error: safeStatusSummary(listed) };
+  let current;
   try {
-    existing = new Set(JSON.parse(String(listed.stdout)).map(({ name }) => name));
+    current = JSON.parse(String(listed.stdout));
+    if (!Array.isArray(current)) throw new Error('not an array');
   } catch {
-    return { created: [], existing: [], failed: [], error: 'unreadable gh label list output' };
+    return { ...empty, error: 'unreadable gh label list output' };
   }
-  const result = { created: [], existing: [], failed: [], error: null };
-  for (const { name, color, description } of heroesLabels(slugs)) {
-    if (existing.has(name)) { result.existing.push(name); continue; }
+  const plan = planLabelChanges(heroesLabels(slugs), current);
+  const result = { ...empty, existing: plan.unchanged };
+  if (options.dryRun) {
+    return { ...result, created: plan.create.map(({ name }) => name), updated: plan.update.map(({ name }) => name) };
+  }
+  for (const { name, color, description } of plan.create) {
     const created = run('gh', ['label', 'create', name, '--repo', repository, '--color', color, '--description', description], options);
     (created.status === 0 ? result.created : result.failed).push(name);
+  }
+  for (const { name, color, description } of plan.update) {
+    const edited = run('gh', ['label', 'edit', name, '--repo', repository, '--color', color, '--description', description], options);
+    (edited.status === 0 ? result.updated : result.failed).push(name);
   }
   return result;
 }

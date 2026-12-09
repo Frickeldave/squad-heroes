@@ -20,9 +20,14 @@ else if (args[0] === 'api' && String(args[1]).startsWith('repos/') && state.repo
   process.stderr.write('gh: Not Found (HTTP 404)\n');
   process.exitCode = 1;
 } else if (args[0] === 'api' && String(args[1]).startsWith('repos/')) out({ id: 1, pull: true, push: true });
-else if (args[0] === 'label' && args[1] === 'list') out((state.labels ?? []).map((name) => ({ name })));
-else if (args[0] === 'label' && args[1] === 'create') {
-  state.labels = [...(state.labels ?? []), args[2]];
+else if (args[0] === 'label' && args[1] === 'list') {
+  // state.labels: names (no colour/description) or { name, color, description }
+  out((state.labels ?? []).map((label) => (typeof label === 'string' ? { name: label } : label)));
+} else if (args[0] === 'label' && (args[1] === 'create' || args[1] === 'edit')) {
+  const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+  const label = { name: args[2], color: flag('--color'), description: flag('--description') };
+  const others = (state.labels ?? []).filter((entry) => (typeof entry === 'string' ? entry : entry.name) !== args[2]);
+  state.labels = [...others, label];
   writeFileSync(statePath, JSON.stringify(state));
   out('');
 } else if (args[0] === 'project' && args[1] === 'list') {

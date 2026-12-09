@@ -58,7 +58,7 @@ git add -A && git commit -m "Install squad-heroes" && git push
 gh run list --workflow heroes-configure.yml --repo {owner}/squad-heroes-snake
 ```
 
-Expected: the run of `heroes-configure.yml` (it runs on a push that changes `.squad/team.md` or the workflow) is green; it creates missing labels and checks the Project's status options. All seven Heroes labels exist.
+Expected: the run of `heroes-configure.yml` (it runs on a push that changes `.squad/team.md` or the workflow) is green; it creates missing labels, aligns differing colours/descriptions and checks the Project's status options. All seven Heroes labels exist.
 
 ## Project and board sync
 
