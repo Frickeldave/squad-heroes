@@ -52,7 +52,14 @@
       "source": ".squad/heroes/companion/pr-template.{{language}}.md",
       "target": ".github/PULL_REQUEST_TEMPLATE.md",
       "mode": "managed-section",
-      "section": "pr-template"
+      "section": "pr-template",
+      "layer": ".github/PULL_REQUEST_TEMPLATE.custom.md"
+    },
+    {
+      "id": "pr-template-custom",
+      "source": ".squad/heroes/companion/pr-template.custom.{{language}}.md",
+      "target": ".github/PULL_REQUEST_TEMPLATE.custom.md",
+      "mode": "seed-once"
     },
     {
       "id": "pr-requirements",

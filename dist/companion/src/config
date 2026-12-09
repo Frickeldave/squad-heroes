@@ -45,7 +45,13 @@ const MAX_RUNNER_LABELS = 10;
 const ALLOWED_TOP_LEVEL = new Set([
   'schemaVersion', 'product', 'profile', 'deploymentBranches', 'language', 'modelDefaults',
   'repository', 'managed', 'recovery', 'extensions', 'reviewBaseline', 'runners', 'badges', 'flowPreflight',
+  'defaultIssueLabels',
 ]);
+// Project labels every new issue gets in addition to go:no and squad (issue form `labels:` and heroes-issue-defaults).
+// Rendered into a single-quoted YAML flow sequence, so quotes, backslashes, commas and control characters are rejected.
+const ISSUE_LABEL = /^[^\s,'"`\\\p{Cc}](?:[^,'"`\\\p{Cc}]{0,48}[^\s,'"`\\\p{Cc}])?$/u;
+const MAX_DEFAULT_ISSUE_LABELS = 10;
+const BUILT_IN_ISSUE_LABELS = Object.freeze(['go:no', 'squad']);
 const FLOW_PREFLIGHT_KEYS = Object.freeze(['enabled', 'siblingRepositories', 'expectedFiles', 'vscodeMultiline', 'copilotMouse']);
 const SIBLING_REPOSITORY = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/u;
 const MAX_PREFLIGHT_ENTRIES = 50;
@@ -81,6 +87,7 @@ export function validateHeroesConfig(config, { allowProjectPlaceholder = false }
   }
   if (config.runners !== undefined) validateRunners(config.runners);
   if (config.flowPreflight !== undefined) validateFlowPreflight(config.flowPreflight);
+  if (config.defaultIssueLabels !== undefined) validateDefaultIssueLabels(config.defaultIssueLabels);
   if (config.badges !== undefined) {
     try {
       validateBadges(config.badges);
@@ -187,6 +194,30 @@ export function validateFlowPreflight(settings) {
   return settings;
 }
 
+/** Additional default issue labels: up to 10 unique names; go:* and squad stay under Heroes control. */
+export function validateDefaultIssueLabels(labels) {
+  if (!Array.isArray(labels) || labels.length > MAX_DEFAULT_ISSUE_LABELS) {
+    fail('default_issue_labels', `defaultIssueLabels must be an array of at most ${MAX_DEFAULT_ISSUE_LABELS} labels`);
+  }
+  for (const label of labels) {
+    if (typeof label !== 'string' || !ISSUE_LABEL.test(label)) {
+      fail('default_issue_labels', `defaultIssueLabels contains an invalid label: ${JSON.stringify(label)} (1-50 characters, no leading or trailing spaces, no comma, quote, backslash or control character)`);
+    }
+    if (/^go:/iu.test(label) || label.toLowerCase() === 'squad') {
+      fail('default_issue_labels', `defaultIssueLabels must not contain ${label}: go:* and squad are managed by Heroes`);
+    }
+  }
+  if (new Set(labels.map((label) => label.toLowerCase())).size !== labels.length) {
+    fail('default_issue_labels', 'defaultIssueLabels contains duplicate labels');
+  }
+  return labels;
+}
+
+/** Labels of the issue form: the Heroes defaults first, then the project's additional labels. */
+export function issueFormLabels(defaultIssueLabels = []) {
+  return [...BUILT_IN_ISSUE_LABELS, ...defaultIssueLabels];
+}
+
 /** Labels for one workflow: per-workflow override, then default, then GitHub-hosted. */
 export function runnerLabelsFor(runners, workflow) {
   return runners?.workflows?.[workflow] ?? runners?.default ?? [DEFAULT_RUNNER];
@@ -218,6 +249,7 @@ export function buildHeroesConfig({
   board = {},
   reviewBaseline,
   runners,
+  defaultIssueLabels,
   allowProjectPlaceholder = false,
 }) {
   const config = {
@@ -242,6 +274,7 @@ export function buildHeroesConfig({
     } : {},
     ...(reviewBaseline ? { reviewBaseline } : {}),
     ...(runners ? { runners } : {}),
+    ...(defaultIssueLabels?.length ? { defaultIssueLabels } : {}),
   };
   if (allowProjectPlaceholder && config.extensions['board-sync']) {
     return validateHeroesConfig(config, { allowProjectPlaceholder: true });

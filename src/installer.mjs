@@ -21,6 +21,7 @@ import {
 } from './preflight.mjs';
 import {
   buildHeroesConfig,
+  issueFormLabels,
   STATUS_OPTION_NAMES,
   STATUS_FIELD_NAME,
   PROFILE_ID,
@@ -29,6 +30,7 @@ import {
   runnerLabelsFor,
   validateHeroesConfig,
   validateRunners,
+  validateDefaultIssueLabels,
 } from './config.mjs';
 import {
   classifyOperation, assertPlanSafe, summarizePlan, recoveryBaselines, sha256,
@@ -98,6 +100,7 @@ export function parseInstallArguments(argv) {
     explicitModels: {},
     branches: null,
     runners: null,
+    defaultIssueLabels: null,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -178,6 +181,8 @@ export function parseInstallArguments(argv) {
       options.runners.workflows ??= {};
       options.runners.workflows[value.slice(0, separator)] = parseRunnerLabels(value.slice(separator + 1), '--runner-workflow');
     }
+    else if (arg === '--default-issue-labels') options.defaultIssueLabels = parseIssueLabels(argv[++index]);
+    else if (arg === '--no-default-issue-labels') options.defaultIssueLabels = [];
     else if (arg === '--decisions') options.decisionFile = argv[++index];
     else if (arg === '--help' || arg === '-h') options.help = true;
     else fail('argument', `Unknown argument: ${arg}`);
@@ -190,7 +195,13 @@ export function parseInstallArguments(argv) {
   }
   if (options.profile === PROFILE_NAME) options.profile = PROFILE_ID;
   if (options.runners) validateRunners(options.runners);
+  if (options.defaultIssueLabels) validateDefaultIssueLabels(options.defaultIssueLabels);
   return options;
+}
+
+export function parseIssueLabels(value) {
+  if (typeof value !== 'string' || !value.trim()) fail('argument', '--default-issue-labels requires comma-separated labels (use --no-default-issue-labels to remove them)');
+  return value.split(',').map((label) => label.trim()).filter(Boolean);
 }
 
 export function parseRunnerLabels(value, flag = '--runner') {
@@ -236,6 +247,29 @@ function runnerValues(runners) {
   ]));
 }
 
+const LAYER_MAX_BYTES = 65_536;
+
+// A project layer (for example .github/PULL_REQUEST_TEMPLATE.custom.md) is project-owned; its content is
+// rendered into the Heroes section right before the end marker, so the single file GitHub reads contains
+// both and every apply reproduces it. A missing layer, an empty one or one holding only the leading
+// HTML comment (installer guidance) adds nothing.
+function withProjectLayer(repoRoot, rendered, entry) {
+  if (!entry.layer) return rendered;
+  const layerPath = assertSafeTarget(repoRoot, entry.layer);
+  if (!lstatSync(layerPath, { throwIfNoEntry: false })) return rendered;
+  const content = readUtf8(layerPath, { maxBytes: LAYER_MAX_BYTES })
+    .replace(/^\uFEFF?\s*<!--[\s\S]*?-->[ \t]*(?:\r?\n)*/u, '')
+    .replace(/\s+$/u, '');
+  if (!content.trim()) return rendered;
+  if (content.includes('squad-heroes:')) {
+    fail('layer_markers', `${entry.layer} must not contain squad-heroes markers`);
+  }
+  const end = `<!-- squad-heroes:${entry.section}:end -->`;
+  const at = rendered.lastIndexOf(end);
+  if (at === -1) fail('section_marker', `Missing end marker for ${entry.section}`);
+  return `${rendered.slice(0, at)}\n${content}\n${rendered.slice(at)}`;
+}
+
 function operationsFromCatalog(repoRoot, config, baselines = {}) {
   const catalog = parseJsonFile(path.join(ROOT, '.squad/heroes/companion-targets.json'));
   return catalog.targets.filter((entry) => !entry.extension || config.extensions?.[entry.extension]?.enabled).map((entry) => {
@@ -254,8 +288,10 @@ function operationsFromCatalog(repoRoot, config, baselines = {}) {
       reviewModel: config.modelDefaults.review,
       projectOwner: config.extensions?.['board-sync']?.owner ?? '',
       projectNumber: config.extensions?.['board-sync']?.number ?? '',
+      issueLabels: issueFormLabels(config.defaultIssueLabels).map((label) => `'${label}'`).join(', '),
       ...runnerValues(config.runners),
     });
+    rendered = withProjectLayer(repoRoot, rendered, entry);
     assertNotInterrupted();
     if (rendered.includes('{{runner:')) {
       fail('catalog_render', `Unresolved runner placeholder in ${sourcePath}`);
@@ -493,6 +529,9 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
         },
         deploymentBranches: options.branches ?? existing.deploymentBranches,
         runners: mergeRunners(existing.runners, options.runners ?? undefined),
+        defaultIssueLabels: options.defaultIssueLabels
+          ? (options.defaultIssueLabels.length ? options.defaultIssueLabels : undefined)
+          : existing.defaultIssueLabels,
         extensions: options.boardSync
           ? buildHeroesConfig({
               repository: existing.repository,
@@ -515,6 +554,7 @@ export function buildInstallPlan(repoRoot, options = {}, injected = {}) {
         board: options.board,
         reviewBaseline,
         runners: options.runners ?? undefined,
+        defaultIssueLabels: options.defaultIssueLabels ?? undefined,
         allowProjectPlaceholder: Boolean(projectCreation),
       });
   const fileDecisions = options.decisionFile ? parseJsonFile(path.resolve(options.decisionFile)) : {};

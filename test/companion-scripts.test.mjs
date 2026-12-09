@@ -1022,6 +1022,16 @@ test('heroes-issue-defaults adds go:no only to an issue without any go:* label',
   for (const label of ['go:no', 'go:needs-research', 'go:yes']) assert.equal(missingGoLabel(['squad', label]), false);
 });
 
+test('heroes-issue-defaults adds only configured default labels whose scope the issue lacks', async () => {
+  const { missingDefaultLabels } = await import(new URL('../.squad/heroes/companion/scripts/heroes-issue-defaults.mjs', import.meta.url).href);
+  const defaults = ['priority:p1', 'type:feature', 'triage'];
+  assert.deepEqual(missingDefaultLabels(defaults, []), defaults);
+  assert.deepEqual(missingDefaultLabels(defaults, ['Priority:P2', 'go:no']), ['type:feature', 'triage']);
+  assert.deepEqual(missingDefaultLabels(defaults, ['type:bug', 'Triage', 'priority:p1']), []);
+  assert.deepEqual(missingDefaultLabels(defaults, ['triage-later', 'typed']), defaults);
+  assert.deepEqual(missingDefaultLabels(undefined, ['x']), []);
+});
+
 const modelsModule = () => import(path.resolve(product, '.squad/heroes/companion/scripts/heroes-models.mjs'));
 const MODEL_LIST = [
   'claude-opus-5.5', 'claude-opus-6', 'claude-opus-4.10', 'claude-opus-6-fast', 'claude-sonnet-5.5',
@@ -1179,6 +1189,19 @@ test('installed scripts pass the resolved host to every gh call (fake gh)', () =
       [[['pr', 'view', '5', '--repo', 'team/app'], 'github.com']]);
     const viaGhHost = run('scripts/heroes-issue-defaults.mjs', { ...issue, GH_HOST: 'ghes.example.com' });
     assert.deepEqual(viaGhHost.calls.map(({ host }) => host), ['ghes.example.com']);
+
+    // go:no is added on its own first, then the configured defaults whose scope the issue does not carry yet.
+    const config = JSON.parse(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'));
+    write(root, '.squad/heroes.json', JSON.stringify({ ...config, defaultIssueLabels: ['priority:p1', 'type:feature', 'triage'] }));
+    const defaults = run('scripts/heroes-issue-defaults.mjs', { ...issue, ISSUE_LABELS: '["priority:p2"]' });
+    assert.equal(defaults.result.status, 0, defaults.result.stderr);
+    assert.deepEqual(defaults.calls.map(({ args }) => args.filter((arg) => arg !== '--add-label')), [
+      ['issue', 'edit', '7', 'go:no'],
+      ['issue', 'edit', '7', 'type:feature', 'triage'],
+    ]);
+    const complete = run('scripts/heroes-issue-defaults.mjs', { ...issue, ISSUE_LABELS: '["go:no","priority:p1","type:bug","triage"]' });
+    assert.equal(complete.result.status, 0, complete.result.stderr);
+    assert.deepEqual(complete.calls, []);
   } finally {
     cleanup(root);
   }

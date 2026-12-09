@@ -5,6 +5,8 @@ name: Heroes issue defaults
 # created through the web form; issues from `gh issue create`, the API or other tools arrive without it. ReqEng later
 # replaces go:no with go:needs-research, Tony (Lead) sets go:yes. Issues opened with the repository GITHUB_TOKEN (for example by
 # another workflow) do not trigger this workflow; create such issues with `--label go:no` yourself.
+# The optional `defaultIssueLabels` from .squad/heroes.json are added as well when missing; a scoped default such as
+# priority:p1 is skipped when the issue already has a label of the same scope (for example priority:p2).
 on:
   issues:
     types: [opened]
@@ -18,7 +20,7 @@ jobs:
     runs-on: {{runner:heroes-issue-defaults}}
     steps:
       - uses: actions/checkout@v4
-      - name: Add go:no when the issue has no go:* label
+      - name: Add go:no and the configured default labels when missing
         env:
           GH_REPOSITORY_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

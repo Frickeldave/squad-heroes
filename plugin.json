@@ -249,6 +249,16 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/pr-template.custom.de.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/pr-template.custom.de.md",
+      "type": "template"
+    },
+    {
+      "source": "dist/companion/.squad/heroes/companion/pr-template.custom.en.md",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/pr-template.custom.en.md",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/pr-template.de.md",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/pr-template.de.md",
       "type": "template"

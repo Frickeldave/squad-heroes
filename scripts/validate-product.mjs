@@ -26,6 +26,10 @@ for (const target of catalog.targets) {
     throw new Error(`invalid insert position for ${target.id}`);
   }
   if (!safeRelativePath(target.source) || !safeRelativePath(target.target)) throw new Error('unsafe catalog path');
+  if (target.layer !== undefined && (target.mode !== 'managed-section' || !safeRelativePath(target.layer) ||
+      catalog.targets.find((entry) => entry.target === target.layer)?.mode !== 'seed-once')) {
+    throw new Error(`layer of ${target.id} must be a seed-once target of a managed section`);
+  }
   if (target.target.startsWith('.squad/heroes/') && target.owner === 'companion') throw new Error('ownership collision');
   for (const language of ['de', 'en']) {
     const source = target.source.replaceAll('{{language}}', language);

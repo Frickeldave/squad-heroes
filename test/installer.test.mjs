@@ -274,6 +274,14 @@ test('runner switches set the mapping without a prompt and reject invalid values
   assert.throws(() => parseInstallArguments(['--runner', 'bad label']), /invalid runner label/u);
 });
 
+test('default issue label switches parse a list, clear it explicitly and reject invalid names', () => {
+  assert.deepEqual(parseInstallArguments(['--default-issue-labels', 'priority:p1, type:feature']).defaultIssueLabels, ['priority:p1', 'type:feature']);
+  assert.deepEqual(parseInstallArguments(['--no-default-issue-labels']).defaultIssueLabels, []);
+  assert.equal(parseInstallArguments([]).defaultIssueLabels, null);
+  assert.throws(() => parseInstallArguments(['--default-issue-labels', ' ']), /--no-default-issue-labels/u);
+  assert.throws(() => parseInstallArguments(['--default-issue-labels', 'go:yes']), /managed by Heroes/u);
+});
+
 test('wizard asks for runners once and skips the question when a mapping is stored', async () => {
   const run = async (existing, answers) => {
     const asked = [];
@@ -1083,7 +1091,7 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     const output = writes.join('');
     assert.match(output, /scripts\/start-work\.mjs/u);
     assert.match(output, /\.github\/workflows\/heroes-ci\.yml/u);
-    assert.match(output, /Plan: 73 add/u);
+    assert.match(output, /Plan: 74 add/u);
     assert.match(output, /Dry run: .+; no changes/u);
     assert.equal((output.match(/^  - /gmu) ?? []).length, 0);
     assert.doesNotMatch(output, /\[\s*\n\s*\{/u);

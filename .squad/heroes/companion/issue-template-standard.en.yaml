@@ -1,7 +1,7 @@
 name: Heroes Ticket
 description: Standard ticket for heroes development tasks
 title: '[FEATURE][BUG][TASK][CHORE]'
-labels: ['go:no', 'squad']
+labels: [{{issueLabels}}]
 body:
   - type: markdown
     attributes:

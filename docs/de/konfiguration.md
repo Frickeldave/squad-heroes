@@ -68,6 +68,12 @@ Der Wizard fragt beim ersten Lauf einmal nach den Labels für alle Workflows (Vo
 
 `badges` (optional) steuert die README-Badges: Workflow-Status, Issues, Pull Requests, Release und eigene Badges. Siehe [Workflows](workflows.md#readme-badges).
 
+## Standard-Issue-Labels
+
+`defaultIssueLabels` (optional) nennt Projekt-Labels, die jedes neue Issue zusätzlich zu `go:no` und `squad` bekommt, z. B. `["priority:p1", "type:feature"]`. Der Installer schreibt sie im Issue-Formular (`.github/ISSUE_TEMPLATE/standard.yaml`) hinter `go:no` und `squad` in `labels:`; `heroes-issue-defaults.yml` ergänzt sie bei `issues: opened` für Issues, die auf anderem Weg entstehen (CLI, API). Ein Default mit Präfix (`priority:p1`) entfällt, wenn das Issue schon ein Label mit demselben Präfix trägt (`priority:p2`), damit eine ausdrückliche Wahl beim Anlegen gewinnt; ein Default ohne Präfix wird nur ergänzt, wenn er fehlt. `go:no` wird immer zuerst und einzeln gesetzt, ein fehlendes Projekt-Label kostet also nie den Freigabe-Default.
+
+Heroes legt diese Labels weder an noch löscht es sie: Lege sie selbst im Repository an. GitHub ignoriert ein fehlendes Label im Web-Formular still, `heroes-issue-defaults` schlägt dagegen sichtbar fehl. Erlaubt sind bis zu 10 eindeutige Namen mit 1 bis 50 Zeichen, ohne führende oder abschließende Leerzeichen, Kommas, Anführungszeichen, Backslashes oder Steuerzeichen; `go:*` und `squad` werden abgelehnt, weil Heroes sie verwaltet. Nicht-interaktiv setzt `--default-issue-labels LABEL[,LABEL...]` die Liste, `--no-default-issue-labels` entfernt sie; ein Lauf ohne einen der Schalter behält die gespeicherte Liste. Der Wizard fragt sie nicht ab.
+
 ## Flow-Preflight
 
 `flowPreflight` (optional) steuert den Preflight-Bericht und die Terminal-Einrichtung der Start-Flows. Ohne den Schlüssel läuft kein Preflight, und es gibt keine projektbezogenen Annahmen.
@@ -104,7 +110,7 @@ Projektweite Copilot-Regeln (Kontext, Build/Test/Lint, Code-Konventionen, Doku-S
 
 | Dateien | Eigentümer | Bei Neuinstallation |
 | --- | --- | --- |
-| `.github/prompts/common.custom.md`, `.github/prompts/<flow>.custom.md`, `.github/copilot-instructions.custom.md`, `.squad/agents/<name>/customizing.md` | Projekt | einmal angelegt, dann beibehalten |
+| `.github/prompts/common.custom.md`, `.github/prompts/<flow>.custom.md`, `.github/copilot-instructions.custom.md`, `.github/PULL_REQUEST_TEMPLATE.custom.md`, `.squad/agents/<name>/customizing.md` | Projekt | einmal angelegt, dann beibehalten |
 | `.squad/team.md`, `.squad/routing.md`, Agenten-Charters, `README.md`, `.github/copilot-instructions.md`, `.github/PULL_REQUEST_TEMPLATE.md`, Workflows | geteilt | nur der Heroes-Marker-Abschnitt wird verwaltet; außerhalb der Marker anpassen |
 | Prompts (`*.prompt.md`), Skripte, Skills, `PR_REQUIREMENTS.md`, Issue-Formular, `.husky/pre-push` | Heroes | ersetzt; nicht lokal ändern |
 
@@ -127,8 +133,11 @@ Inhalt übernehmen, dann die alte Datei löschen und den Installer erneut ausfü
 | --- | --- | --- |
 | `.github/PR_REQUIREMENTS.md` | Regeln, die jeder PR erfüllen muss (Issue-Bezug, Ziel-Branch, Umfang, Tests, Draft) | Ganzdatei, gehört Heroes, wird ersetzt |
 | `.github/PULL_REQUEST_TEMPLATE.md` | Formular für die PR-Beschreibung; GitHub füllt es in jeden neuen PR ein | nur der Heroes-Marker-Abschnitt wird verwaltet |
+| `.github/PULL_REQUEST_TEMPLATE.custom.md` | projektspezifische Abschnitte der PR-Vorlage (z. B. eine Release-Checkliste) | Seed-Datei, gehört dem Projekt, wird nie überschrieben |
 
-GitHub verwendet nur eine PR-Vorlage. Liegt neben `.github/PULL_REQUEST_TEMPLATE.md` eine weitere Schreibweise im Root, in `.github/` oder `docs/` (z. B. `pull_request_template.md` in Kleinschreibung oder ein Ordner `pull_request_template/`), warnt der Installer in Plan und Apply-Ausgabe. Er löscht nichts und bricht nicht ab. Eigene Ergänzungen außerhalb des Heroes-Abschnitts in `.github/PULL_REQUEST_TEMPLATE.md` übernehmen und das Duplikat im Projekt löschen.
+GitHub liest nur `.github/PULL_REQUEST_TEMPLATE.md`. Deshalb übernimmt der Installer den Inhalt von `.github/PULL_REQUEST_TEMPLATE.custom.md` bei jedem Lauf an das Ende des Heroes-Abschnitts, direkt vor dessen End-Marker. Der führende HTML-Kommentar der Custom-Datei ist eine Anleitung und wird nicht übernommen; eine leere Datei oder eine mit nur diesem Kommentar ergänzt nichts. Bearbeite die Custom-Datei, nicht ihre Kopie zwischen den Markern, und führe den Installer erneut aus: Der nächste Lauf aktualisiert den Heroes-Abschnitt ohne Konflikt, solange niemand den Abschnitt lokal geändert hat. Squad-Heroes-Marker in der Custom-Datei, Symlinks, Dateien, die keine regulären Dateien sind, ungültiges UTF-8 und Dateien über 64 KiB stoppen den Installer. Inhalt außerhalb der Marker von `.github/PULL_REQUEST_TEMPLATE.md` bleibt wie bisher erhalten; vorgesehen für Projektabschnitte ist die Custom-Datei.
+
+GitHub verwendet nur eine PR-Vorlage. Liegt neben `.github/PULL_REQUEST_TEMPLATE.md` eine weitere Schreibweise im Root, in `.github/` oder `docs/` (z. B. `pull_request_template.md` in Kleinschreibung oder ein Ordner `pull_request_template/`), warnt der Installer in Plan und Apply-Ausgabe. Er löscht nichts und bricht nicht ab. Eigene Ergänzungen in `.github/PULL_REQUEST_TEMPLATE.custom.md` übernehmen und das Duplikat im Projekt löschen. `.github/PULL_REQUEST_TEMPLATE.custom.md` selbst ist kein Duplikat: GitHub liest sie nicht.
 
 ## Board-Sync
 

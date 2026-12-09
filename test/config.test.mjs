@@ -156,6 +156,27 @@ test('runner mapping accepts label arrays and per-workflow overrides win over th
   assert.equal('runners' in valid(), false);
 });
 
+test('defaultIssueLabels accepts project labels and rejects unsafe, duplicate and Heroes-managed names', () => {
+  const labels = ['priority:p1', 'type:feature', 'good first issue'];
+  assert.deepEqual(validateHeroesConfig({ ...valid(), defaultIssueLabels: labels }).defaultIssueLabels, labels);
+  assert.deepEqual(validateHeroesConfig({ ...valid(), defaultIssueLabels: [] }).defaultIssueLabels, []);
+  for (const [defaultIssueLabels, message] of [
+    ['priority:p1', /must be an array of at most 10/u],
+    [Array.from({ length: 11 }, (_, index) => `l${index}`), /must be an array of at most 10/u],
+    [['a,b'], /invalid label: "a,b"/u],
+    [["it's"], /invalid label/u],
+    [[' padded'], /invalid label/u],
+    [['x'.repeat(51)], /invalid label/u],
+    [['line\nbreak'], /invalid label/u],
+    [[7], /invalid label: 7/u],
+    [['go:yes'], /go:\* and squad are managed by Heroes/u],
+    [['Squad'], /go:\* and squad are managed by Heroes/u],
+    [['type:bug', 'Type:Bug'], /duplicate labels/u],
+  ]) {
+    assert.throws(() => validateHeroesConfig({ ...valid(), defaultIssueLabels }), message, JSON.stringify(defaultIssueLabels));
+  }
+});
+
 test('invalid runner mappings are rejected with a clear message', () => {
   for (const [runners, message] of [
     [['self-hosted'], /runners must be an object/u],

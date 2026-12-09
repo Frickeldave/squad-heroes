@@ -119,6 +119,65 @@ test('issue template installs as Heroes Ticket, stays idempotent and respects lo
   }
 });
 
+test('defaultIssueLabels extend the issue form, survive a re-apply without the switch and can be removed', () => {
+  const root = fixture();
+  try {
+    const target = path.join(root, '.github/ISSUE_TEMPLATE/standard.yaml');
+    const heroes = () => JSON.parse(readFileSync(path.join(root, '.squad/heroes.json'), 'utf8'));
+    applyPlan(root, buildInstallPlan(root, options({ defaultIssueLabels: ['priority:p1', 'type:feature'] }), injected), {}, injected);
+    assert.match(readFileSync(target, 'utf8'), /^labels: \['go:no', 'squad', 'priority:p1', 'type:feature'\]$/mu);
+    assert.deepEqual(heroes().defaultIssueLabels, ['priority:p1', 'type:feature']);
+
+    assert.equal(applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected).changed, 0);
+    assert.deepEqual(heroes().defaultIssueLabels, ['priority:p1', 'type:feature']);
+
+    applyPlan(root, buildInstallPlan(root, options({ defaultIssueLabels: [], decisions: { '.squad/heroes.json': 'use' } }), injected), {}, injected);
+    assert.match(readFileSync(target, 'utf8'), /^labels: \['go:no', 'squad'\]$/mu);
+    assert.equal('defaultIssueLabels' in heroes(), false);
+  } finally {
+    cleanup(root);
+  }
+});
+
+test('PULL_REQUEST_TEMPLATE.custom.md is seeded once and rendered into the end of the Heroes PR section', () => {
+  const root = fixture();
+  try {
+    const layer = '.github/PULL_REQUEST_TEMPLATE.custom.md';
+    const template = path.join(root, '.github/PULL_REQUEST_TEMPLATE.md');
+    const end = '<!-- squad-heroes:pr-template:end -->';
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    const seed = readFileSync(path.join(root, layer), 'utf8');
+    assert.match(seed, /^<!--[\s\S]*-->\n$/u, 'the seed is only the guidance comment');
+    const plain = readFileSync(template, 'utf8');
+    assert.ok(plain.endsWith(`## Screenshots\n\n<!-- Only for visible changes; otherwise write "not applicable". -->\n${end}\n`));
+
+    writeFileSync(path.join(root, layer), `${seed}\n## Release\n\n- [ ] Release notes updated\n\n`);
+    writeFileSync(template, `${plain}\nLocal footer\n`);
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    const rendered = readFileSync(template, 'utf8');
+    assert.ok(rendered.includes(`"not applicable". -->\n\n## Release\n\n- [ ] Release notes updated\n${end}\n\nLocal footer\n`), rendered);
+    assert.doesNotMatch(rendered, /Project-specific sections/u);
+    assert.equal(readFileSync(path.join(root, layer), 'utf8'), `${seed}\n## Release\n\n- [ ] Release notes updated\n\n`);
+    assert.equal(applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected).changed, 0);
+
+    writeFileSync(path.join(root, layer), '## Release v2\n');
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    assert.ok(readFileSync(template, 'utf8').includes(`\n## Release v2\n${end}\n\nLocal footer\n`));
+
+    writeFileSync(path.join(root, layer), '');
+    applyPlan(root, buildInstallPlan(root, options(), injected), {}, injected);
+    assert.equal(readFileSync(template, 'utf8'), `${plain}\nLocal footer\n`);
+
+    writeFileSync(path.join(root, layer), `## Release\n${end}\n`);
+    assert.throws(() => buildInstallPlan(root, options(), injected), /must not contain squad-heroes markers/u);
+    rmSync(path.join(root, layer));
+    symlinkSync('PULL_REQUEST_TEMPLATE.md', path.join(root, layer));
+    assert.throws(() => buildInstallPlan(root, options(), injected), /symlink/iu);
+  } finally {
+    cleanup(root);
+  }
+});
+
 test('all five rendered workflow contracts keep separation and least privilege', () => {
   const root = fixture();
   try {
