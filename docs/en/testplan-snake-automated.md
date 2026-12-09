@@ -16,7 +16,7 @@ npm run e2e -- --stage real            # real model mai-code-2
 | `--preflight-only` | only check the prerequisites, create nothing |
 | `--keep` | keep the repo, Project, and working directory |
 | `--resume NAME`, `--only PHASE` | resume a run or run a single phase (`--only` needs `--resume`) |
-| `--account NAME`, `--switch-account` | expected gh account (default `Frickeldave`); with `--switch-account` the script runs `gh auth switch -u NAME` itself when the active account is wrong (without it: a question on a TTY, otherwise the preflight is red) |
+| `--account NAME`, `--switch-account` | expected gh account (default: `DEFAULT_ACCOUNT` in `scripts/e2e-helpers.mjs`); with `--switch-account` the script runs `gh auth switch -u NAME` itself when the active account is wrong (without it: a question on a TTY, otherwise the preflight is red) |
 | `--language de\|en` | language of the Companion and the issue template (default `de`) |
 | `--reviewer-account NAME` | second account for review and approve (without it: the gate refuses the PR author, which is expected; a review comment replaces the approval, plus a manual merge step) |
 | `--admin` | merge with `gh pr merge --admin` |
@@ -93,15 +93,15 @@ Goal: run the whole scenario against GitHub with the **real Copilot CLI**, with 
 
 **1. Prerequisites (once)**
 
-- Work in the product repo: `cd /home/dakoenig/squad-heroes`. Node ≥ 20, git, gh, `squad --version` ≥ 2.0.0; tmux is optional (if installed, a flow starts a tmux session `IS<n>`; use `npm run start-… -- --notmux IS<n>` to run in the foreground).
-- gh accounts: the E2E account (default `Frickeldave`) creates repo and Project and needs the scopes `repo`, `project`, `workflow`, `delete_repo` (if missing run `gh auth refresh -h github.com -s <scopes>` yourself; the script never does). For review and approve a **second** account (`--reviewer-account`, e.g. `frickeldave-test`); it must be logged in to gh (`gh auth status`) because the script uses `gh auth token -u <account>`, and it must accept the invitation to the test repo.
+- Work in the product repo: `cd /path/to/squad-heroes`. Node ≥ 20, git, gh, `squad --version` ≥ 2.0.0; tmux is optional (if installed, a flow starts a tmux session `IS<n>`; use `npm run start-… -- --notmux IS<n>` to run in the foreground).
+- gh accounts: the E2E account (default: `DEFAULT_ACCOUNT` in `scripts/e2e-helpers.mjs`) creates repo and Project and needs the scopes `repo`, `project`, `workflow`, `delete_repo` (if missing run `gh auth refresh -h github.com -s <scopes>` yourself; the script never does). For review and approve a **second** account (`--reviewer-account`, e.g. `<reviewer-account>`); it must be logged in to gh (`gh auth status`) because the script uses `gh auth token -u <account>`, and it must accept the invitation to the test repo.
 - Copilot CLI: `copilot --version` must work and be signed in (Copilot licence of the account; the reviewer account needs one too because `start-review` runs with its token). In stage `real` the preflight checks that `copilot` exists, **not** that the models are available. The installer writes into `.squad/heroes.json`: ReqEng `mai-code-2`, Work `claude-sonnet-5.5`, Review `gpt-6.1-terra`; the human starts the flows without `--model`, so these values apply. If one is unavailable, start the flow yourself with `npm run start-<flow> -- --model <ID> IS<n>` (flags need `--`).
 - A real terminal (TTY) with room for two windows: one for the script, one for the flows in the main checkout of the test repo.
 
 **2. Preflight (creates nothing)**
 
 ```bash
-npm run e2e -- --preflight-only --stage real --account Frickeldave --reviewer-account frickeldave-test
+npm run e2e -- --preflight-only --stage real --account <e2e-account> --reviewer-account <reviewer-account>
 ```
 
 Everything must be green (exit 0; red = exit 2). Warnings (e.g. tmux) are fine.
@@ -109,10 +109,10 @@ Everything must be green (exit 0; red = exit 2). Warnings (e.g. tmux) are fine.
 **3. Start the run**
 
 ```bash
-npm run e2e -- --stage real --interactive --keep --account Frickeldave --switch-account --reviewer-account frickeldave-test --language en
+npm run e2e -- --stage real --interactive --keep --account <e2e-account> --switch-account --reviewer-account <reviewer-account> --language en
 ```
 
-`--interactive` is also available as `npm run e2e:interactive -- …`. `--keep` is mandatory for anything that means "resume": without `--keep` the script deletes the test repo at the end **even after an error or Ctrl+C** (it asks at the start; set it right away). `--switch-account` switches the active gh account itself (`gh auth switch -u Frickeldave`); without it the script asks. `--yes-manual` is not allowed in interactive mode. The per-phase time limit (`--timeout-minutes`, default 20) only applies to the automated run, not to flows you start yourself. In phase `push` the script asks `[j/N]` (`j` = yes) whether the account's gh token may be set as repository secret `HEROES_PROJECT_TOKEN` in the (private, later deleted) test repo: answer `j`, otherwise the sync workflow and the label sync cannot read the Project. The script's own messages stay German; the explanation blocks follow `--language`.
+`--interactive` is also available as `npm run e2e:interactive -- …`. `--keep` is mandatory for anything that means "resume": without `--keep` the script deletes the test repo at the end **even after an error or Ctrl+C** (it asks at the start; set it right away). `--switch-account` switches the active gh account itself (`gh auth switch -u <e2e-account>`); without it the script asks. `--yes-manual` is not allowed in interactive mode. The per-phase time limit (`--timeout-minutes`, default 20) only applies to the automated run, not to flows you start yourself. In phase `push` the script asks `[j/N]` (`j` = yes) whether the account's gh token may be set as repository secret `HEROES_PROJECT_TOKEN` in the (private, later deleted) test repo: answer `j`, otherwise the sync workflow and the label sync cannot read the Project. The script's own messages stay German; the explanation blocks follow `--language`.
 
 **4. Sequence, human steps in order** (each pause shows what, where, command, expected, why and links; after `Enter` the script verifies the result)
 
@@ -124,7 +124,7 @@ npm run e2e -- --stage real --interactive --keep --account Frickeldave --switch-
 
 Stage `real`: the flows launch Copilot with `COPILOT_ALLOW_ALL=true`; no folder-trust prompt appears in the new worktree and no confirmation is needed (not even for Ralph). The pause texts carry a security note (the worktree is trusted for this session, loads hooks/MCP/skills, no global configuration change); see [Installation](installation.md#copilot-folder-trust-worktrees). In the automated `real` run without `--interactive` the flows run over pipes (no TTY); whether Copilot works interactively there has not been verified live (timeout and the stub fallback question catch it).
 6. `pr`: set exactly one release label on the PR (`release:no`), mark the PR "Ready for review"; the script waits for "Heroes release label" and the checks.
-7. `review`: the reviewer account accepts the invitation (`https://github.com/<account>/<name>/invitations`); then `GH_TOKEN=$(gh auth token -u frickeldave-test) npm run start-review IS<n>`; then approve the PR as the reviewer (UI or `gh pr review <n> --approve` with the reviewer token).
+7. `review`: the reviewer account accepts the invitation (`https://github.com/<account>/<name>/invitations`); then `GH_TOKEN=$(gh auth token -u <reviewer-account>) npm run start-review IS<n>`; then approve the PR as the reviewer (UI or `gh pr review <n> --approve` with the reviewer token).
 8. `merge`: squash-merge the PR (UI or `gh pr merge <n> --squash`, with `--admin` under branch protection).
 9. `sync`: automatic (waits for `heroes-sync-project-board.yml`, status `In Review`).
 10. `statuses`: set the card to `Done`. `verify`: automatic (fresh clone, tests, dev check); at the end the script prints the command to play (`cd <name> && npm run dev`).
@@ -140,7 +140,7 @@ At every pause: `Enter` = check again, `w` = continue anyway (only after a faile
 **6. When something fails**
 
 - Pause check red: read the hint, fix the cause, `Enter`. Label sync red: look at the run "heroes-go-label-sync" under Actions in the test repo (secret `HEROES_PROJECT_TOKEN`, variable `HEROES_BOARD_SYNC=enabled`); `go:yes` on the issue is deliberately left alone by the sync.
-- Phase aborted (exit 1): log `e2e-logs/<name>.log`; resume with `npm run e2e -- --stage real --interactive --keep --account Frickeldave --reviewer-account frickeldave-test --resume <name>` (the name is in `e2e-logs/state-<name>.json`; completed phases are skipped; not with `--stage all`). A single phase: `--resume <name> --only <phase>`.
+- Phase aborted (exit 1): log `e2e-logs/<name>.log`; resume with `npm run e2e -- --stage real --interactive --keep --account <e2e-account> --reviewer-account <reviewer-account> --resume <name>` (the name is in `e2e-logs/state-<name>.json`; completed phases are skipped; not with `--stage all`). A single phase: `--resume <name> --only <phase>`.
 - Model unavailable or hanging: end the session, repeat the flow with `-- --model <ID>`.
 
 **7. Cleanup**
@@ -148,7 +148,7 @@ At every pause: `Enter` = check again, `w` = continue anyway (only after a faile
 ```bash
 npm run e2e:cleanup -- --dry-run                                        # shows what would be deleted
 npm run e2e:cleanup -- --only <name> --switch-account --yes             # delete exactly this attempt
-gh auth switch -u david-koenig_adessose                                 # afterwards re-activate your usual account
+gh auth switch -u <your-account>                                        # afterwards re-activate your usual account
 ```
 
 `e2e:cleanup` only touches names `squad-heroes-e2e-<YYYYMMDDHHMMSS>` on the E2E account (more switches: `--older-than`, `--local-only`, `--remote-only`, `--account`; see above). Alternatively use the commands the script prints at the end with `--keep` (`gh repo delete …`, `gh project delete …`, `rm -rf …`).
@@ -170,7 +170,7 @@ npm run e2e:cleanup -- --yes --older-than 1d         # no prompt, only attempts 
 npm run e2e:cleanup -- --only squad-heroes-e2e-20261201112732 --switch-account --yes
 ```
 
-Sources: `e2e-logs/` (log, state, lock), `e2e-work/<name>`, repos and Projects of the E2E account (`Frickeldave`; Project title = repo name), tmux sessions and worktrees located in `e2e-work/<name>`. The repo secret disappears with the repo.
+Sources: `e2e-logs/` (log, state, lock), `e2e-work/<name>`, repos and Projects of the E2E account (`--account`; Project title = repo name), tmux sessions and worktrees located in `e2e-work/<name>`. The repo secret disappears with the repo.
 
 Safety: only names matching **exactly** `squad-heroes-e2e-<YYYYMMDDHHMMSS>` are touched, only on the E2E account, and only private repos; `squad-heroes`, `squad-heroes-snake`, other accounts, or organizations stay untouched. A running attempt (`e2e-logs/lock-NAME.json` with a live process; the E2E script creates the file) is skipped. If the remote traces cannot be listed, nothing is deleted. Single failures do not stop the run; logs and state of an attempt that was not fully removed stay in place.
 
@@ -181,7 +181,7 @@ Safety: only names matching **exactly** `squad-heroes-e2e-<YYYYMMDDHHMMSS>` are 
 | `--only NAME` | only this attempt (repeatable or comma-separated) |
 | `--older-than DURATION` | only attempts older than `30m`, `12h`, `2d`, `1w` (age from the timestamp in the name) |
 | `--local-only`, `--remote-only` | local traces only or remote traces only |
-| `--account NAME`, `--switch-account` | E2E account (default `Frickeldave`); run `gh auth switch -u NAME` itself when the active account is wrong and restore the previous account afterwards |
+| `--account NAME`, `--switch-account` | E2E account (default: `DEFAULT_ACCOUNT` in `scripts/e2e-helpers.mjs`); run `gh auth switch -u NAME` itself when the active account is wrong and restore the previous account afterwards |
 
 The account needs the scopes `repo`, `project`, and `delete_repo`; if they are missing, the script only prints the command (it never runs `gh auth refresh`) and deletes nothing. Exit code: 0 ok, 1 something remained (repeat the call, the script is idempotent), 2 prerequisite red, 64 usage error.
 

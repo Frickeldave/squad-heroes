@@ -9,12 +9,12 @@
     {
       "target": ".squad/001/skills/humanizer/de-DE.md",
       "replacedBy": ".github/skills/humanizer/de-DE.md (shared skill from .squad/heroes/skills/humanizer/)",
-      "stock": ["9314169577eccbab2429e3440c9660093e316df0a41e04772c2b0cdafeba7743"]
+      "stock": ["9314169577eccbab2429e3440c9660093e316df0a41e04772c2b0cdafeba7743", "37338932745e36930d7caff7da4f064be91c275e2cdc36f00f056849c87165d1"]
     },
     {
       "target": ".squad/001/skills/humanizer/en-US.md",
       "replacedBy": ".github/skills/humanizer/en-US.md (shared skill from .squad/heroes/skills/humanizer/)",
-      "stock": ["6b8adec2f6a96640b2e26bb270d762863541d32b663938d760ab9e5dc47d5bf4"]
+      "stock": ["6b8adec2f6a96640b2e26bb270d762863541d32b663938d760ab9e5dc47d5bf4", "710ee15e862e923e5a4fa1ce8a3f7f26fa734a054c5acedbc817b7edcf6c1710"]
     },
     {
       "target": ".squad/001/profile.json",

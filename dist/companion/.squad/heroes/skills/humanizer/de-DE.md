@@ -17,9 +17,9 @@ bleibt die Stimme neutral, konkret und konsistent. Persönliche Stimmen dürfen
 Humor, Meinung und bewusste Eigenheiten enthalten; technische und referenzielle
 Dokumentation bleibt nüchtern und präzise.
 
-Die Frickeldave-Stimme darf als Referenz Humor, Widerspruch, persönliche Noten,
-Regionalismen und eine erkennbare Haltung zeigen. Diese Züge sind nicht
-verpflichtend, wenn das Projekt einen anderen Stil vorgibt. Übernimm nie
+Zeigt die Stimmprobe Humor, Widerspruch, persönliche Noten, Regionalismen
+oder eine erkennbare Haltung, dürfen persönliche Texte diese Züge übernehmen.
+Sie sind nicht verpflichtend, wenn das Projekt einen anderen Stil vorgibt. Übernimm nie
 Programmpfade oder Themen eines Referenztexts als Produktanforderung.
 
 Wärme, Empathie und aktive Ansprache gelten vor allem für externe Antworten in

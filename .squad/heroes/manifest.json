@@ -666,7 +666,7 @@
       "source": ".squad/heroes/retired-files.json",
       "target": ".squad/heroes/retired-files.json",
       "owner": "plugin",
-      "sha256": "6eb27e90442b174133475c777595340b77362b204a4dcde6853bb47d395c102c"
+      "sha256": "45aa19f6da2a2b92f92fde62199ba3a99ffb867d57633690ff826c4e3add3088"
     },
     {
       "id": ".squad:heroes:skills:humanizer:SKILL.md",
@@ -680,14 +680,14 @@
       "source": ".squad/heroes/skills/humanizer/de-DE.md",
       "target": ".squad/heroes/skills/humanizer/de-DE.md",
       "owner": "plugin",
-      "sha256": "9314169577eccbab2429e3440c9660093e316df0a41e04772c2b0cdafeba7743"
+      "sha256": "37338932745e36930d7caff7da4f064be91c275e2cdc36f00f056849c87165d1"
     },
     {
       "id": ".squad:heroes:skills:humanizer:en-US.md",
       "source": ".squad/heroes/skills/humanizer/en-US.md",
       "target": ".squad/heroes/skills/humanizer/en-US.md",
       "owner": "plugin",
-      "sha256": "6b8adec2f6a96640b2e26bb270d762863541d32b663938d760ab9e5dc47d5bf4"
+      "sha256": "710ee15e862e923e5a4fa1ce8a3f7f26fa734a054c5acedbc817b7edcf6c1710"
     },
     {
       "id": ".squad:heroes:skills:intent-extraction-grilling.de.md",

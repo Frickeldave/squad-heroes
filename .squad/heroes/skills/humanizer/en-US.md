@@ -15,9 +15,9 @@ the reference. If neither exists, keep a neutral, concrete, consistent voice.
 Personal writing may use humor, a point of view, and deliberate quirks; technical
 and reference documentation should stay restrained and precise.
 
-The Frickeldave voice can inform personal material with humor, contradiction,
-regional flavor, and a clear stance. Do not force those traits onto a project
-that defines a different voice. Never turn a path or subject from a reference
+When the voice sample shows humor, contradiction, regional flavor, or a clear
+stance, personal material may carry those traits. Do not force them onto a
+project that defines a different voice. Never turn a path or subject from a reference
 sample into a product requirement.
 
 Use warmth, empathy, and direct address in external issue, discussion, and
