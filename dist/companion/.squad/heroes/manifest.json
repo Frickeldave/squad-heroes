@@ -113,7 +113,7 @@
       "source": ".squad/heroes/companion-targets.json",
       "target": ".squad/heroes/companion-targets.json",
       "owner": "companion",
-      "sha256": "2bf65f8d6d86785620485964a680e11dfd1d915bf39f1a99457a852ae269a149"
+      "sha256": "b73008871d8b3e4e5d82048bc57aacfea5e2749b97e4996fa1712d7edf7f41e1"
     },
     {
       "id": ".squad:heroes:companion:agent-layers:bruce.de.md",
@@ -459,6 +459,13 @@
       "sha256": "c39c6ebdabe718910d5804b8627505b3988819551cbbcec99150f64123455994"
     },
     {
+      "id": ".squad:heroes:companion:scripts:heroes-project-items",
+      "source": ".squad/heroes/companion/scripts/heroes-project-items",
+      "target": ".squad/heroes/companion/scripts/heroes-project-items",
+      "owner": "companion",
+      "sha256": "c5e91b0632d776d8c37fef74767d3f1a111ff4d36fd6a8b5c453c85625729033"
+    },
+    {
       "id": ".squad:heroes:companion:scripts:heroes-spawn",
       "source": ".squad/heroes/companion/scripts/heroes-spawn",
       "target": ".squad/heroes/companion/scripts/heroes-spawn",
@@ -512,14 +519,14 @@
       "source": ".squad/heroes/companion/scripts/sync-go-labels",
       "target": ".squad/heroes/companion/scripts/sync-go-labels",
       "owner": "companion",
-      "sha256": "42df07642c3a4f93d343aa111be5c4ddb75b12e20f476f54c0225761e6429390"
+      "sha256": "902457fed4fda67045a4d04aafce158c832240e870b0bd169a2bed7a0c954966"
     },
     {
       "id": ".squad:heroes:companion:scripts:sync-project-board",
       "source": ".squad/heroes/companion/scripts/sync-project-board",
       "target": ".squad/heroes/companion/scripts/sync-project-board",
       "owner": "companion",
-      "sha256": "2e2a1e177ed699f94275647ddc5cb9290372688a964a7a3bb2dcb86261086ab3"
+      "sha256": "ad6888a8e43d35a1c9a763dab0971910004f7b3a55bed5f7f6318614ec85560f"
     },
     {
       "id": ".squad:heroes:companion:scripts:update-badges",
