@@ -114,6 +114,26 @@ for (const [label, marker, cli, expected, forbidden] of [
   });
 }
 
+
+// Serves the paginated GraphQL Project read: converts legacy item fixtures to nodes and pages them (`pageSize`), padding each node.
+const projectPage = `
+const serveProjectItems = (items, pageSize, pad) => {
+  const after = args.includes('-f') ? args[args.lastIndexOf('-f') + 1] : '';
+  const start = after.startsWith('after=') ? Number(after.slice(6)) : 0;
+  const slice = items.slice(start, start + pageSize);
+  const nodes = slice.map((item) => ({
+    id: item.id,
+    padding: 'x'.repeat(pad),
+    fieldValueByName: item.status ? { name: item.status } : null,
+    content: item.content ? { __typename: item.content.type ?? 'Issue', number: item.content.number, repository: { nameWithOwner: item.content.repository },
+      labels: { pageInfo: { hasNextPage: false }, nodes: (item.labels ?? []).map((name) => ({ name })) } } : null,
+  }));
+  const end = start + pageSize;
+  console.log(JSON.stringify({ data: { repositoryOwner: { projectV2: { items: {
+    pageInfo: { hasNextPage: end < items.length, endCursor: String(end) }, nodes } } } } }));
+};
+`;
+
 function runSync({ items, event, dryRun = false, viewerCanUpdate = true, branch = 'dev' }) {
   const root = installed();
   try {
@@ -122,18 +142,19 @@ function runSync({ items, event, dryRun = false, viewerCanUpdate = true, branch 
     write(root, 'bin/gh', `#!/usr/bin/env node
 import fs from 'node:fs';
 const args = process.argv.slice(2);
+${projectPage}
 fs.appendFileSync(process.env.GH_LOG, args.join(' ') + '|' + process.env.GH_TOKEN + '\\n');
 const text = args.join(' ');
 if (text.includes('closingIssuesReferences')) {
   const event = JSON.parse(fs.readFileSync('event.json', 'utf8'));
   const nodes = (event.pull_request.closing ?? []).map(([number, repo]) => ({ number, repository: { nameWithOwner: repo ?? 'owner/repository' } }));
   console.log(JSON.stringify({ data: { repository: { pullRequest: { closingIssuesReferences: { nodes } } } } }));
+} else if (text.includes('items(first')) {
+  serveProjectItems(JSON.parse(fs.readFileSync('items.json', 'utf8')).items, 2, 0);
 } else if (text.includes('ProjectV2Owner')) {
   console.log(JSON.stringify({ data: { repositoryOwner: { projectV2: { id: 'P7', viewerCanUpdate: ${viewerCanUpdate} } } } }));
 } else if (text.startsWith('project field-list')) {
   console.log(JSON.stringify({ fields: [{ id: 'F1', name: 'Status', options: [{ id: 'O3', name: 'In Progress' }, { id: 'O4', name: 'In Review' }] }] }));
-} else if (text.startsWith('project item-list')) {
-  console.log(fs.readFileSync('items.json', 'utf8'));
 }
 `);
     const gh = path.join(root, 'bin/gh');
@@ -200,7 +221,7 @@ test('board sync dry-run, unmerged, other-base and reference-less pull requests 
   ]) {
     const { result, calls } = runSync({ event, items });
     assert.equal(result.status, 0, result.stderr);
-    assert.doesNotMatch(calls, /item-edit|item-list|ProjectV2/u);
+    assert.doesNotMatch(calls, /item-edit|items\(first|ProjectV2/u);
   }
 });
 
@@ -220,7 +241,7 @@ test('board sync verifies writable Project access before any item write', () => 
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /not writable/u);
-  assert.doesNotMatch(calls, /item-edit|item-list/u);
+  assert.doesNotMatch(calls, /item-edit|items\(first/u);
 });
 
 test('configure command accepts partial User and Organization GraphQL owner errors only', () => {
@@ -715,10 +736,10 @@ esac
 
 // Stateful fake gh for the go-label sync: `issues` = { number: { state, labels } }, `missing` = labels that do not exist yet,
 // `later` = labels added right after the Project listing, before the re-read (a race with Tony).
-function runGoSync({ items, issues, missing = [], later = {}, args = [], env = {}, event = null }) {
+function runGoSync({ items, issues, missing = [], later = {}, args = [], env = {}, event = null, pageSize = 100, pad = 0, listError = '' }) {
   const root = fixture();
   try {
-    write(root, 'state.json', JSON.stringify({ items, issues, missing, later }));
+    write(root, 'state.json', JSON.stringify({ items, issues, missing, later, pageSize, pad, listError }));
     if (event) write(root, 'event.json', JSON.stringify(event));
     write(root, 'bin/gh', `#!/usr/bin/env node
 import fs from 'node:fs';
@@ -728,10 +749,13 @@ const state = JSON.parse(fs.readFileSync('state.json', 'utf8'));
 const save = () => fs.writeFileSync('state.json', JSON.stringify(state));
 const flag = (name) => args.flatMap((arg, index) => (arg === name ? [args[index + 1]] : []));
 const fail = (message) => { console.error(message); process.exit(1); };
-if (args[0] === 'project' && args[1] === 'item-list') {
-  for (const [number, names] of Object.entries(state.later)) state.issues[number].labels.push(...names);
+${projectPage}
+const isItems = args[0] === 'api' && args[1] === 'graphql' && args.join(' ').includes('items(first');
+if (isItems) {
+  if (state.listError) { console.error(state.listError); process.exit(1); }
+  if (!args.includes('after=0') && !args.some((arg) => arg.startsWith('after='))) for (const [number, names] of Object.entries(state.later)) state.issues[number].labels.push(...names);
   save();
-  console.log(JSON.stringify({ items: state.items }));
+  serveProjectItems(state.items, state.pageSize ?? 100, state.pad ?? 0);
 } else if (args[0] === 'issue' && args[1] === 'view') {
   const issue = state.issues[args[2]];
   if (!issue) fail('issue not found');
@@ -794,7 +818,7 @@ test('go-label sync mirrors Backlog -> go:no and Needs Research -> go:needs-rese
   assert.deepEqual(state.issues[3].labels, ['squad', 'go:no']);
   assert.match(result.stdout, /3 issue\(s\) in Backlog\/Needs Research checked, 3 changed/u);
   // The Project token is only used for the Project read, labels use the repository token.
-  assert.match(calls, /project item-list 7 --owner owner[^\n]*\|project-only-token/u);
+  assert.match(calls, /api graphql[^\n]*login=owner[^\n]*number=7[^\n]*\|project-only-token/u);
   assert.match(calls, /issue edit 1[^\n]*\|repository-token/u);
 });
 
@@ -935,7 +959,7 @@ test('a repository_dispatch event updates only the issue named by the webhook pa
   assert.match(calls, /api graphql[^\n]*\|repository-token/u);
   const other = runGoSync({ items, issues, event: { client_payload: { ...event.client_payload, changes: { field_value: { ...event.client_payload.changes.field_value, project_number: 9 } } } } });
   assert.match(other.result.stdout, /not the configured Project #7/u);
-  assert.doesNotMatch(other.calls, /item-list|issue edit/u);
+  assert.doesNotMatch(other.calls, /number=7|issue edit/u);
 });
 
 test('configure script creates squad:<member> labels for every roster row including @copilot, only once', () => {
@@ -1249,4 +1273,46 @@ test('installed scripts pass the resolved host to every gh call (fake gh)', () =
   } finally {
     cleanup(root);
   }
+});
+
+test('go-label sync reads a Project larger than 1 MiB over many pages and keeps its rules', () => {
+  const items = [goItem(1, 'Backlog', ['squad']), goItem(2, 'Backlog', ['squad', 'go:yes']), goItem(3, 'Needs Research', ['squad', 'go:no']), goItem(4, 'In Progress', ['squad'])];
+  const issues = { 1: open('squad'), 2: open('squad', 'go:yes'), 3: open('squad', 'go:no'), 4: open('squad') };
+  for (let number = 10; number < 110; number += 1) items.push({ id: `I${number}`, status: 'Done', content: null });
+  const { result, state, calls } = runGoSync({ items, issues, pageSize: 10, pad: 20000 });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(calls.split('\n').filter((line) => line.includes('items(first')).length >= 10);
+  assert.deepEqual(state.issues[1].labels, ['squad', 'go:no']);
+  assert.deepEqual(state.issues[2].labels, ['squad', 'go:yes']);
+  assert.deepEqual(state.issues[3].labels, ['squad', 'go:needs-research']);
+  assert.deepEqual(state.issues[4].labels, ['squad']);
+});
+
+test('go-label sync dry-run on a paged Project mutates nothing, and a failing page aborts before any label change', () => {
+  const items = [goItem(1, 'Backlog', ['squad'])];
+  const dry = runGoSync({ items, issues: { 1: open('squad') }, args: ['--dry-run'], pageSize: 1 });
+  assert.equal(dry.result.status, 0, dry.result.stderr);
+  assert.doesNotMatch(dry.calls, /issue edit/u);
+  const failed = runGoSync({ items, issues: { 1: open('squad') }, listError: 'HTTP 403: Resource not accessible by personal access token' });
+  assert.notEqual(failed.result.status, 0);
+  assert.match(failed.result.stderr, /access denied/u);
+  assert.doesNotMatch(failed.calls, /issue edit/u);
+});
+
+test('Project item reader classifies process, rate-limit, permission and GitHub failures without tokens', async () => {
+  const { classifyGhFailure, readProjectItems } = await import(new URL('../.squad/heroes/companion/scripts/heroes-project-items.mjs', import.meta.url).href);
+  const token = ['ghp', 'x'.repeat(20)].join('_');
+  assert.match(classifyGhFailure({ status: null, error: { code: 'ENOBUFS' }, stderr: '' }), /process failed \(ENOBUFS\), not a GitHub or permission error/u);
+  assert.match(classifyGhFailure({ status: null, signal: 'SIGTERM', stderr: '' }), /process failed \(SIGTERM\)/u);
+  assert.match(classifyGhFailure({ status: 1, stderr: 'GraphQL: secondary rate limit' }), /rate limit/u);
+  for (const stderr of ['INSUFFICIENT_SCOPES', 'Resource not accessible by integration', 'missing required scopes [read:project]', 'HTTP 401: Bad credentials', 'HTTP 403: Forbidden']) {
+    assert.match(classifyGhFailure({ status: 1, stderr }), /access denied/u, stderr);
+  }
+  const other = classifyGhFailure({ status: 1, stderr: `HTTP 500: boom ${token}\nsecond line` });
+  assert.match(other, /^GitHub error: HTTP 500: boom \*\*\*$/u);
+  assert.doesNotMatch(other, /ghp_/u);
+  const page = (hasNextPage, endCursor) => ({ status: 0, stdout: JSON.stringify({ data: { repositoryOwner: { projectV2: { items: { pageInfo: { hasNextPage, endCursor }, nodes: [] } } } } }), stderr: '' });
+  assert.throws(() => readProjectItems({ gh: () => page(true, 'same'), owner: 'o', number: 1 }), /did not advance/u);
+  assert.throws(() => readProjectItems({ gh: () => page(true, null), owner: 'o', number: 1 }), /did not advance/u);
+  assert.deepEqual(readProjectItems({ gh: () => page(false, null), owner: 'o', number: 1 }), []);
 });

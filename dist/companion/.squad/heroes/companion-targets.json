@@ -228,6 +228,12 @@
       "mode": "whole-file"
     },
     {
+      "id": "project-items",
+      "source": ".squad/heroes/companion/scripts/heroes-project-items",
+      "target": "scripts/heroes-project-items.mjs",
+      "mode": "whole-file"
+    },
+    {
       "id": "flow-preflight",
       "source": ".squad/heroes/companion/scripts/heroes-flow-preflight",
       "target": "scripts/heroes-flow-preflight.mjs",

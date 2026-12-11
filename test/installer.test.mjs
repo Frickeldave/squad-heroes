@@ -1091,7 +1091,7 @@ test('fresh dry-run plans plugin and companion separately without mutation', () 
     const output = writes.join('');
     assert.match(output, /scripts\/start-work\.mjs/u);
     assert.match(output, /\.github\/workflows\/heroes-ci\.yml/u);
-    assert.match(output, /Plan: 73 add/u);
+    assert.match(output, /Plan: 74 add/u);
     assert.match(output, /Dry run: .+; no changes/u);
     assert.equal((output.match(/^  - /gmu) ?? []).length, 0);
     assert.doesNotMatch(output, /\[\s*\n\s*\{/u);

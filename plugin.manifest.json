@@ -339,6 +339,11 @@
       "type": "template"
     },
     {
+      "source": "dist/companion/.squad/heroes/companion/scripts/heroes-project-items",
+      "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-project-items",
+      "type": "template"
+    },
+    {
       "source": "dist/companion/.squad/heroes/companion/scripts/heroes-spawn",
       "target": "templates/squad-heroes/companion/.squad/heroes/companion/scripts/heroes-spawn",
       "type": "template"
